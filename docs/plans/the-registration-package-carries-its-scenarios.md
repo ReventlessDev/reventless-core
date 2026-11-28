@@ -260,8 +260,9 @@ scenario of [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it):**
   total is still 100 (`Registrations_GWT` 40, the suite 1). `check:lifecycle` reports the moved
   scenario from the package's sidecar, and `LifecycleModel.res` and the golden do not move.
   `check:traits` passes with the suite in the tarball.
-- **Not yet tried:** the exit's fixture plugin with no scenarios of its own. It waits for the suite
-  to hold a scenario that moves a stage, in [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it).
+- **The fixture plugin of the exit** turned out to be the host itself once [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it) was
+  built: it keeps no registration scenario of its own, and its `LifecycleModel.res` is unchanged,
+  so every edge in it now comes from the package's sidecars.
 
 ### RGP7: the suite under a second table
 
@@ -284,6 +285,11 @@ suites to a table that admits staff by invitation (`Merchandiser` and `Fulfilmen
   `slicesFrom` is documented, says a listed package may ship a suite, and links the README.
 
 **Exit:** a fresh plugin following only the README runs the suite green.
+
+**As built 2026-11-28.** The README's *Testing the slices against your table* gives the one test
+file, which is the host's `tests/Registration_Conformance_GWT.res` as written, so the host is the
+plugin that follows only the README. The plugin component page gains *The package's scenarios*
+under *Slices from a package*, and CLAUDE.md's line on the package says where its scenarios are.
 
 ### RGP9: done
 

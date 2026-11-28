@@ -331,6 +331,25 @@ provide slices only (`StateChange/`, `StateView/`, `StateViewStream/`,
 beside them; anything else, a stem the plugin also uses, or a functor body with no
 `with` is refused, naming the file.
 
+#### The package's scenarios
+
+A package may ship the scenarios that hold for any app's declaration, so an app tests the
+slices against its own. They live in the package's second source folder, `conformance/`, which
+the generator never scans, laid out as the app's `tests/` would be
+(`conformance/Registration/StateChange/Registrations_Conformance_GWT.res`). Each suite is a
+functor over the declaration, and the app applies it in one test file of its own:
+
+```rescript title="tests/Registration_Conformance_GWT.res"
+module Ledger = Registrations_Conformance_GWT.Make(Admission)
+module SignUpDoor = SignUp_Conformance_GWT.Make(Admission)
+```
+
+The suites' scenarios count as the plugin's own: `check-lifecycle` reads the `conformance/`
+folder of every package a plugin lists, so they take part in the plugin's lifecycle model. A
+scenario that needs something the app's declaration does not have (a role declared by
+invitation, say) is listed as a todo that says so, not run. The package's README names its
+suites.
+
 ## At run time
 
 ### Initialization Sequence

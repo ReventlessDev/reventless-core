@@ -72,7 +72,7 @@ whether an address is registered.
 ## An example run
 
 A visitor signs up as a shopper, mistypes the code once, then gets it right. Each step
-names the scenario of `Registrations_GWT` (in the example host) that pins it.
+names the scenario of `conformance/…/Registrations_Conformance_GWT.res` that pins it.
 
 1. The visitor gives their address on the sign-up form. `SignUp` relays `Register`, and
    the ledger records `RegistrationRequested`: the address is claimed. *"a self-service
@@ -107,8 +107,30 @@ where the deployment offers it, unless the address already holds an account, who
 own language wins. The ledger records the language and the key of the mail each code
 went out in.
 
-The scenarios that pin these slices run in the plugins that list them, against that
-plugin's own table: in this repository, `examples/online-shop-hybrid/registration`.
+## Testing the slices against your table
+
+The package ships its scenarios as suites under `conformance/`, one per component, each a
+functor over your admission table. Add one test file to the plugin that lists the package:
+
+```rescript
+// tests/Registration_Conformance_GWT.res
+module Ledger = Registrations_Conformance_GWT.Make(Admission)
+module ByInvitation = RegistrationsByInvitation_Conformance_GWT.Make(Admission)
+module Policy = RegistrationPolicy_Conformance_GWT.Make(Admission)
+module Windows = RegistrationWindows_Conformance_GWT.Make(Admission)
+module SignUpDoor = SignUp_Conformance_GWT.Make(Admission)
+module CompletionDoor = CompleteRegistration_Conformance_GWT.Make(Admission)
+module Mail = SendRegistrationChallenge_Conformance_GWT.Make(Admission)
+module Account = CreateRegisteredPrincipal_Conformance_GWT.Make(Admission)
+```
+
+The plugin compiles with `-open ReventlessRegistration` and depends on
+`@reventlessdev/reventless-gwt`. A scenario that needs a kind of role your table does not
+declare (one by invitation, or one a visitor may not have) is listed as a todo that says so.
+`check-lifecycle` reads these suites for every plugin that lists the package, so the ledger's
+commands take part in your plugin's lifecycle model. The example host in this repository,
+`examples/online-shop-hybrid/registration`, runs them under its own table and under one that
+admits staff by invitation.
 
 The doors admit anonymous callers, which only the local platform does today, so a
 plugin listing these slices is hosted by the local platform only.

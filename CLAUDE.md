@@ -239,7 +239,7 @@ From the codebase documentation:
 - `reventless-interop` — JS interop helpers
 - `reventless-seed` — reusable harness for seeding a platform through its public GraphQL command API (transport, deterministic randomness, view verification); domain adapters live in the consuming app
 - `reventless-standin` — stand-ins for the things and services at an app's edge: one twin per row of the view that lists them, sending through the inbound translations' webhook doors at a speed. Its runtime suite starts `reventless/standin/fixture` (private, a small charging app) as a child process
-- `reventless-registration` — self-registration as a library of slices (verify-then-create, admission per role); an app's plugin lists it in `slicesFrom` with `"with": "Admission"`, and its scenarios run in that plugin (`examples/online-shop-hybrid/registration`, which `-open`s the package so they read its slices by bare name). Local platform only until the AWS anonymous door exists
+- `reventless-registration` — self-registration as a library of slices (verify-then-create, admission per role); an app's plugin lists it in `slicesFrom` with `"with": "Admission"`, and its scenarios ship in its `conformance/` folder as suites over the app's table, which a plugin applies in one test file (`examples/online-shop-hybrid/registration` applies them under its own table and under one that admits staff by invitation). Local platform only until the AWS anonymous door exists
 - `reventless-layer-builder` — Lambda layer builder (private)
 
 **`rescript/` — ReScript bindings:**
