@@ -1,12 +1,12 @@
 # Plan: the registration package carries its scenarios
 
-> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built and [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) answered the same day; [RGPQ3](#5-open-questions) decided (A), and [RGP4](#rgp4-each-scenario-sorted) to [RGP7](#rgp7-the-suite-under-a-second-table) built. From
-> [the registration package analysis](../analysis/the-registration-package-and-its-adopters.md)
+> **Status:** ✅ Done 2026-11-28. [RGP1](#rgp1-registration-joins-the-packed-install-check) to [RGP9](#rgp9-done) built the same day; [RGPQ3](#5-open-questions) decided by the author (A). The suite first ships in the release after `1.0.0-alpha.49`. From
+> [the registration package analysis](../../analysis/the-registration-package-and-its-adopters.md)
 > (*the analysis*): its proposals
-> [RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
-> [RGA2](../analysis/the-registration-package-and-its-adopters.md#62-rga2-registration-joins-the-packed-install-check)
+> [RGA1](../../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
+> [RGA2](../../analysis/the-registration-package-and-its-adopters.md#62-rga2-registration-joins-the-packed-install-check)
 > and the README half of
-> [RGA5](../analysis/the-registration-package-and-its-adopters.md#65-rga5-an-example-run-in-plain-words).
+> [RGA5](../../analysis/the-registration-package-and-its-adopters.md#65-rga5-an-example-run-in-plain-words).
 >
 > **Questions and short answers:**
 >
@@ -47,10 +47,10 @@ adopter receives, and writes down in the README what each command records.
 
 ## 2. What there is today
 
-- **The package**, [reventless/registration](../../reventless/registration). It ships no tests.
+- **The package**, [reventless/registration](../../../reventless/registration). It ships no tests.
   Its `files` list is `src/**`, `i18n/*.json`, `rescript.json` and the README.
 - **The example host**,
-  [examples/online-shop-hybrid/registration](../../examples/online-shop-hybrid/registration). It
+  [examples/online-shop-hybrid/registration](../../../examples/online-shop-hybrid/registration). It
   depends on the package through the workspace and holds every scenario. Counted from the PPX's
   sidecars:
 
@@ -67,15 +67,15 @@ adopter receives, and writes down in the README what each command records.
   | **Total** | **100** |
 
 - **The model to follow.** Address geocoding ships
-  [`AddressGeocoding_Conformance`](../../traits/address-geocoding/src/AddressGeocoding_Conformance.res):
+  [`AddressGeocoding_Conformance`](../../../traits/address-geocoding/src/AddressGeocoding_Conformance.res):
   a functor `Make(B: Binding)` in the package's `src/`, with `reventless-gwt` as a dependency and
   a `suiteName` that `certify-trait` reads. Its host includes it with one line.
-- **The packed-install check**, [check-trait-pack.mjs](../../scripts/check-trait-pack.mjs)
+- **The packed-install check**, [check-trait-pack.mjs](../../../scripts/check-trait-pack.mjs)
   (`check:traits`), lists the packages under `traits/` with their specimen hosts. Registration is
   not one of them.
 - **The two constraints** of [§1](#1-in-plain-words)'s questions:
   - `generate-plugin` refuses a `slicesFrom` package that provides anything but slices
-    ([the registration plan's R1](self-registration-is-a-chapter-not-a-trait.md#r1-a-plugin-lists-slices-an-installed-package-provides));
+    ([the registration plan's R1](../self-registration-is-a-chapter-not-a-trait.md#r1-a-plugin-lists-slices-an-installed-package-provides));
   - `check:lifecycle` harvests the sidecars the PPX writes beside each scenario file (gitignored
     `*.gwt.json`).
 
@@ -83,8 +83,8 @@ adopter receives, and writes down in the README what each command records.
 
 | Id | Decision |
 |---|---|
-| RGPD1 | **`Registrations` stays one slice.** The analysis's [RGQ1](../analysis/the-registration-package-and-its-adopters.md#7-open-questions): eight commands decide on one stage machine; the README table gives the readability a split would. |
-| RGPD2 | **A scenario belongs to the suite when it holds for any table that declares one self-service role and, for the invitation cases, one role by invitation.** The suite takes those roles from the application's `Declaration` and skips the invitation cases when the table has none (the analysis's [RGQ2](../analysis/the-registration-package-and-its-adopters.md#7-open-questions)). |
+| RGPD1 | **`Registrations` stays one slice.** The analysis's [RGQ1](../../analysis/the-registration-package-and-its-adopters.md#7-open-questions): eight commands decide on one stage machine; the README table gives the readability a split would. |
+| RGPD2 | **A scenario belongs to the suite when it holds for any table that declares one self-service role and, for the invitation cases, one role by invitation.** The suite takes those roles from the application's `Declaration` and skips the invitation cases when the table has none (the analysis's [RGQ2](../../analysis/the-registration-package-and-its-adopters.md#7-open-questions)). |
 | RGPD3 | **The suite is a functor over `Reventless.Admission.Declaration`**, one per component, with a `suiteName` per component, as address geocoding's is. Fixtures that need a role read it from the table, never by the example's names. |
 | RGPD4 | **The host keeps what is the example's own**: scenarios that name the shop's roles on purpose, or check the shop's mail wording. |
 | RGPD5 | **No scenario is lost.** Every step that moves scenarios shows the host's total before and after: suite plus remaining equals 100. |
@@ -122,7 +122,7 @@ four entries.
 ### RGP2: the README says what each command records
 
 The package's README gains the stage list and the command-by-command table from
-[§3 of the analysis](../analysis/the-registration-package-and-its-adopters.md#3-the-ledger-command-by-command),
+[§3 of the analysis](../../analysis/the-registration-package-and-its-adopters.md#3-the-ledger-command-by-command),
 plus one example run in plain words: a visitor gives their address, gets a code, types it wrong
 once, then right, and has an account.
 
@@ -281,7 +281,7 @@ suites to a table that admits staff by invitation (`Merchandiser` and `Fulfilmen
 - The package's README: "add `tests/Registration_Conformance_GWT.res` with
   `include ReventlessRegistration.Registrations_Conformance.Make(Admission)`" (one line per suite,
   or one module that includes them all).
-- The [plugin component page](../../packages/doc/docs-app/components/plugin.md), where
+- The [plugin component page](../../../packages/doc/docs-app/components/plugin.md), where
   `slicesFrom` is documented, says a listed package may ship a suite, and links the README.
 
 **Exit:** a fresh plugin following only the README runs the suite green.
@@ -294,9 +294,23 @@ under *Slices from a package*, and CLAUDE.md's line on the package says where it
 ### RGP9: done
 
 Move this plan to `done/`, with an *As built* section. Mark proposals
-[RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package)
-and [RGA2](../analysis/the-registration-package-and-its-adopters.md#62-rga2-registration-joins-the-packed-install-check)
+[RGA1](../../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package)
+and [RGA2](../../analysis/the-registration-package-and-its-adopters.md#62-rga2-registration-joins-the-packed-install-check)
 of the analysis as built, and record the version that first ships the suite.
+
+### As built
+
+- The registration package checks from its tarball, says in its README what each command records,
+  and ships its 100 scenarios as eight suites under `conformance/`, each a functor over an app's
+  admission table.
+- The PPX writes a scenario sidecar for the `describe`s inside a top-level `Make`, and
+  `check-lifecycle` reads the `conformance/` of every package a plugin lists, so the suites count
+  in each adopting plugin's lifecycle model. It also drops a recorded sidecar that repeats a
+  component the PPX wrote.
+- The example host keeps no scenario of its own for the package. It applies the suites under the
+  shop's table and under one that admits staff by invitation.
+- A scenario needing a kind of role the table lacks is a `todo` that says so. That refinement of
+  [RGPD2](#3-decisions) is described under [RGP4](#rgp4-each-scenario-sorted).
 
 ## 5. Open questions
 
@@ -359,11 +373,11 @@ spec), since then a recorded sidecar is the honest source.
 - Splitting `Registrations` ([RGPD1](#3-decisions)).
 - The package describing its adoption in `package.json`, and a surface check before publishing:
   the analysis's
-  [RGA3](../analysis/the-registration-package-and-its-adopters.md#63-rga3-the-package-describes-its-adoption)
+  [RGA3](../../analysis/the-registration-package-and-its-adopters.md#63-rga3-the-package-describes-its-adoption)
   and
-  [RGA4](../analysis/the-registration-package-and-its-adopters.md#64-rga4-a-surface-check-before-publishing),
+  [RGA4](../../analysis/the-registration-package-and-its-adopters.md#64-rga4-a-surface-check-before-publishing),
   a later plan.
 - The example run as data, the second half of
-  [RGA5](../analysis/the-registration-package-and-its-adopters.md#65-rga5-an-example-run-in-plain-words),
-  which goes with [RGA3](../analysis/the-registration-package-and-its-adopters.md#63-rga3-the-package-describes-its-adoption).
+  [RGA5](../../analysis/the-registration-package-and-its-adopters.md#65-rga5-an-example-run-in-plain-words),
+  which goes with [RGA3](../../analysis/the-registration-package-and-its-adopters.md#63-rga3-the-package-describes-its-adoption).
 - Moving any adopting application to the new version.

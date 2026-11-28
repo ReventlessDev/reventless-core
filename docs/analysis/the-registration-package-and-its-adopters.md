@@ -1,7 +1,11 @@
 # The registration package and its adopters: the ledger, its scenarios, and what a new version asks of an app
 
-> **Status:** Analysis · no implementation. Written 2026-11-28, read against the code on `alpha` the
-> same day. It started from a review of the `Registrations` slice as an adopting application uses
+> **Status:** Analysis. Written 2026-11-28, read against the code on `alpha` the same day.
+> **Built the same day** by [the-registration-package-carries-its-scenarios.md](../plans/done/the-registration-package-carries-its-scenarios.md):
+> [RGA1](#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package) (all 100 scenarios ship
+> as suites in the package's `conformance/`, and count in every adopting plugin's lifecycle model),
+> [RGA2](#62-rga2-registration-joins-the-packed-install-check), and the README half of
+> [RGA5](#65-rga5-an-example-run-in-plain-words). It started from a review of the `Registrations` slice as an adopting application uses
 > it. The slice read as eight commands and eleven events with no visible link between most of
 > them, and the application had no scenario to show the link.
 >
@@ -263,6 +267,11 @@ removed or renamed, in three groups:
 A change to an event's payload is flagged, since it touches events already stored. CI runs it,
 and the commit that changes the package carries its result in the message body, so the changelog
 says what an adopter must do.
+
+The `*.model.json` files are build output, written beside each spec by a build under
+`REVENTLESS_EMIT_SIDECAR`, and the tarball does not carry them. The published side is therefore
+compared by building the published version's sources, which the tarball does carry, with that
+flag.
 
 ### 6.5 RGA5: an example run in plain words
 
