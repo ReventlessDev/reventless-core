@@ -38,6 +38,59 @@ dependencies. The generator composes the slices as the plugin's own, under the
 A closed role, a role no visitor may have, a taken address and a fresh one all answer
 an anonymous caller alike; only what arrives at the address differs.
 
+## The ledger
+
+`Registrations` keeps one claim per address, keyed by `emailId`, the address's keyed
+fingerprint. The claim is at one of four stages:
+
+- **Unclaimed**: nobody holds the address.
+- **Pending**: a visitor or an inviter claimed it. A code may be out, and wrong attempts
+  are counted.
+- **Verified**: the proof settled, and the account is being made.
+- **Completed**: the account exists.
+
+What each command records, and when. Every case the table leaves out records nothing
+and answers `Ok`, so a door relayed for an anonymous caller cannot be used to learn
+whether an address is registered.
+
+| Command | Reached by | Records | When |
+|---|---|---|---|
+| `Register` | `SignUp` | `RegistrationRequested` | Unclaimed, and the policy admits the role |
+| | | `RegistrationExpired`, `RegistrationRequested` | Pending, but the claim has lapsed |
+| | | `RegistrationAttemptedOnTakenAddress` | Completed, at most once an hour |
+| `Invite` | an invitation door the app provides | `RegistrationInvited` | Unclaimed |
+| | | `RegistrationExpired`, `RegistrationInvited` | Pending, but the claim has lapsed |
+| | | error `NotByInvitation` or `NoRoleToGrant` | a role not declared by invitation, or no role |
+| `IssueRegistrationChallenge` | `SendRegistrationChallenge` | `RegistrationChallengeIssued` | Pending, with no code out |
+| `ReissueRegistrationChallenge` | a "send me a new code" door | `RegistrationChallengeReissued` | Pending, a code out, past the resend cooldown |
+| `SubmitRegistrationProof` | `CompleteRegistration` | `RegistrationProofAccepted` | Pending, the proof matches, in time, attempts left |
+| | | `RegistrationProofRefused` | Pending with a code out, and any of those fails |
+| `RecordRegistrationCompleted` | `CreateRegisteredPrincipal` | `RegistrationCompleted` | Verified |
+| `WithdrawRegistration` | an administrator's door | `RegistrationWithdrawn` | Pending |
+| `ReleaseRegistration` | the erasure workflow | `RegistrationReleased` | Completed |
+
+## An example run
+
+A visitor signs up as a shopper, mistypes the code once, then gets it right. Each step
+names the scenario of `Registrations_GWT` (in the example host) that pins it.
+
+1. The visitor gives their address on the sign-up form. `SignUp` relays `Register`, and
+   the ledger records `RegistrationRequested`: the address is claimed. *"a self-service
+   role claims the address before anything is recorded"*
+2. `SendRegistrationChallenge` sends a code to the address and relays
+   `IssueRegistrationChallenge` with the code's hash, never the code. The ledger records
+   `RegistrationChallengeIssued`. *"a pending registration opens a challenge against a
+   hash"*
+3. The visitor types a wrong code. `CompleteRegistration` relays the hash of what they
+   typed, and the ledger records `RegistrationProofRefused` with `ProofMismatch`. One of
+   five attempts is spent. *"a wrong proof is counted, not settled"*
+4. The visitor types the right code, within the day the code holds. The ledger records
+   `RegistrationProofAccepted`: the address is verified. *"the right proof settles the
+   registration"*
+5. `CreateRegisteredPrincipal` makes the account in the shopper role's group and relays
+   `RecordRegistrationCompleted`. The ledger records `RegistrationCompleted`. *"an account
+   made for a settled proof completes the registration"*
+
 The package ships the doors a visitor uses and no invitation door. A plugin that
 provides one lists it beside these slices, marks it `let admissionDoor =
 Reventless.Admission.Invite`, checks the inviter's roles, and relays `Invite` to the

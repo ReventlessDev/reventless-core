@@ -1,6 +1,6 @@
 # Plan: the registration package carries its scenarios
 
-> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) built the same day. From
+> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built the same day. From
 > [the registration package analysis](../analysis/the-registration-package-and-its-adopters.md)
 > (*the analysis*): its proposals
 > [RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
@@ -128,6 +128,11 @@ once, then right, and has an account.
 
 **Exit:** every arm of `Registrations_Decision.decide` has its row, read against the source. The
 example run matches a scenario of the host step by step.
+
+**As built 2026-11-28.** The README gains *The ledger* (the four stages and the table) and *An
+example run*, read against `decide` and the e-mail policy: five attempts, a code that holds a day,
+a one-minute resend cooldown. No single scenario runs "wrong once, then right", since each scenario
+is one command. So each of the run's five steps names the scenario that pins it instead.
 
 ### RGP3: a spike, one scenario through the whole path
 
