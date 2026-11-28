@@ -1,6 +1,6 @@
 # Plan: the registration package carries its scenarios
 
-> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built the same day. From
+> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built and [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) answered the same day; waits on the author for [RGPQ3](#5-open-questions). From
 > [the registration package analysis](../analysis/the-registration-package-and-its-adopters.md)
 > (*the analysis*): its proposals
 > [RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
@@ -149,6 +149,26 @@ three questions in this plan:
 **Exit:** the three answers written under this step. If question 3's answer is no, [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so) is
 needed; otherwise it is dropped. The spike's code is either kept as the start of [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it) or reverted.
 
+**Answered 2026-11-28, from the code; no spike code was needed:**
+
+1. **In `src/`, outside a component-kind folder.** `Discovery.walkDir` classifies a file only
+   under `StateChange/`, `InboundTranslation/` and the other kind folders. A file in
+   `src/Conformance/` is never seen as a component, so `Packaged.scan` does not refuse the package.
+2. **No sidecar is written for a scenario inside the functor.** `SidecarEmit.describe_of_item`
+   reads only top-level `describe(…)` calls, in a file whose stem ends `_GWT`. A suite inside
+   `module Make = (App) => {…}` names nothing the PPX reads. `ScenarioRecorder` (in
+   `reventless-gwt`) records such a suite, but only while its tests run under
+   `REVENTLESS_EMIT_SIDECAR`.
+3. **The harvest would lose them.** `check-lifecycle` reads compile-time sidecars by design, and
+   CI runs it with `--reuse-sidecars` straight after the build, before any test has run. Moving
+   `Registrations`' decision scenarios into a suite would take their edges out of the host's
+   `LifecycleModel.res`.
+
+So [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so) as written
+is not enough: no sidecar exists in the package for it to read. How the suite's scenarios reach
+the harvest is [RGPQ3](#5-open-questions), for the author to decide before
+[RGP4](#rgp4-each-scenario-sorted).
+
 ### RGP4: each scenario sorted
 
 Sort the 100 scenarios by [RGPD2](#3-decisions) into *suite* and *host*, in a table added to this
@@ -206,7 +226,7 @@ of the analysis as built, and record the version that first ships the suite.
 
 ## 5. Open questions
 
-Numbered RGPQ1 to RGPQ2.
+Numbered RGPQ1 to RGPQ3.
 
 **RGPQ1.** Where does the suite live in the package?
 
@@ -223,6 +243,32 @@ must know about a package. [RGP3](#4-steps) answers it.
 the copy is what drifts. [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so) also gives every adopting application the package's lifecycle
 edges, which today it lacks. Revisit if [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so) turns out to need a change to the sidecar format,
 which would touch every plugin's harvest.
+
+**RGPQ3.** A suite inside a functor writes no compile-time sidecar
+([RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path)). How do its scenarios reach the
+lifecycle harvest?
+
+- **A. The PPX reads a packaged suite.** The sidecar emitter also reads the `describe`s inside a
+  top-level `module Make = (…) => {…}` of a `_GWT` file. The suite is
+  `src/Conformance/Registrations_Conformance_GWT.res`, and its sidecar is written when the package
+  builds. The package ships it (`src/**/*.gwt.json` in `files`, with the publish build under
+  `REVENTLESS_EMIT_SIDECAR`). [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so)
+  then reads a listed package's sidecars. The harvest stays compile-time, and every adopter gets
+  the ledger's lifecycle edges. Cost: a PPX change (republished binaries), the harvest change, and
+  the publish build's flag.
+- **B. The harvest also reads recorded sidecars.** CI runs the tests under
+  `REVENTLESS_EMIT_SIDECAR` before `check:lifecycle`, and `ScenarioRecorder`'s sidecars count.
+  No PPX change. But it gives up the harvest's stated rule (a compile-time artifact, not a test
+  run), and an adopter gets edges only after running its tests under the flag.
+- **C. Decision scenarios stay literal in the host.** Only the translations' and the view's
+  scenarios move into the suite. Nothing changes in the harvest, but an adopter's suite would not
+  cover the ledger, the part with the most rules.
+
+**Recommendation:** A. It keeps the harvest's rule, it is the only option under which an adopting
+application's lifecycle model gains the package's edges, and it is what an adopter's map needs to
+pair the ledger's commands with their events. Revisit if reading inside a functor would make the
+PPX's sidecar emitter guess (a suite whose steps are not constructors of the package's own
+spec), since then a recorded sidecar is the honest source.
 
 ## 6. Verification
 
