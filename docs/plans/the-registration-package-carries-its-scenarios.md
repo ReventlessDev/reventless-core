@@ -1,6 +1,6 @@
 # Plan: the registration package carries its scenarios
 
-> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built and [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) answered the same day; [RGPQ3](#5-open-questions) decided (A), and [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so) built with the first scenario of [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it). From
+> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built and [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) answered the same day; [RGPQ3](#5-open-questions) decided (A), and [RGP4](#rgp4-each-scenario-sorted) to [RGP7](#rgp7-the-suite-under-a-second-table) built. From
 > [the registration package analysis](../analysis/the-registration-package-and-its-adopters.md)
 > (*the analysis*): its proposals
 > [RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
@@ -176,6 +176,28 @@ plan, with the reason for every *host* entry.
 
 **Exit:** the table, with suite and host adding up to 100.
 
+**As built 2026-11-28.** Every one of the 100 holds for any table, given a role of the kind it
+names, so all moved and the host keeps none of them. [RGPD2](#3-decisions) is refined in one way:
+a scenario needs a kind of role, and a table without that kind lists it as a `todo` naming why,
+rather than running it.
+
+| Needs | Scenarios |
+|---|---|
+| a self-service role | the ledger's sign-up cases (39), the policy (9) |
+| a declared role that is not self-service | "a role no visitor may have records nothing", "a role that is not self-service is refused on a deployment that starts open", "a role not declared self-service cannot be opened" |
+| a role by invitation | the 9 invitation cases (two also need a self-service role) |
+| exactly one self-service role | "a sign-up naming no role asks for the one self-service role" |
+| no table at all | the view (3), both doors' other cases (14), the account creator (6), the mail sender (16) |
+
+Two scenarios changed what they name, not what they check:
+
+- "a role the app does not declare by invitation is refused to an inviter" invites the self-service
+  role, which no table declares by invitation, where it named the shop's provisioned one;
+- the sign-up door's cases name their role, so they hold for a table with several self-service
+  roles. Only the one scenario that is about leaving it out does not.
+
+The host keeps `DcbBoundary_GWT` and `Flow`, which the generator writes.
+
 ### RGP5: the suite is written and the host includes it
 
 For each component, write `<Component>_Conformance.Make(App)` in the package where [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) decided,
@@ -189,6 +211,22 @@ scenarios and includes the suite. Fixtures read roles from `App.table`. The pack
   what brings them back;
 - the package compiles with no application module in reach;
 - `check:traits` passes.
+
+**As built 2026-11-28.** Eight suites under `reventless/registration/conformance/Registration/`,
+one per component, mirroring the host's folders, and `Registration_Conformance_Examples` for the
+values they share. Each is `Make(App)`. A scenario needing a kind of role rebinds `test` to
+`needing([…])` inside its `describe`, which the PPX reads through. The host's eight scenario
+files and `Registration_Examples` are gone. `tests/Registration_Conformance_GWT.res` applies the
+eight suites to the shop's `Admission`, one `module … = …Make(Admission)` line each.
+
+- The package's sidecars hold all 100 scenarios: 41, 9, 10, 3, 11, 4, 6 and 16.
+- `check:lifecycle`, `check:dcb-scope` and `test:projects` pass, and `LifecycleModel.res`
+  and the golden do not move.
+- `check:traits` runs them from the tarball: 192 pass, 9 todo.
+- **Found on the way:** `ScenarioRecorder` writes a *recorded* sidecar beside the host's
+  including file during a plain test run, which repeated the ledger's 41 scenarios.
+  `CheckLifecycleModel.withoutRecordedTwice` drops a recorded corpus when the PPX wrote one for
+  the same component, with three tests in `CheckLifecycleModelTest`.
 
 ### RGP6: the harvest reads a listed package's scenarios (only if RGP3 says so)
 
@@ -232,6 +270,10 @@ Replace what of it the suite covers by including the suite a second time, under 
 
 **Exit:** the suite passes under both tables. The invitation cases are skipped under the shop's
 table, which declares no role by invitation, and run under the second.
+
+**As built 2026-11-28.** `tests/RegistrationByInvitation_Conformance_GWT.res` applies all eight
+suites to a table that admits staff by invitation (`Merchandiser` and `Fulfilment`). There all
+100 run, and the 9 invitation cases that are todos under the shop's table pass.
 
 ### RGP8: an adopter is told how to run it
 

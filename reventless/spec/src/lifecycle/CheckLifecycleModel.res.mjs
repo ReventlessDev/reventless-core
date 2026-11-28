@@ -219,7 +219,8 @@ function readCorpus(path) {
     component: stem.replace("_GWT", "").replace(/_Conformance$/, ""),
     path: path,
     scenarios: Stdlib_Array.filterMap(scenarios, scenarioOf),
-    unknownKinds: unknownKinds.length !== 0 ? unknownKinds : undefined
+    unknownKinds: unknownKinds.length !== 0 ? unknownKinds : undefined,
+    recorded: Primitive_object.equal(d["recorded"], true) ? true : undefined
   };
 }
 
@@ -261,6 +262,17 @@ function packagedSuiteDirs(pluginDir) {
   } else {
     return [];
   }
+}
+
+function withoutRecordedTwice(corpora) {
+  let written = corpora.filter(c => Primitive_object.notequal(c.recorded, true)).map(c => c.component);
+  return corpora.filter(c => {
+    if (Primitive_object.notequal(c.recorded, true)) {
+      return true;
+    } else {
+      return !written.includes(c.component);
+    }
+  });
 }
 
 function corpusDirs(pluginDir) {
@@ -976,7 +988,7 @@ function releaseMismatch(corpora) {
 }
 
 async function runPlugin(plugin, pluginDir, findings, opaque, outcomes) {
-  let corpora = Stdlib_Array.filterMap(corpusDirs(pluginDir).flatMap(dir => filesUnder(dir, ".gwt.json")), readCorpus);
+  let corpora = withoutRecordedTwice(Stdlib_Array.filterMap(corpusDirs(pluginDir).flatMap(dir => filesUnder(dir, ".gwt.json")), readCorpus));
   let match = releaseMismatch(corpora);
   let match$1 = await readDeclared(pluginDir);
   if (match !== undefined) {
@@ -1486,6 +1498,7 @@ export {
   readCorpus,
   filesUnder,
   packagedSuiteDirs,
+  withoutRecordedTwice,
   corpusDirs,
   gwtSources,
   sidecarOf,

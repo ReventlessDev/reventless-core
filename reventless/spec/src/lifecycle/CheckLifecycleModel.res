@@ -211,6 +211,8 @@ type corpus = {
   scenarios: array<scenario>,
   /** The step kinds this build does not know, each once: absent when there are none. */
   unknownKinds?: array<string>,
+  /** Written by a test run (`ScenarioRecorder`), not by the PPX. */
+  recorded?: bool,
 }
 
 /** `[[name, exampleValue], …]` — the shape the sidecar writes a record literal
@@ -316,6 +318,7 @@ let readCorpus = (path: string): option<corpus> =>
       path,
       scenarios: scenarios->Array.filterMap(scenarioOf),
       unknownKinds: ?(Array.length(unknownKinds) > 0 ? Some(unknownKinds) : None),
+      recorded: ?(d->Dict.get("recorded") == Some(JSON.Boolean(true)) ? Some(true) : None),
     })
   | exception _ => None
   }
@@ -356,6 +359,13 @@ let packagedSuiteDirs = (~pluginDir: string): array<string> =>
   | None => []
   | exception _ => []
   }
+
+/** A run records the scenarios of a suite it includes beside the including file; where the PPX
+    already wrote that component's scenarios (a package's suite), the recording says them twice. */
+let withoutRecordedTwice = (corpora: array<corpus>): array<corpus> => {
+  let written = corpora->Array.filter(c => c.recorded != Some(true))->Array.map(c => c.component)
+  corpora->Array.filter(c => c.recorded != Some(true) || !(written->Array.includes(c.component)))
+}
 
 /** Where a plugin's scenarios are: its own `tests/`, and its listed packages' suites. */
 let corpusDirs = (~pluginDir: string): array<string> =>
@@ -1211,6 +1221,7 @@ let runPlugin = async (
     corpusDirs(~pluginDir)
     ->Array.flatMap(dir => filesUnder(dir, ~suffix=".gwt.json"))
     ->Array.filterMap(readCorpus)
+    ->withoutRecordedTwice
   switch (releaseMismatch(corpora), await readDeclared(~pluginDir)) {
   | (Some(msg), _) | (None, Error(msg)) => Error(msg)
   | (None, Ok(declared)) =>

@@ -603,3 +603,37 @@ describe("a recorded scenario sidecar", () => {
     )->toEqual(Some(true))
   })
 })
+
+describe("a package's suite and the corpora a plugin reads", () => {
+  let corpus = (~component, ~recorded=?, path): Check.corpus => {
+    component,
+    path,
+    scenarios: [],
+    ?recorded,
+  }
+
+  testSync("a recording of a component the PPX wrote is dropped", () =>
+    expect(
+      Check.withoutRecordedTwice([
+        corpus(~component="Registrations", "conformance/Registrations_Conformance_GWT.gwt.json"),
+        corpus(
+          ~component="Registrations",
+          ~recorded=true,
+          "tests/Registration_Conformance_GWT.gwt.json",
+        ),
+      ])->Array.map(c => c.path),
+    )->toEqual(["conformance/Registrations_Conformance_GWT.gwt.json"])
+  )
+
+  testSync("a recording with nothing else saying it is kept", () =>
+    expect(
+      Check.withoutRecordedTwice([
+        corpus(~component="Customer", ~recorded=true, "tests/Conformance_GWT.gwt.json"),
+      ])->Array.length,
+    )->toBe(1)
+  )
+
+  testSync("a plugin that lists no package reads its own tests only", () =>
+    expect(Check.corpusDirs(~pluginDir="/nowhere/plugin"))->toEqual(["/nowhere/plugin/tests"])
+  )
+})
