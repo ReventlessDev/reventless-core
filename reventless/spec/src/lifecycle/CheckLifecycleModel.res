@@ -311,7 +311,8 @@ let readCorpus = (path: string): option<corpus> =>
     let scenarios = getArr(d, "scenarios")
     let unknownKinds = unknownKindsOf(scenarios)
     Some({
-      component: stem->String.replace("_GWT", ""),
+      // A package's conformance suite for `Registrations` is `Registrations_Conformance_GWT`.
+      component: stem->String.replace("_GWT", "")->String.replaceRegExp(/_Conformance$/, ""),
       path,
       scenarios: scenarios->Array.filterMap(scenarioOf),
       unknownKinds: ?(Array.length(unknownKinds) > 0 ? Some(unknownKinds) : None),
@@ -343,8 +344,27 @@ let rec filesUnder = (dir: string, ~suffix: string): array<string> =>
 
 // ── Driving the build that writes the sidecars ──────────────────────────────
 
+/** The `conformance/` folder of each package a plugin lists under `slicesFrom`: the suite the
+    package ships for its slices, a functor over the app's declaration that the PPX reads at the
+    package's build, so its scenarios count for every plugin that lists it. */
+let packagedSuiteDirs = (~pluginDir: string): array<string> =>
+  switch Config.read(~srcDir=NodePath.join([pluginDir, "src"])).slicesFrom {
+  | Some(sources) =>
+    sources->Array.filterMap(({package}) =>
+      Packaged.locate(~pluginDir, package)->Option.map(dir => NodePath.join([dir, "conformance"]))
+    )
+  | None => []
+  | exception _ => []
+  }
+
+/** Where a plugin's scenarios are: its own `tests/`, and its listed packages' suites. */
+let corpusDirs = (~pluginDir: string): array<string> =>
+  Array.concat([NodePath.join([pluginDir, "tests"])], packagedSuiteDirs(~pluginDir))
+
 let gwtSources = (~pluginDirs: array<string>): array<string> =>
-  pluginDirs->Array.flatMap(dir => filesUnder(NodePath.join([dir, "tests"]), ~suffix="_GWT.res"))
+  pluginDirs->Array.flatMap(pluginDir =>
+    corpusDirs(~pluginDir)->Array.flatMap(dir => filesUnder(dir, ~suffix="_GWT.res"))
+  )
 
 let sidecarOf = (gwt: string): string => gwt->String.replace("_GWT.res", "_GWT.gwt.json")
 
@@ -1188,9 +1208,9 @@ let runPlugin = async (
   ~outcomes: array<commandOutcomes>,
 ): result<array<derivedCommand>, string> => {
   let corpora =
-    filesUnder(NodePath.join([pluginDir, "tests"]), ~suffix=".gwt.json")->Array.filterMap(
-      readCorpus,
-    )
+    corpusDirs(~pluginDir)
+    ->Array.flatMap(dir => filesUnder(dir, ~suffix=".gwt.json"))
+    ->Array.filterMap(readCorpus)
   switch (releaseMismatch(corpora), await readDeclared(~pluginDir)) {
   | (Some(msg), _) | (None, Error(msg)) => Error(msg)
   | (None, Ok(declared)) =>

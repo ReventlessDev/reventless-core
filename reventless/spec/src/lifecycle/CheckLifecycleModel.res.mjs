@@ -11,9 +11,11 @@ import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
+import * as Config$Reventless from "../generator/Config.res.mjs";
 import * as Plugin$Reventless from "../components/Plugin.res.mjs";
 import * as CliArgs$Reventless from "../CliArgs.res.mjs";
 import * as Nodechild_process from "node:child_process";
+import * as Packaged$Reventless from "../generator/Packaged.res.mjs";
 import * as ComponentKind$Reventless from "../components/ComponentKind.res.mjs";
 import * as LoadPluginStructureMjs from "./loadPluginStructure.mjs";
 import * as SidecarStepKind$Reventless from "./SidecarStepKind.res.mjs";
@@ -214,7 +216,7 @@ function readCorpus(path) {
   let scenarios = getArr(d, "scenarios");
   let unknownKinds = unknownKindsOf(scenarios);
   return {
-    component: stem.replace("_GWT", ""),
+    component: stem.replace("_GWT", "").replace(/_Conformance$/, ""),
     path: path,
     scenarios: Stdlib_Array.filterMap(scenarios, scenarioOf),
     unknownKinds: unknownKinds.length !== 0 ? unknownKinds : undefined
@@ -247,8 +249,26 @@ function filesUnder(dir, suffix) {
   });
 }
 
+function packagedSuiteDirs(pluginDir) {
+  let sources;
+  try {
+    sources = Config$Reventless.read(Nodepath.join(pluginDir, "src")).slicesFrom;
+  } catch (exn) {
+    return [];
+  }
+  if (sources !== undefined) {
+    return Stdlib_Array.filterMap(sources, param => Stdlib_Option.map(Packaged$Reventless.locate(pluginDir, param.package), dir => Nodepath.join(dir, "conformance")));
+  } else {
+    return [];
+  }
+}
+
+function corpusDirs(pluginDir) {
+  return [Nodepath.join(pluginDir, "tests")].concat(packagedSuiteDirs(pluginDir));
+}
+
 function gwtSources(pluginDirs) {
-  return pluginDirs.flatMap(dir => filesUnder(Nodepath.join(dir, "tests"), "_GWT.res"));
+  return pluginDirs.flatMap(pluginDir => corpusDirs(pluginDir).flatMap(dir => filesUnder(dir, "_GWT.res")));
 }
 
 function sidecarOf(gwt) {
@@ -956,7 +976,7 @@ function releaseMismatch(corpora) {
 }
 
 async function runPlugin(plugin, pluginDir, findings, opaque, outcomes) {
-  let corpora = Stdlib_Array.filterMap(filesUnder(Nodepath.join(pluginDir, "tests"), ".gwt.json"), readCorpus);
+  let corpora = Stdlib_Array.filterMap(corpusDirs(pluginDir).flatMap(dir => filesUnder(dir, ".gwt.json")), readCorpus);
   let match = releaseMismatch(corpora);
   let match$1 = await readDeclared(pluginDir);
   if (match !== undefined) {
@@ -1465,6 +1485,8 @@ export {
   unknownKindsOf,
   readCorpus,
   filesUnder,
+  packagedSuiteDirs,
+  corpusDirs,
   gwtSources,
   sidecarOf,
   hasCorpus,

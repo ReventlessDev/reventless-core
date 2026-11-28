@@ -1730,6 +1730,9 @@ importers:
 
   reventless/registration:
     dependencies:
+      '@reventlessdev/reventless-gwt':
+        specifier: workspace:*
+        version: link:../gwt
       '@reventlessdev/reventless-infra':
         specifier: workspace:*
         version: link:../infra

@@ -1508,12 +1508,32 @@ let rec after_of (e : expression) : string option =
   | Pexp_sequence (a, b) -> ( match after_of a with Some t -> Some t | None -> after_of b)
   | _ -> None
 
+(* A packaged conformance suite is a functor over the app's declaration
+   (`module Make = (App: …) => { describe(…) }`), so its `describe`s sit one
+   level down. Only a top-level `Make`, and only the items directly in it. *)
+let describes_of_structure (str : structure) =
+  let rec in_functor (me : module_expr) =
+    match me.pmod_desc with
+    | Pmod_functor (_, body) -> in_functor body
+    | Pmod_constraint (m, _) -> in_functor m
+    | Pmod_structure items -> List.filter_map describe_of_item items
+    | _ -> []
+  in
+  List.concat_map
+    (fun item ->
+      match (describe_of_item item, item.pstr_desc) with
+      | Some d, _ -> [ d ]
+      | None, Pstr_module { pmb_name = { txt = Some "Make"; _ }; pmb_expr; _ } ->
+        in_functor pmb_expr
+      | None, _ -> [])
+    str
+
 let gwt_fragment_json ~fname (str : structure) : Yojson.Safe.t option =
   let src = read_source fname in
   let scenario_ids =
     match src with Some text -> scenario_ids_of_source text | None -> []
   in
-  let describes = List.filter_map describe_of_item str in
+  let describes = describes_of_structure str in
   match describes with
   | [] -> None
   | _ ->

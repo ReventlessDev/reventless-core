@@ -294,13 +294,6 @@ describe("Registrations StateChangeSlice", () => {
     ->thenEvent(RegistrationProofAccepted({emailId, email: personal, roles, proofHash: secretHash}))
   )
 
-  // scenario-id: 055e3684-db0f-40f0-9e4a-fdba6cddb70c
-  test("a wrong proof is counted, not settled", () =>
-    givenEvents(challenged)
-    ->whenCmd(submit(~hash="hash-of-a-guess"))
-    ->thenEvent(RegistrationProofRefused({emailId, reason: "ProofMismatch"}))
-  )
-
   // scenario-id: 01c83ed2-4ac7-4561-b3a6-33007e75b4f3
   test("a proof after the challenge lapsed is refused", () =>
     givenEvents(challenged)

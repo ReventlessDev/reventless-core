@@ -1,6 +1,6 @@
 # Plan: the registration package carries its scenarios
 
-> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built and [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) answered the same day; waits on the author for [RGPQ3](#5-open-questions). From
+> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) and [RGP2](#rgp2-the-readme-says-what-each-command-records) built and [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) answered the same day; [RGPQ3](#5-open-questions) decided (A), and [RGP6](#rgp6-the-harvest-reads-a-listed-packages-scenarios-only-if-rgp3-says-so) built with the first scenario of [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it). From
 > [the registration package analysis](../analysis/the-registration-package-and-its-adopters.md)
 > (*the analysis*): its proposals
 > [RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
@@ -199,6 +199,32 @@ lists in `slicesFrom`. The package ships its sidecars in `files`, written by its
 lists the package and has no scenarios of its own gets the registration commands in its lifecycle
 model.
 
+**As built 2026-11-28, with the PPX half of [RGPQ3](#5-open-questions)'s option A and the first
+scenario of [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it):**
+
+- **Where the suite lives.** Not `src/Conformance/`, as [RGP3](#rgp3-a-spike-one-scenario-through-the-whole-path) first answered: the harvest names a
+  corpus's component after its file (the stem less `_GWT`) and its kind after a folder on the path.
+  So the suite mirrors the host's layout in a second source folder of the package, `conformance/`,
+  which the generator never scans: `conformance/Registration/StateChange/Registrations_Conformance_GWT.res`.
+  The harvest reads a `_Conformance` stem as the component it conforms (`Registrations`).
+- **The PPX** (`SidecarEmit.describes_of_structure`) also reads the `describe`s directly inside a
+  top-level `module Make`. Nothing else changes: a `describe` in any other module is still not a
+  scenario. Pinned in `test_sidecar`; all 512 PPX tests pass.
+- **No sidecar is shipped.** An adopter compiles the package from its sources, so its own build
+  under `REVENTLESS_EMIT_SIDECAR` writes the suite's sidecar into its `node_modules`. `files` gains
+  `conformance/**/*.res` and `conformance/**/*.res.mjs` instead, and the package depends on
+  `reventless-gwt`.
+- **The harvest** (`CheckLifecycleModel.packagedSuiteDirs`) adds the `conformance/` folder of each
+  package a plugin lists under `slicesFrom` to the folders it reads sidecars from, and to the GWT
+  sources it touches before a harvest build.
+- **The first scenario moved**: *"a wrong proof is counted, not settled"*, keeping its scenario id.
+  The host includes the suite from `tests/Registration_Conformance_GWT.res`, one line. The host's
+  total is still 100 (`Registrations_GWT` 40, the suite 1). `check:lifecycle` reports the moved
+  scenario from the package's sidecar, and `LifecycleModel.res` and the golden do not move.
+  `check:traits` passes with the suite in the tarball.
+- **Not yet tried:** the exit's fixture plugin with no scenarios of its own. It waits for the suite
+  to hold a scenario that moves a stage, in [RGP5](#rgp5-the-suite-is-written-and-the-host-includes-it).
+
 ### RGP7: the suite under a second table
 
 `RegistrationsByInvitation_GWT` exists to run the slice under a table with a role by invitation.
@@ -263,6 +289,8 @@ lifecycle harvest?
 - **C. Decision scenarios stay literal in the host.** Only the translations' and the view's
   scenarios move into the suite. Nothing changes in the harvest, but an adopter's suite would not
   cover the ledger, the part with the most rules.
+
+**Decided 2026-11-28 by the author: A.**
 
 **Recommendation:** A. It keeps the harvest's rule, it is the only option under which an adopting
 application's lifecycle model gains the package's edges, and it is what an adopter's map needs to

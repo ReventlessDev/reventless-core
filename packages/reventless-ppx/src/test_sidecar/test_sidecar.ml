@@ -1261,4 +1261,45 @@ let () =
    if count "openImportProduct_Translation" = 1 then print_endline "  ok(infer): an open already written is not repeated"
    else (Printf.printf "  FAIL(infer): open repeated in:\n%s\n" out; exit 1));
 
+  (* A packaged conformance suite: its describe sits inside `module Make`, a
+     functor over the app's declaration, and is read as a top-level one is. *)
+  (let suite : structure =
+     [%str
+       module Make (App : Declaration) = struct
+         let submit = SubmitProof { emailId = "a" }
+
+         ;;describe "Registrations StateChangeSlice" (fun () ->
+             test "a wrong proof is counted" (fun () ->
+                 thenEvent
+                   (whenCmd (givenEvents [||]) (SubmitProof { emailId = "a" }))
+                   (ProofRefused { emailId = "a" })))
+       end]
+   in
+   match
+     ReventlessPpx__SidecarEmit.gwt_fragment_json
+       ~fname:"/nowhere/conformance/StateChange/Registrations_Conformance_GWT.res" suite
+   with
+   | Some j ->
+     let s = Yojson.Safe.to_string j in
+     let has sub =
+       let lh = String.length s and ls = String.length sub in
+       let rec go i = i + ls <= lh && (String.equal (String.sub s i ls) sub || go (i + 1)) in
+       go 0
+     in
+     if has "\"title\":\"a wrong proof is counted\"" && has "\"element\":\"SubmitProof\""
+        && has "\"element\":\"ProofRefused\""
+     then print_endline "  ok(gwt): a describe inside a top-level Make is read"
+     else (Printf.printf "  FAIL(gwt): functor suite read as:\n%s\n" s; exit 1)
+   | None -> (print_endline "  FAIL(gwt): a describe inside a top-level Make was not read"; exit 1));
+  (* …and only there: a describe in any other module is not a scenario. *)
+  (let other : structure =
+     [%str
+       module Helpers = struct
+         ;;describe "Not a suite" (fun () -> test "t" (fun () -> thenNoEvent (givenEvents [||])))
+       end]
+   in
+   match ReventlessPpx__SidecarEmit.gwt_fragment_json ~fname:"/nowhere/Helpers_GWT.res" other with
+   | None -> print_endline "  ok(gwt): a describe in another module is not read"
+   | Some j -> (Printf.printf "  FAIL(gwt): read %s\n" (Yojson.Safe.to_string j); exit 1));
+
   print_endline "ALL SIDECAR CHECKS PASSED"

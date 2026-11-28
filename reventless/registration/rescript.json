@@ -16,12 +16,17 @@
     {
       "dir": "src",
       "subdirs": true
+    },
+    {
+      "dir": "conformance",
+      "subdirs": true
     }
   ],
   "dependencies": [
     "sury",
     "@reventlessdev/reventless-spec",
-    "@reventlessdev/reventless-infra"
+    "@reventlessdev/reventless-infra",
+    "@reventlessdev/reventless-gwt"
   ],
   "compiler-flags": [],
   "suffix": ".res.mjs"
