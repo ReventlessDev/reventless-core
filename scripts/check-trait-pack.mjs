@@ -6,7 +6,11 @@
 // needs `lib/`, a `.cmi` skew. A scaffold-shaped trait has no linked code to
 // fail at link time, so this is the only check that says the package installs.
 //
-// Usage: node scripts/check-trait-pack.mjs   (exit 1 on failure)
+// A library of slices (registration) has no graft: its check is that the
+// generator composes the host from the installed package and the host's
+// scenarios pass against it.
+//
+// Usage: node scripts/check-trait-pack.mjs [dir...]   (exit 1 on failure)
 
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
@@ -138,6 +142,23 @@ const specimens = {
       certifies: "SubscriberPreferences",
     },
   },
+  // A library of slices, not a graft: a plugin lists it under `slicesFrom` and
+  // nothing is emitted. What the tarball must prove is that the generator finds
+  // the slices in the INSTALLED package and composes the plugin it composed from
+  // the workspace, and that the host's scenarios pass against it.
+  "reventless/registration": {
+    host: "examples/online-shop-hybrid/registration",
+    slices: { tests: "tests" },
+  },
+}
+
+// `node scripts/check-trait-pack.mjs [dir...]` checks only the named entries.
+const only = process.argv.slice(2)
+for (const dir of only) {
+  if (!(dir in specimens)) {
+    console.error(`check-trait-pack: no specimen for ${dir}`)
+    process.exit(2)
+  }
 }
 
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit" })
@@ -163,6 +184,7 @@ const linkNodeModules = (from, into) => {
 
 let failed = false
 for (const [traitDir, spec] of Object.entries(specimens)) {
+  if (only.length > 0 && !only.includes(traitDir)) continue
   const hostDir = spec.host
   const traitPkg = JSON.parse(readFileSync(join(root, traitDir, "package.json"), "utf8"))
   const scratch = mkdtempSync(join(tmpdir(), "trait-pack-"))
@@ -213,6 +235,34 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
     if (existsSync(join(installed, "lib"))) throw new Error("tarball ships lib/")
     run("pnpm", ["exec", "rescript", "build"], host)
     console.log(`[check-trait-pack] ok: ${traitPkg.name} builds from its tarball`)
+
+    if (spec.slices) {
+      // A file only a deployment reads (a mail catalogue under `i18n/`) fails no
+      // build and no scenario when the `files` list drops it, so every file the
+      // package keeps in git must have reached the tarball.
+      const tracked = execFileSync("git", ["ls-files"], { cwd: join(root, traitDir), encoding: "utf8" })
+        .split("\n")
+        .filter((p) => p !== "" && p !== "CHANGELOG.md")
+      const missing = tracked.filter((p) => !existsSync(join(installed, p)))
+      if (missing.length > 0) throw new Error(`the tarball lacks tracked files: ${missing.join(", ")}`)
+
+      // The generator reads the package's `src/` from `node_modules`, so a slice
+      // the tarball dropped is a slice missing from the composition root.
+      const pluginRes = join(host, "src", "Plugin.res")
+      const before = readFileSync(pluginRes, "utf8")
+      run("pnpm", ["run", "generate"], host)
+      if (readFileSync(pluginRes, "utf8") !== before) {
+        throw new Error("Plugin.res generated from the tarball differs from the committed one")
+      }
+      run("pnpm", ["exec", "rescript", "build"], host)
+      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s slices compose from its tarball`)
+      run("node", ["--experimental-vm-modules", join(root, "node_modules", "jest", "bin", "jest.js"),
+        "--rootDir", host, "--roots", join(host, spec.slices.tests),
+        "--testMatch", "**/*_GWT.res.mjs", "--testPathIgnorePatterns", "/lib/",
+        "--testEnvironment", "node"], host)
+      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s host scenarios pass from its tarball`)
+      continue
+    }
 
     // The listing metadata, derived from the installed trait rather than written
     // beside it. Run against the TARBALL, which is the check that matters: a

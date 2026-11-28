@@ -1,6 +1,6 @@
 # Plan: the registration package carries its scenarios
 
-> **Status:** 📋 Planned 2026-11-28. Nothing built. From
+> **Status:** 🔨 In progress. Planned 2026-11-28; [RGP1](#rgp1-registration-joins-the-packed-install-check) built the same day. From
 > [the registration package analysis](../analysis/the-registration-package-and-its-adopters.md)
 > (*the analysis*): its proposals
 > [RGA1](../analysis/the-registration-package-and-its-adopters.md#61-rga1-the-scenarios-that-hold-for-any-table-ship-with-the-package),
@@ -101,6 +101,23 @@ no graft. The check packs the package, installs the tarball beside a copy of the
 and tests the host from it.
 
 **Exit:** `pnpm run check:traits` passes. Removing `i18n/*.json` from `files` makes it fail.
+
+**As built 2026-11-28.** The entry is `slices: {tests: "tests"}`, a kind of its own beside the
+grafts. It skips the trait manifest, which needs a scaffold emitter. After building the host from
+the tarball, it:
+
+- checks that every file the package tracks in git, apart from `CHANGELOG.md`, reached the tarball;
+- reruns `generate` and requires `Plugin.res` to come out byte-identical, which proves the
+  generator finds the slices in the installed package;
+- rebuilds, and runs the host's scenarios: 9 suites, 101 tests (the 100 scenarios and the
+  boundary test).
+
+The exit as first written did not hold. With `i18n/*.json` removed from `files`, the build and
+the scenarios still passed: the catalogue is read by a deployment, not by the build or a
+scenario. The tracked-files check is what catches it now: `the tarball lacks tracked files:
+i18n/en.json`. The script also takes the entries to check as arguments
+(`node scripts/check-trait-pack.mjs reventless/registration`). The full check passes for all
+four entries.
 
 ### RGP2: the README says what each command records
 
