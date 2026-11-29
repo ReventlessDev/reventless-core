@@ -3,7 +3,7 @@ A value type anyone may declare: a name, a base, rules written as data, a
 sample and its words. Core's generic types are made with it, and so is an
 extension's or an app's own.
 
-The rules (`ValueRule.rule`) are data, so the JSON Schema states them and the kit
+The rules (`ValueRule.rule`) are data, so the JSON Schema states them and a form
 applies them as a person types. A refusal names the rule it broke
 (`siteCode.pattern`) and says why without quoting the value.
 
@@ -299,7 +299,7 @@ module type Def = {
 /** A declaration with what only core's own types say: a rule that cannot be
     data (`check`, run after the data rules) and the value's nature. An
     extension or an app declares with `Make` or `MakePersonal`, whose rules
-    are all data, so the kit can apply every one. */
+    are all data, so any client can apply every one. */
 module type CoreDef = {
   include Def
   let nature: option<Semantic.nature>

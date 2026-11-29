@@ -64,7 +64,7 @@ make that history unreadable.
 
 - [x] Each listed in `Semantic.brandedStrings` (the text types) or `Semantic.valueTypes` (`Count`,
   `Probability`), with a sample and its words in English and German (`words`, one and many). The
-  German words are proposals until the kit catalogue's German reviewer has read them.
+  German words are proposals until a German reviewer has read them.
 - [x] The text types in the PPX's list (`branded_string_modules` in
   [`Util.ml`](../../packages/reventless-ppx/src/ppx/Util.ml)), which
   [VC5](#vc5-valuemake) removes.
@@ -200,7 +200,7 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 - [x] Tests in the package (`EnergyValuesTest`), run by the root jest config: each rule refused
   by its id, the lenient forms, the samples, the words in both languages, `delivered`, and no
   name among core's.
-- [ ] The German words are proposals until the kit catalog's German reviewer has read them.
+- [ ] The German words are proposals until a German reviewer has read them.
   **Open:** a review by a person, not a step this repo can do alone.
 
 ## Decisions
@@ -215,8 +215,8 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 | **VCD6** | `Language` checks the tag's form, not a list | Every well-formed BCP 47 tag is somebody's language; a list would refuse the ones it forgot |
 | **VCD7** | A recorded event is read without its value rules, by a counter around the decode | Decoding is synchronous, and every event path is in core; a second set of event schemas would double every schema an app has |
 | **VCD8** | A whole number is a base (`Whole`), not a rule | The base decides the field's type (`int`), so it cannot be one rule among others |
-| **VCD9** | A stored value in another normal form is refused, except for composed accents | The form is what the kit writes as a person types; two spellings of one accent are the same text, and refusing one refuses some keyboards |
-| **VCD10** | Only `Value.MakeCore` takes a rule that is a function | An extension's or an app's rules are all data, so the kit applies every one without new code |
+| **VCD9** | A stored value in another normal form is refused, except for composed accents | The form is what a screen writes as a person types; two spellings of one accent are the same text, and refusing one refuses some keyboards |
+| **VCD10** | Only `Value.MakeCore` takes a rule that is a function | An extension's or an app's rules are all data, so any client applies every one without new code |
 | **VCD11** | The energy family is a trait package in core's repo, not part of `reventless/spec` | Only charging needs it; a package keeps it out of every other app, and it moves to an extension repo of its own when there is one |
 | **VCD12** | A meter reading that went back is refused between two readings, not by the type | One value cannot know its predecessor; the decision that holds both calls `delivered` |
 

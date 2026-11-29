@@ -2,7 +2,7 @@
 
 The **energy and charging value types**: ids and readings whose rules are industry standards but
 which only charging needs. Each is made with `Reventless.Value.Make`, so its rules are data the
-JSON Schema states and the kit applies as a person types, and it brings its words in English and
+JSON Schema states and a form applies as a person types, and it brings its words in English and
 German.
 
 | Type | Base | Rules | Words (en / de) |
@@ -29,6 +29,6 @@ This package adds types and words. It cannot change core's: `Value.Make` refuses
 ships. An app may give the types other words of its own (*charge point* instead of *EVSE*), never
 other rules.
 
-The German words are proposals until the kit catalog's German reviewer has read them.
+The German words are proposals until a German reviewer has read them.
 
 The tests run from the repo root: `pnpm run test:file traits/energy`.

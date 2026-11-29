@@ -3,7 +3,7 @@ The rules of a declared value, written as data.
 
 A rule written as a function runs only in ReScript; a rule written as data runs
 wherever the value is entered. Each rule here has its JSON Schema keyword, so a
-form, the kit or any client applies it without new code. `Value.Make` declares a
+form or any other client applies it without new code. `Value.Make` declares a
 type with them; the marker carries a field's rules to the JSON Schema.
 */
 /** What a declared value is on the wire: text, a number, or a whole number. */
@@ -26,7 +26,7 @@ type normalize =
   /** Accents composed (NFC). */
   | Compose
 
-/** A named checksum, a closed set the kit implements too. */
+/** A named checksum, a closed set a client implements too. */
 @schema
 type checksum =
   /** ISO 7064 mod 97-10, as an IBAN: the first four characters moved to the
