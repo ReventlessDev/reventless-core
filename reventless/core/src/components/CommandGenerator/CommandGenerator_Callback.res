@@ -335,10 +335,22 @@ let makeGenerateCommand = (
         | Some(message) => message
         | None => err->JSON.stringifyAny->Option.getOr("unknown error")
         }
-        refusedBeforeHandler(~meta, ~reason, ~access=false)
-        Plugin_ResolverError.throwCallerFault(
-          `Error: Couldn't decode ${commandJson->JSON.stringify}: ${reason}`,
-        )
+        // A value type's refusal says which field and rule, and why; the log
+        // keeps the field and rule, since a reason may describe the value.
+        let refused = Reventless.Semantic.refusalOf(err)
+        switch refused {
+        | Some({field, rule, reason}) =>
+          refusedBeforeHandler(~meta, ~reason=`${field}: refused by ${rule}`, ~access=false)
+          Plugin_ResolverError.throwCallerFault(
+            `Error: Couldn't decode ${commandJson->JSON.stringify}: ${field}: ${reason}`,
+            ~refused?,
+          )
+        | None =>
+          refusedBeforeHandler(~meta, ~reason, ~access=false)
+          Plugin_ResolverError.throwCallerFault(
+            `Error: Couldn't decode ${commandJson->JSON.stringify}: ${reason}`,
+          )
+        }
       }
     })
 }

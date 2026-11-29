@@ -48,12 +48,21 @@ let callerFaultName = "ReventlessCallerFault"
 
 @set external setErrorName: (JsError.t, string) => unit = "name"
 
-/** Throw a failure that describes the caller's own request. */
-let throwCallerFault = (message: string): 'a => {
+@set external setRefused: (JsError.t, Reventless.Semantic.refused) => unit = "refused"
+@get external refusedOfError: JsExn.t => Nullable.t<Reventless.Semantic.refused> = "refused"
+
+/** Throw a failure that describes the caller's own request. `refused` is the
+    field a value type refused, with its rule, for a transport to pass on. */
+let throwCallerFault = (~refused: option<Reventless.Semantic.refused>=?, message: string): 'a => {
   let error = JsError.make(message)
   error->setErrorName(callerFaultName)
+  refused->Option.forEach(r => error->setRefused(r))
   error->JsError.throw
 }
+
+/** The refused field a caller fault carries, if a value type refused one. */
+let refusedOf = (exn: exn): option<Reventless.Semantic.refused> =>
+  exn->JsExn.fromException->Option.flatMap(e => e->refusedOfError->Nullable.toOption)
 
 /** Whether a caught failure is one a transport may report verbatim.
 

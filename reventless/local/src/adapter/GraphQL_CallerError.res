@@ -18,6 +18,18 @@ external make: (string, {"extensions": {"code": string}}) => exn = "GraphQLError
 let badUserInput = (message: string): exn =>
   make(message, {"extensions": {"code": "BAD_USER_INPUT"}})
 
+@new @module("graphql")
+external makeRefused: (
+  string,
+  {"extensions": {"code": string, "field": string, "rule": string}},
+) => exn = "GraphQLError"
+
+/** Bad input that a value type refused: the field and the rule's id ride in
+    the extensions, so a screen can show the refusal beside its input, in the
+    reader's language. */
+let badUserInputRefused = (message: string, ~field: string, ~rule: string): exn =>
+  makeRefused(message, {"extensions": {"code": "BAD_USER_INPUT", "field": field, "rule": rule}})
+
 /** A door the caller's source has knocked on too often. The same code the
     mutation side answers with, so a client reads one word for both. */
 let throttled = (message: string): exn => make(message, {"extensions": {"code": "Throttled"}})

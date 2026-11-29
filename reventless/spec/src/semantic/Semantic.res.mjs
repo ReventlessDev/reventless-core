@@ -3,6 +3,7 @@
 import * as S from "sury/src/S.res.mjs";
 import * as Sury from "sury";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Currency$Reventless from "./Currency.res.mjs";
 
 let dateTime = "dateTime";
@@ -323,11 +324,73 @@ function mark(schema, id, payloadOpt) {
   });
 }
 
-function refined(base, id, check) {
+function refuse(rule, reason) {
+  return {
+    TAG: "Error",
+    _0: {
+      rule: rule,
+      reason: reason
+    }
+  };
+}
+
+function throwRefusal(r) {
+  let error = new Error(r.reason);
+  error.reventlessRule = r.rule;
+  throw error;
+}
+
+function refinedBy(base, id, check) {
   return mark(S.refine(base, value => {
-    let match = check(value);
-    return match.TAG === "Ok";
+    let r = check(value);
+    if (r.TAG === "Ok") {
+      return true;
+    } else {
+      return throwRefusal(r._0);
+    }
   }, `expected a valid ` + id, undefined), id, undefined);
+}
+
+function refined(base, id, check) {
+  return refinedBy(base, id, value => {
+    let ok = check(value);
+    if (ok.TAG === "Ok") {
+      return ok;
+    } else {
+      return {
+        TAG: "Error",
+        _0: {
+          rule: id,
+          reason: ok._0
+        }
+      };
+    }
+  });
+}
+
+function refusalOf(exn) {
+  if (exn.RE_EXN_ID !== S.Exn) {
+    return;
+  }
+  let error = exn._1;
+  return Stdlib_Option.flatMap(error.cause, cause => Stdlib_Option.map(Primitive_option.fromNullable(cause.reventlessRule), rule => {
+    let field = Stdlib_Option.getOr(error.path, []).map(key => {
+      switch (typeof key) {
+        case "string" :
+          return key;
+        case "number" :
+          return key.toString();
+        default:
+          return JSON.stringify(key);
+      }
+    }).join(".");
+    let reason = Stdlib_Option.getOr(Primitive_option.fromNullable(cause.message), "");
+    return {
+      field: field,
+      rule: rule,
+      reason: reason
+    };
+  }));
 }
 
 function showString(raw) {
@@ -457,7 +520,11 @@ export {
   nonValueModules,
   semanticId,
   mark,
+  refuse,
+  throwRefusal,
+  refinedBy,
   refined,
+  refusalOf,
   showString,
   unwrapOptional,
   unionVariant,

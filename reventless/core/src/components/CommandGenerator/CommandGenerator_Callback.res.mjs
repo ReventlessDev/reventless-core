@@ -9,6 +9,7 @@ import * as Effect$1 from "effect/Effect";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components/Owner.res.mjs";
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -50,7 +51,7 @@ function stampOwnerFields(obj, commandSchema, command, scope, serviceName) {
       });
       return;
     case "Unidentified" :
-      return Plugin_ResolverError$ReventlessCore.throwCallerFault(`Forbidden: ` + serviceName + `.` + command + ` records an owner, but the caller could not be identified (` + scope._0 + `)`);
+      return Plugin_ResolverError$ReventlessCore.throwCallerFault(undefined, `Forbidden: ` + serviceName + `.` + command + ` records an owner, but the caller could not be identified (` + scope._0 + `)`);
   }
 }
 
@@ -185,8 +186,14 @@ function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, com
       }
       let message = Stdlib_Option.flatMap(Stdlib_JsExn.fromException(err), Stdlib_JsExn.message);
       let reason = message !== undefined ? message : Stdlib_Option.getOr(JSON.stringify(err), "unknown error");
+      let refused = Semantic$Reventless.refusalOf(err);
+      if (refused !== undefined) {
+        let field = refused.field;
+        refusedBeforeHandler(meta, field + `: refused by ` + refused.rule, false);
+        return Plugin_ResolverError$ReventlessCore.throwCallerFault(refused, `Error: Couldn't decode ` + JSON.stringify(commandJson) + `: ` + field + `: ` + refused.reason);
+      }
       refusedBeforeHandler(meta, reason, false);
-      return Plugin_ResolverError$ReventlessCore.throwCallerFault(`Error: Couldn't decode ` + JSON.stringify(commandJson) + `: ` + reason);
+      return Plugin_ResolverError$ReventlessCore.throwCallerFault(undefined, `Error: Couldn't decode ` + JSON.stringify(commandJson) + `: ` + reason);
     }
     let interceptor = commandInterceptorHook.contents;
     let interceptEffect = interceptor !== undefined ? Effect$1.promise(() => interceptor(payload.identity, serviceName, componentKind, payload.command, payload.arguments)) : Effect$1.succeed("Allow");

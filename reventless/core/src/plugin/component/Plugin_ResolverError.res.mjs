@@ -2,6 +2,7 @@
 
 import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 
 let onResolverErrorHook = {
   contents: undefined
@@ -17,10 +18,17 @@ function clearOnResolverError() {
 
 let callerFaultName = "ReventlessCallerFault";
 
-function throwCallerFault(message) {
+function throwCallerFault(refused, message) {
   let error = new Error(message);
   error.name = callerFaultName;
+  Stdlib_Option.forEach(refused, r => {
+    error.refused = r;
+  });
   throw error;
+}
+
+function refusedOf(exn) {
+  return Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), e => Primitive_option.fromNullable(e.refused));
 }
 
 function isCallerFault(exn) {
@@ -33,6 +41,7 @@ export {
   clearOnResolverError,
   callerFaultName,
   throwCallerFault,
+  refusedOf,
   isCallerFault,
 }
 /* Stdlib_JsExn Not a pure module */

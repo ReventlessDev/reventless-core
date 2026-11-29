@@ -325,3 +325,53 @@ describe("semantic scalars:", () => {
     )
   })
 })
+
+// A refinement keeps its factory's reason and a rule id: sury's own message is
+// fixed, so without this a caller learns only that the value is not valid.
+@schema
+type contact = {phone: Phone.t, email?: Email.t}
+
+describe("a refused value says why:", () => {
+  let refusalOf = (json: JSON.t) =>
+    switch json->S.parseOrThrow(~to=contactSchema) {
+    | _ => None
+    | exception e => Semantic.refusalOf(e)
+    }
+  let contact = (pairs: array<(string, string)>) =>
+    pairs->Array.map(((k, v)) => (k, JSON.Encode.string(v)))->Dict.fromArray->JSON.Encode.object
+
+  testSync("the field, the rule and the factory's reason", () =>
+    expect(
+      contact([("phone", "030 123456")])
+      ->refusalOf
+      ->Option.map(r => (r.field, r.rule, r.reason->String.startsWith("expected a phone number"))),
+    )->toEqual(Some(("phone", "phone", true)))
+  )
+
+  testSync("through an optional field", () =>
+    expect(
+      contact([("phone", "+4930123456"), ("email", "ada.example.com")])
+      ->refusalOf
+      ->Option.map(r => (r.field, r.rule)),
+    )->toEqual(Some(("email", "email")))
+  )
+
+  testSync("a factory's own rule id", () => {
+    let schema =
+      S.string->Semantic.refinedBy(
+        ~id="example",
+        ~check=raw =>
+          raw == "" ? Semantic.refuse(~rule="example.empty", "an example is not empty") : Ok(raw),
+      )
+    expect(
+      switch JSON.Encode.string("")->S.parseOrThrow(~to=schema) {
+      | _ => None
+      | exception e => Semantic.refusalOf(e)
+      },
+    )->toEqual(Some({Semantic.field: "", rule: "example.empty", reason: "an example is not empty"}))
+  })
+
+  testSync("a failure of shape is no refusal", () =>
+    expect(JSON.Encode.object(Dict.make())->refusalOf)->toEqual(None)
+  )
+})

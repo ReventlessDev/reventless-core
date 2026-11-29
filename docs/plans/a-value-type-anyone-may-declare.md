@@ -68,11 +68,11 @@ make that history unreadable.
 
 ### VC2. A refusal says why
 
-- [ ] `Semantic.refinedBy` throws the factory's refusal from inside the refinement, so sury keeps
+- [x] `Semantic.refinedBy` throws the factory's refusal from inside the refinement, so sury keeps
   its reason; `Semantic.refined` (the older factories, which return a string) does the same with
   the semantic id as the rule.
-- [ ] `Semantic.refusalOf` reads the refusal and the field's path back from a decode error.
-- [ ] [`CommandGenerator_Callback.res`](../../reventless/core/src/components/CommandGenerator/CommandGenerator_Callback.res)
+- [x] `Semantic.refusalOf` reads the refusal and the field's path back from a decode error.
+- [x] [`CommandGenerator_Callback.res`](../../reventless/core/src/components/CommandGenerator/CommandGenerator_Callback.res)
   tells the caller `<field>: <reason>`, carries `{field, rule, reason}` on the caller-fault error,
   and logs only the field and the rule. The local GraphQL server puts `field` and `rule` in the
   error's extensions.

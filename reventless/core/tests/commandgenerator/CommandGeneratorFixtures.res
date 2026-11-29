@@ -101,6 +101,23 @@ let optionalFieldSliceGen = CommandGenerator_Callback.makeGenerateCommand(
   ~stripIdFromParams=false,
 )
 
+// A command whose fields are value types, so a refusal has a reason and a rule.
+@schema
+type contactCommand =
+  | SetContact({
+      itemId: @s.matches(Reventless.DcbTag.string) string,
+      phone: Reventless.Phone.t,
+      email?: Reventless.Email.t,
+    })
+
+let contactSliceGen = CommandGenerator_Callback.makeGenerateCommand(
+  ~publishJsons=MockPublishSpec.publishJsons,
+  ~serviceName="ContactSlice",
+  ~commandSchema=contactCommandSchema->S.castToUnknown,
+  ~componentKind=CommandGenerator_Callback.StateChangeSlice,
+  ~stripIdFromParams=false,
+)
+
 let singleTagSliceGen = CommandGenerator_Callback.makeGenerateCommand(
   ~publishJsons=MockPublishSpec.publishJsons,
   ~serviceName="SingleTagSlice",

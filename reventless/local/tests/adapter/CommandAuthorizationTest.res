@@ -240,6 +240,9 @@ describe("CommandGeneratorResolvers_GraphQL — per-constructor authorization", 
 // those; this is the half that acts on the mark.
 
 @get external errorExtensions: JsExn.t => option<{"code": string}> = "extensions"
+@get
+external refusedExtensions: JsExn.t => option<{"code": string, "field": string, "rule": string}> =
+  "extensions"
 
 let failingFixture = (~namespace: string, ~failWith: unit => unit) => {
   let server = DomainGraphQL_Server.asInterface
@@ -306,6 +309,25 @@ describe("CommandGeneratorResolvers_GraphQL — a failure the caller may read", 
       ->Option.flatMap(JsExn.message)
       ->Option.mapOr(false, m => m->String.includes("received null")),
     )->toBe(true)
+  })
+
+  // A value type's refusal: the field and the rule, so a screen can say why in
+  // the reader's language.
+  testPromise("a refused field carries its field and rule in the extensions", async () => {
+    let resolver = failingFixture(
+      ~namespace="Fault4",
+      ~failWith=() =>
+        ReventlessCore.Plugin_ResolverError.throwCallerFault(
+          ~refused={field: "phone", rule: "phone", reason: "expected a phone number"},
+          "Error: Couldn't decode: phone: expected a phone number",
+        ),
+    )
+    let caught = await invoke(resolver)
+    expect(
+      caught
+      ->Option.flatMap(refusedExtensions)
+      ->Option.map(e => (e["code"], e["field"], e["rule"])),
+    )->toEqual(Some(("BAD_USER_INPUT", "phone", "phone")))
   })
 
   // The control, and the reason the mark exists: an internal failure is not the

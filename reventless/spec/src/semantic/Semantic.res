@@ -353,19 +353,86 @@ let semanticId: S.Metadata.Id.t<t> = S.Metadata.Id.make(~namespace="reventless",
 let mark = (schema: S.t<'a>, ~id: string, ~payload: payload=Plain): S.t<'a> =>
   schema->S.Metadata.set(~id=semanticId, {id, payload})
 
+/** Why a factory refused a value: the rule it broke, as an id a screen can
+    translate (`name.empty`), and the reason in English. A reason never quotes
+    the value, since it reaches log lines and the value may be a person's. */
+type refusal = {rule: string, reason: string}
+
+/** A refusal, for a factory's `Error` arm. */
+let refuse = (~rule: string, reason: string): result<'a, refusal> => Error({rule, reason})
+
+// The refusal rides on the error a refinement throws: sury's refiner takes one
+// fixed message, but keeps a thrown error's message as the reason and the
+// error itself as the cause.
+@set external setRule: (JsError.t, string) => unit = "reventlessRule"
+type cause
+@get external ruleOfCause: cause => Nullable.t<string> = "reventlessRule"
+@get external messageOfCause: cause => Nullable.t<string> = "message"
+
+let throwRefusal = (r: refusal): 'a => {
+  let error = JsError.make(r.reason)
+  error->setRule(r.rule)
+  error->JsError.throw
+}
+
 /** A schema that validates with `check` and carries the semantic `id`, derived
-    from the constructor so no second grammar can drift from it. */
-let // sury's refiner takes a fixed message, so `check`'s per-value reason is lost
-// here; call the scalar's own `fromString`/`fromFloat` to report which rule broke.
-refined = (base: S.t<'a>, ~id: string, ~check: 'a => result<'a, string>): S.t<'a> =>
+    from the constructor so no second grammar can drift from it. A value `check`
+    refuses fails the decode with the refusal's reason, and `refusalOf` reads
+    back its rule. */
+let refinedBy = (base: S.t<'a>, ~id: string, ~check: 'a => result<'a, refusal>): S.t<'a> =>
   base
   ->S.refine(value =>
     switch check(value) {
     | Ok(_) => true
-    | Error(_) => false
+    | Error(r) => throwRefusal(r)
     }
   , ~error=`expected a valid ${id}`)
   ->mark(~id)
+
+/** `refinedBy` for a factory whose reason is a string: the rule is the
+    semantic id. */
+let refined = (base: S.t<'a>, ~id: string, ~check: 'a => result<'a, string>): S.t<'a> =>
+  base->refinedBy(~id, ~check=value =>
+    switch check(value) {
+    | Ok(_) as ok => ok
+    | Error(reason) => Error({rule: id, reason})
+    }
+  )
+
+/** A refused value, as a decode error reports it: the field's path, dotted
+    (`lines.0.quantity`), and the refusal. */
+type refused = {field: string, rule: string, reason: string}
+
+type decodeError = {path?: array<JSON.t>, cause?: cause}
+
+/** The refusal a value type's factory made, if that is why a decode failed. */
+let refusalOf = (exn: exn): option<refused> =>
+  switch exn {
+  | S.Exn(error) =>
+    let error: decodeError = error->Obj.magic
+    error.cause->Option.flatMap(cause =>
+      cause
+      ->ruleOfCause
+      ->Nullable.toOption
+      ->Option.map(rule => {
+        let field =
+          error.path
+          ->Option.getOr([])
+          ->Array.map(
+            key =>
+              switch key {
+              | JSON.String(s) => s
+              | JSON.Number(n) => n->Float.toString
+              | other => other->JSON.stringify
+              },
+          )
+          ->Array.join(".")
+        let reason = cause->messageOfCause->Nullable.toOption->Option.getOr("")
+        {field, rule, reason}
+      })
+    )
+  | _ => None
+  }
 
 /** A value as it should read back to whoever typed it — rejection messages quote
     the offending value. */

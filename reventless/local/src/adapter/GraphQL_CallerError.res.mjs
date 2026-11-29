@@ -10,6 +10,16 @@ function badUserInput(message) {
   });
 }
 
+function badUserInputRefused(message, field, rule) {
+  return new Graphql.GraphQLError(message, {
+    extensions: {
+      code: "BAD_USER_INPUT",
+      field: field,
+      rule: rule
+    }
+  });
+}
+
 function throttled(message) {
   return new Graphql.GraphQLError(message, {
     extensions: {
@@ -20,6 +30,7 @@ function throttled(message) {
 
 export {
   badUserInput,
+  badUserInputRefused,
   throttled,
 }
 /* graphql Not a pure module */

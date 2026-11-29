@@ -137,7 +137,9 @@ async function runCommand(generateCommand, payload) {
   } catch (raw_e) {
     let e = Primitive_exceptions.internalToException(raw_e);
     if (Plugin_ResolverError$ReventlessCore.isCallerFault(e)) {
-      throw GraphQL_CallerError$ReventlessLocal.badUserInput(Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(e), Stdlib_JsExn.message), "invalid command"));
+      let message = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(e), Stdlib_JsExn.message), "invalid command");
+      let match = Plugin_ResolverError$ReventlessCore.refusedOf(e);
+      throw match !== undefined ? GraphQL_CallerError$ReventlessLocal.badUserInputRefused(message, match.field, match.rule) : GraphQL_CallerError$ReventlessLocal.badUserInput(message);
     }
     throw e;
   }

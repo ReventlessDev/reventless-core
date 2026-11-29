@@ -192,10 +192,13 @@ let runCommand = async (
 ) =>
   try await generateCommand(payload)->Effect.runPromise catch {
   | e if ReventlessCore.Plugin_ResolverError.isCallerFault(e) =>
+    let message =
+      e->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("invalid command")
     throw(
-      GraphQL_CallerError.badUserInput(
-        e->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("invalid command"),
-      ),
+      switch ReventlessCore.Plugin_ResolverError.refusedOf(e) {
+      | Some({field, rule}) => GraphQL_CallerError.badUserInputRefused(message, ~field, ~rule)
+      | None => GraphQL_CallerError.badUserInput(message)
+      },
     )
   }
 

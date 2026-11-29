@@ -287,6 +287,60 @@ describe("CommandGenerator_Callback.generateCommand:", () => {
   })
 })
 
+// A value type's factory says why it refused; the caller reads the field, the
+// reason and the rule, and the log line only the field and the rule.
+describe("a value a value type refuses", () => {
+  let contact = (~phone, ~email=?) =>
+    makeSlicePayload(
+      ~command="SetContact",
+      ~args=Dict.fromArray(
+        [
+          ("itemId", JSON.Encode.string("item-1")),
+          ("phone", JSON.Encode.string(phone)),
+        ]->Array.concat(email->Option.mapOr([], e => [("email", JSON.Encode.string(e))])),
+      ),
+    )
+  let failureOf = async payload =>
+    switch await contactSliceGen(payload)->Effect.runPromise {
+    | _ => None
+    | exception e => Some(e)
+    }
+
+  testPromise("tells the caller the field and the factory's reason", async () => {
+    let failure = await failureOf(contact(~phone="030 123456"))
+    let message = failure->Option.flatMap(JsExn.fromException)->Option.flatMap(JsExn.message)
+    expect(
+      message->Option.mapOr(false, m => m->String.includes("phone: expected a phone number")),
+    )->toBe(true)
+  })
+
+  testPromise("carries the field and the rule on the caller fault", async () => {
+    let failure = await failureOf(contact(~phone="030 123456"))
+    expect(
+      failure
+      ->Option.flatMap(Plugin_ResolverError.refusedOf)
+      ->Option.map(r => (r.field, r.rule)),
+    )->toEqual(Some(("phone", "phone")))
+    expect(failure->Option.mapOr(false, Plugin_ResolverError.isCallerFault))->toBe(true)
+  })
+
+  testPromise("an optional field's refusal names it too", async () => {
+    let failure = await failureOf(contact(~phone="+4930123456", ~email="ada.example.com"))
+    expect(
+      failure
+      ->Option.flatMap(Plugin_ResolverError.refusedOf)
+      ->Option.map(r => (r.field, r.rule)),
+    )->toEqual(Some(("email", "email")))
+  })
+
+  testPromise("a value the types accept is published", async () => {
+    let _ = await contactSliceGen(
+      contact(~phone="+4930123456", ~email="ada@example.com"),
+    )->Effect.runPromise
+    expect(capturedCmds.contents->Array.length)->toBe(1)
+  })
+})
+
 type consoleObj = {mutable log: string => unit}
 @val external _console: consoleObj = "console"
 
