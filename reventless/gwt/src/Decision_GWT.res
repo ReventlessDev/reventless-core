@@ -305,7 +305,7 @@ module Acting = (Spec: ActingSpec) => {
   }
 
   // A value type refused a field of the command `whenCmdSent` sent, by `rule`
-  // (`phone.pattern`): `decide` never ran.
+  // (`count.atLeast`): `decide` never ran.
   let thenRefusedBy = (~encEvents, events, rule: string) =>
     switch valueRefusal.contents {
     | Some(r) if r.rule == rule => Outcome.pass
@@ -400,7 +400,7 @@ module type T = {
   // own what it acts on.
   let thenForbidden: array<Spec.event> => Outcome.outcome
   // Refused before `decide` by a field's value type, by the rule named
-  // (`phone.pattern`).
+  // (`count.atLeast`).
   let thenRefusedBy: (array<Spec.event>, string) => Outcome.outcome
 
   // DCB optimistic-concurrency assertions.
@@ -962,7 +962,7 @@ module type AggregateT = {
   // own what it acts on.
   let thenForbidden: array<Spec.event> => Outcome.outcome
   // Refused before `decide` by a field's value type, by the rule named
-  // (`phone.pattern`).
+  // (`count.atLeast`).
   let thenRefusedBy: (array<Spec.event>, string) => Outcome.outcome
 }
 

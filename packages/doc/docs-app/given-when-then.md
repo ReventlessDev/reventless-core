@@ -123,7 +123,7 @@ Every DSL uses the same verbs for the same roles:
 | `thenNoEvent` / `thenNoCommand`       | assert idempotency (nothing produced)           |
 | `thenError(e)`                        | assert `decide` returned `Error(e)`             |
 | `thenForbidden`                         | assert the caller was refused before `decide`, as not owning what the command acts on |
-| `thenRefusedBy(rule)`                 | after `whenCmdSent`: assert a field's value type refused the command by `rule` (`phone.pattern`), before `decide` |
+| `thenRefusedBy(rule)`                 | after `whenCmdSent`: assert a field's value type refused the command by `rule` (`count.atLeast`, `phone`), before `decide` |
 | `thenEventWithError(e, err)`          | `decide` returned `Ok([e])` then later errored  |
 | `thenState(s)` / `thenStateWithId(id, s)` | assert the projected state for one key      |
 | `thenAllStates([...])`                | assert the full projection store               |
