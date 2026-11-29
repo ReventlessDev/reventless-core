@@ -196,6 +196,7 @@ let structure: pluginStructure = {
   admission: [admissionDef],
   admissionDoors: [admissionDoor],
   quantities: [Reventless.Quantity.energy],
+  values: [Reventless.Count.def, Reventless.PersonName.def],
 }
 
 let panel: panelManifestEntry = {

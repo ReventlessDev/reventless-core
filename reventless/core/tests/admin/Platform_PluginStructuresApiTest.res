@@ -108,6 +108,7 @@ describe("Platform_PluginStructures entry", () => {
       "stateChangeSlices",
       "stateViewSlices",
       "traitDeclarations",
+      "values",
     ])
   })
 

@@ -266,6 +266,52 @@ describe("Catalogue.entries", () => {
   })
 })
 
+describe("a declared value type's words", () => {
+  let siteCode: Value.def = {
+    name: "siteCode",
+    base: Text,
+    rules: [Pattern("^[A-Z]{2}-[0-9]{3}$")],
+    sample: JSON.Encode.string("AT-001"),
+    words: dict{
+      "en": {Semantic.one: "site code", other: "site codes"},
+      "de": {one: "Standortcode", other: "Standortcodes"},
+    },
+  }
+  let withValues = {...structure, values: [Name.def, siteCode]}
+
+  testSync("a declared type gets a key in its English words; core's own get none", () =>
+    expect(
+      Catalogue.entries(~plugin="Ordering", withValues)
+      ->Array.filter(e => e.key->String.includes(".valueType."))
+      ->Array.map(e => (e.key, e.text)),
+    )->toEqual([
+      ("Ordering.valueType.siteCode", "{count, plural, one {site code} other {site codes}}"),
+    ])
+  )
+
+  testSync("its words in another language fill that catalogue below the app's own", () => {
+    expect(Catalogue.wordLanguages(withValues))->toEqual(["de"])
+    let declared = Catalogue.wordsIn(~plugin="Ordering", withValues, ~language="de")
+    let (fresh, added) = Catalogue.fillBelow(~existing=Dict.make(), declared)
+    let (kept, none) = Catalogue.fillBelow(
+      ~existing=dict{"Ordering.valueType.siteCode": "Standortkennung"},
+      declared,
+    )
+    expect((fresh, added, kept, none))->toEqual((
+      dict{
+        "Ordering.valueType.siteCode": "{count, plural, one {Standortcode} other {Standortcodes}}",
+      },
+      ["Ordering.valueType.siteCode"],
+      dict{"Ordering.valueType.siteCode": "Standortkennung"},
+      [],
+    ))
+  })
+
+  testSync("the key's kind reads back from a lock", () =>
+    expect(Catalogue.elementKindOfText("valueType"))->toEqual(Catalogue.ValueTypeText)
+  )
+})
+
 describe("Catalogue.merge", () => {
   let hash = (s: string) => `#${s}`
   let first = Catalogue.merge(~generated, ~existing=Dict.make(), ~locks=Dict.make(), ~hash)

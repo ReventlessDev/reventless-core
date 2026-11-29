@@ -170,6 +170,29 @@ module PsRateSessionSlice: ReventlessInfra.StateChangeSlice.T = {
   ): component => Obj.magic(0)
 }
 
+module PsNameSiteSlice: ReventlessInfra.StateChangeSlice.T = {
+  module Spec = PsNameSite
+  module Decision = {
+    type state = PsNameSite.state
+    let initialState = PsNameSite.initialState
+    let evolve = PsNameSite.evolve
+    let decide = PsNameSite.decide
+    let moduleUrl = PsNameSite.moduleUrl
+  }
+  let isAsync = false
+  type component = scsComponent
+  let make = (
+    ~dcbEventLog as _,
+    ~publishJsons as _,
+    ~tagKeysByEventType as _=?,
+    ~crossPartitionTagKeys as _=?,
+    ~crossPartitionPairs as _=?,
+    ~partitionTag as _=?,
+    ~runtime as _=?,
+    ~opts as _=?,
+  ): component => Obj.magic(0)
+}
+
 module PsUploadAvatarSlice: ReventlessInfra.StateChangeSlice.T = {
   module Spec = PsUploadAvatar
   module Decision = {
@@ -2087,6 +2110,42 @@ describe("Plugin_Structure.make — Phase 2 graph fields", () => {
             ~name="TestPlugin",
             ~stateChangeSlices=[module(PsAttachInvoiceSlice)],
           ).quantities,
+        )->toEqual(None),
+    )
+  })
+
+  // A field names its value type by its id; the structure lists each type once,
+  // with its rules and words, so a screen or a tool reads them from the app.
+  describe("values", () => {
+    let named = Plugin_Structure.make(
+      ~name="TestPlugin",
+      ~stateChangeSlices=[module(PsNameSiteSlice)],
+    )
+
+    testSync(
+      "each value type the fields are of is listed once, nested ones too",
+      () =>
+        expect(named.values->Option.map(vs => vs->Array.map(v => v.name)))->toEqual(
+          Some(["count", "name", "siteCode"]),
+        ),
+    )
+
+    testSync(
+      "a type is listed as declared, not with a field's own bound",
+      () =>
+        expect(named.values->Option.flatMap(vs => vs->Array.find(v => v.name == "count")))->toEqual(
+          Some(Reventless.Count.def),
+        ),
+    )
+
+    testSync(
+      "a plugin with no value type lists none",
+      () =>
+        expect(
+          Plugin_Structure.make(
+            ~name="TestPlugin",
+            ~stateChangeSlices=[module(PsRateSessionSlice)],
+          ).values,
         )->toEqual(None),
     )
   })

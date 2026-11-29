@@ -306,16 +306,18 @@ let runGenerate = async ({srcDir: srcDirArg, ?compositionModule, ?plugin, check}
   let structure =
     composition["Make"](platformModule["Make"]())["pluginStructure"]->Nullable.toOption
 
-  let generated = switch structure {
-  | None => []
-  | Some(structure) =>
+  let named = structure->Option.flatMap(structure =>
     switch plugin->Option.orElse(Reventless.Catalogue.pluginNameOf(structure)) {
-    | Some(plugin) => Reventless.Catalogue.entries(~plugin, structure)
+    | Some(plugin) => Some((plugin, structure))
     | None =>
       fail("the plugin's name is not on any view or command; pass --plugin <Name>.")
-      []
+      None
     }
-  }
+  )
+  let generated =
+    named->Option.mapOr([], ((plugin, structure)) =>
+      Reventless.Catalogue.entries(~plugin, structure)
+    )
 
   let i18nDir = NodePath.join([srcDir, "..", "i18n"])
   let cataloguePath = NodePath.join([i18nDir, "en.json"])
@@ -333,15 +335,38 @@ let runGenerate = async ({srcDir: srcDirArg, ?compositionModule, ?plugin, check}
   let lockAfter = Reventless.Catalogue.lockText(merged.locks)
   let changed = catalogueAfter != catalogueBefore || lockAfter != lockBefore
 
+  // A declared value type's words in the other languages it names, below what is there.
+  let translations = named->Option.mapOr([], ((plugin, structure)) =>
+    Reventless.Catalogue.wordLanguages(structure)->Array.filterMap(language => {
+      let path = NodePath.join([i18nDir, `${language}.json`])
+      let before = readOr(path, ~or="{}")
+      let (catalogue, added) = Reventless.Catalogue.fillBelow(
+        ~existing=Reventless.Catalogue.readCatalogue(before),
+        Reventless.Catalogue.wordsIn(~plugin, structure, ~language),
+      )
+      added->Array.length == 0
+        ? None
+        : Some((path, Reventless.Catalogue.catalogueText(catalogue), added))
+    })
+  )
+
   report(merged)->Array.forEach(line => Console.log(line))
+  translations->Array.forEach(((path, _, added)) =>
+    Console.log(
+      `${path}: the declared value types' words for ${added
+        ->Array.length
+        ->Int.toString} key(s), to be reviewed`,
+    )
+  )
   if check {
-    if changed {
+    if changed || translations->Array.length > 0 {
       Console.error(`${cataloguePath} is not current — run generate-catalogue.`)
       NodeProcess.exit(1)
     }
     Console.log(`${cataloguePath} is current.`)
-  } else if changed {
+  } else if changed || translations->Array.length > 0 {
     NodeFs.mkdirSync(i18nDir, {recursive: true})
+    translations->Array.forEach(((path, text, _)) => NodeFs.writeFileSync(path, text))
     NodeFs.writeFileSync(cataloguePath, catalogueAfter)
     NodeFs.writeFileSync(lockPath, lockAfter)
     Console.log(

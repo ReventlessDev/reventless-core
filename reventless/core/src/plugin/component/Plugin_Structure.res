@@ -1545,6 +1545,39 @@ let make = (
     }
   }
 
+  // The value types the fields are of, each once, walked as the quantities are:
+  // a screen or a tool reads a type's rules and words here.
+  let values = {
+    let rec collect = (schema: S.t<unknown>, ~depth): array<Reventless.Value.def> =>
+      switch Reventless.Value.defOf(schema) {
+      | Some(v) => [v]
+      | None if depth >= 6 => []
+      | None =>
+        let inner = collect(_, ~depth=depth + 1)
+        switch schema->Reventless.Semantic.unwrapOptional->Option.getOr(schema) {
+        | Object({properties}) => properties->Dict.valuesToArray->Array.flatMap(inner)
+        | Array({additionalItems: Schema(item)}) => inner(item)
+        | AnyOf({anyOf}) => anyOf->Array.flatMap(inner)
+        | _ => []
+        }
+      }
+    let found =
+      storeDeclarationSites
+      ->Array.flatMap(((_, schema)) => collect(schema, ~depth=0))
+      ->Array.reduce([], (acc, v) =>
+        acc->Array.some(seen => seen == v) ? acc : acc->Array.concat([v])
+      )
+      ->Array.toSorted((a, b) => String.compare(a.name, b.name))
+    // One name, two declarations: a stored value would mean two things.
+    switch found->Array.find(a => found->Array.some(b => a.name == b.name && a != b)) {
+    | None => found
+    | Some(v) =>
+      JsError.throwWithMessage(
+        `${name}: two fields declare the value type "${v.name}" with different rules or words. ` ++ `A value type is declared once and every field uses that declaration.`,
+      )
+    }
+  }
+
   // Capabilities a slice declares its `translate` reaches for. Sorted and
   // deduplicated for the same reason the store declarations are: the manifest is
   // committed, so it must not churn on a re-build. Translation slices are the ones
@@ -2438,6 +2471,10 @@ let make = (
       )
     },
     quantities: ?switch quantities {
+    | [] => None
+    | found => Some(found)
+    },
+    values: ?switch values {
     | [] => None
     | found => Some(found)
     },

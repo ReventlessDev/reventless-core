@@ -99,6 +99,7 @@ describe("encodePluginStructureEntry", () => {
       "readModels",
       "stateChangeSlices",
       "stateViewSlices",
+      "values",
     ])
   })
 

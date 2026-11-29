@@ -3,7 +3,8 @@
 **Date:** 2026-11-29<br/>
 **Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) built 2026-11-29, not yet
 released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) and
-[VC5](#vc5-valuemake) (the maker, but for the PPX's list) built; [VC6](#steps) not started;
+[VC5](#vc5-valuemake) (the maker, but for the PPX's list) and
+[VC6](#vc6-declared-values-on-the-platform-entries) (published values) built, not yet released;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
 run.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
@@ -151,9 +152,21 @@ A functor in the pattern of `Quantity.Make`, in
 
 ### VC6. Declared values on the platform entries
 
-Not started. Each declared value in a `values` list on `Platform_ComponentDefinitions` and
-`Platform_PluginStructures`, as `quantities` is; an extension's words merged into the app's
-catalogue below the app's own.
+- [x] `pluginStructure.values?`: each value type the plugin's fields are of, once, core's own
+  among them, collected as `quantities` are (into records and lists). Two fields declaring one
+  name differently fail the plugin's build.
+- [x] `Platform_ComponentDefinitions` and `Platform_PluginStructures` carry `values:
+  [Platform_ValueDef!]` (name, base, rules as `Platform_ValueRuleDef`, sample as written, words
+  by language, personal), nullable as `quantities` is. The GraphQL goldens and the
+  required-scalars tripwire are updated.
+- [x] The catalogue: a type an extension or the app declares gets the key
+  `<Plugin>.valueType.<name>` in its English words (core's own get none, as with quantities).
+  `Catalogue.wordsIn` gives its words in another language, and `Catalogue.fillBelow` adds them
+  to that language's catalogue only where the key has no text yet, so the app's own words win.
+  `generate-catalogue` writes them into `i18n/<lang>.json` and says they are to be reviewed;
+  the platform's merge puts each plugin's catalogue below the app's, as before.
+- [x] Tests: `PluginStructureTest` (`values`), the two API tests and `AdminApiSchemaDriftTest`,
+  `CatalogueTest`.
 
 ### VC7. The text types become abstract
 
@@ -181,6 +194,11 @@ field is written. `Email` and `Phone` first, each further type its own release.
   a test per new type, `LogRedactionTest`, `PiiTest`.
 - `packages/reventless-ppx`: its tests still pass with the longer list.
 - `reventless/core`: `CommandGeneratorCallbackTest` sees the reason and rule of a refused field.
+- `reventless/spec`: `RecordedEventReadTest`, `ValueMakeTest`, `CatalogueTest`.
+- `reventless/core`: `SuryToJsonSchemaTest` (the rules' keywords), `PluginStructureTest`
+  (`values`), `Platform_ComponentDefinitionsApiTest`, `Platform_PluginStructuresApiTest`,
+  `AdminApiSchemaDriftTest`, `PluginDefinitionRequiredScalarsTest`.
+- `pnpm run check:graphql` is clean with the updated goldens.
 
 ## Out of scope
 

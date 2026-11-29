@@ -255,4 +255,4 @@ export {
   journeyUrls,
   curate,
 }
-/* No side effect */
+/* Platform_ComponentDefinitionsApi-ReventlessCore Not a pure module */

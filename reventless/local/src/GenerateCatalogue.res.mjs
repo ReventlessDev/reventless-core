@@ -9,6 +9,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as CliArgs$Reventless from "@reventlessdev/reventless-spec/src/CliArgs.res.mjs";
 import * as Catalogue$Reventless from "@reventlessdev/reventless-spec/src/i18n/Catalogue.res.mjs";
@@ -330,6 +331,7 @@ function runMark(language, dirs, keys, confirmed) {
 }
 
 async function runGenerate(param) {
+  let plugin = param.plugin;
   let match = process.env["LOG_LEVEL"];
   if (match !== undefined) {
     
@@ -344,18 +346,19 @@ async function runGenerate(param) {
   let platformModule = await import("./Platform.res.mjs");
   let composition = await import(Nodeurl.pathToFileURL(modulePath).href);
   let structure = composition.Make(platformModule.Make()).pluginStructure;
-  let generated;
-  if (structure == null) {
-    generated = [];
-  } else {
-    let plugin = Stdlib_Option.orElse(param.plugin, Catalogue$Reventless.pluginNameOf(structure));
-    if (plugin !== undefined) {
-      generated = Catalogue$Reventless.entries(plugin, structure);
+  let named = Stdlib_Option.flatMap((structure == null) ? undefined : Primitive_option.some(structure), structure => {
+    let plugin$1 = Stdlib_Option.orElse(plugin, Catalogue$Reventless.pluginNameOf(structure));
+    if (plugin$1 !== undefined) {
+      return [
+        plugin$1,
+        structure
+      ];
     } else {
       fail("the plugin's name is not on any view or command; pass --plugin <Name>.");
-      generated = [];
+      return;
     }
-  }
+  });
+  let generated = Stdlib_Option.mapOr(named, [], param => Catalogue$Reventless.entries(param[0], param[1]));
   let i18nDir = Nodepath.join(srcDir, "..", "i18n");
   let cataloguePath = Nodepath.join(i18nDir, "en.json");
   let lockPath = Nodepath.join(i18nDir, "en.lock.json");
@@ -365,18 +368,43 @@ async function runGenerate(param) {
   let catalogueAfter = Catalogue$Reventless.catalogueText(merged.catalogue);
   let lockAfter = Catalogue$Reventless.lockText(merged.locks);
   let changed = catalogueAfter !== catalogueBefore || lockAfter !== lockBefore;
+  let translations = Stdlib_Option.mapOr(named, [], param => {
+    let structure = param[1];
+    let plugin = param[0];
+    return Stdlib_Array.filterMap(Catalogue$Reventless.wordLanguages(structure), language => {
+      let path = Nodepath.join(i18nDir, language + `.json`);
+      let before = readOr(path, "{}");
+      let match = Catalogue$Reventless.fillBelow(Catalogue$Reventless.readCatalogue(before), Catalogue$Reventless.wordsIn(plugin, structure, language));
+      let added = match[1];
+      if (added.length === 0) {
+        return;
+      } else {
+        return [
+          path,
+          Catalogue$Reventless.catalogueText(match[0]),
+          added
+        ];
+      }
+    });
+  });
   report(merged).forEach(line => {
     console.log(line);
   });
+  translations.forEach(param => {
+    console.log(param[0] + `: the declared value types' words for ` + param[2].length.toString() + ` key(s), to be reviewed`);
+  });
   if (param.check) {
-    if (changed) {
+    if (changed || translations.length !== 0) {
       console.error(cataloguePath + ` is not current — run generate-catalogue.`);
       process.exit(1);
     }
     console.log(cataloguePath + ` is current.`);
-  } else if (changed) {
+  } else if (changed || translations.length !== 0) {
     Nodefs.mkdirSync(i18nDir, {
       recursive: true
+    });
+    translations.forEach(param => {
+      Nodefs.writeFileSync(param[0], param[1], "utf8");
     });
     Nodefs.writeFileSync(cataloguePath, catalogueAfter, "utf8");
     Nodefs.writeFileSync(lockPath, lockAfter, "utf8");

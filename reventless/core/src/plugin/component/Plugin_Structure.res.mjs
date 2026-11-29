@@ -11,6 +11,7 @@ import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as Trait$Reventless from "@reventlessdev/reventless-spec/src/types/Trait.res.mjs";
+import * as Value$Reventless from "@reventlessdev/reventless-spec/src/semantic/Value.res.mjs";
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 import * as Quantity$Reventless from "@reventlessdev/reventless-spec/src/semantic/Quantity.res.mjs";
@@ -1125,6 +1126,51 @@ function make(name, aggregatesOpt, readModelsOpt, stateViewSlicesOpt, stateChang
   }).toSorted((a, b) => Primitive_string.compare(a.name, b.name));
   let pairs = Quantity$Reventless.conflicts(found$1);
   let quantities = pairs.length !== 0 ? Stdlib_JsError.throwWithMessage(name + `: ` + pairs.map(param => `two fields declare the quantity "` + param[0].name + `" with different units`).join("; ") + `. A quantity is declared once and every field uses that declaration.`) : found$1;
+  let collect$1 = (schema, depth) => {
+    let v = Value$Reventless.defOf(schema);
+    if (v !== undefined) {
+      return [v];
+    }
+    if (depth >= 6) {
+      return [];
+    }
+    let inner = __x => collect$1(__x, depth + 1 | 0);
+    let match = Stdlib_Option.getOr(Semantic$Reventless.unwrapOptional(schema), schema);
+    switch (match.type) {
+      case "array" :
+        let item = match.additionalItems;
+        if (item === "strip" || item === "strict") {
+          if (item === "strip") {
+            return [];
+          } else {
+            return [];
+          }
+        } else {
+          return inner(item);
+        }
+      case "object" :
+        return Object.values(match.properties).flatMap(inner);
+      case "anyOf" :
+        return match.anyOf.flatMap(inner);
+      default:
+        return [];
+    }
+  };
+  let found$2 = Stdlib_Array.reduce(storeDeclarationSites.flatMap(param => collect$1(param[1], 0)), [], (acc, v) => {
+    if (acc.some(seen => Primitive_object.equal(seen, v))) {
+      return acc;
+    } else {
+      return acc.concat([v]);
+    }
+  }).toSorted((a, b) => Primitive_string.compare(a.name, b.name));
+  let v = found$2.find(a => found$2.some(b => {
+    if (a.name === b.name) {
+      return Primitive_object.notequal(a, b);
+    } else {
+      return false;
+    }
+  }));
+  let values = v !== undefined ? Stdlib_JsError.throwWithMessage(name + `: two fields declare the value type "` + v.name + `" with different rules or words. A value type is declared once and every field uses that declaration.`) : found$2;
   let declarationsOf = (component, needs) => needs.map(need => ({
     capability: CapabilityNeed$Reventless.toString(need),
     component: component
@@ -1688,7 +1734,8 @@ function make(name, aggregatesOpt, readModelsOpt, stateViewSlicesOpt, stateChang
         component: param[0],
         part: Admission$Reventless.doorName(param[1])
       })) : undefined,
-    quantities: quantities.length !== 0 ? quantities : undefined
+    quantities: quantities.length !== 0 ? quantities : undefined,
+    values: values.length !== 0 ? values : undefined
   };
 }
 

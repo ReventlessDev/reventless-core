@@ -189,4 +189,10 @@
 .structure.stateViewSlices[].retiredValues[]: string
 .structure.stateViewSlices[].schema: string
 .structure.stateViewSlices[].searchableFields[]: string
+# `values` is itself optional and is NEW, as `quantities` was: a stored structure heals
+# to `None` and these are never reached. Required inside it because a value type is its
+# name, and a rule its pattern or codes; a fabricated `""` pattern would accept anything.
+.structure.values[].name: string
+.structure.values[].rules[]._0: string
+.structure.values[].rules[]._0[]: string
 .version: string

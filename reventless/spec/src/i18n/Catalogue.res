@@ -22,6 +22,10 @@ identifier, so every reader (the screens, a translator, a glossary) addresses th
 | `Ordering.plugin.name` | Ordering | the plugin, as a menu groups its pages |
 | `Ordering.quantity.volume` | Volume | a quantity the plugin declares (not core's own) |
 | `Ordering.quantity.volume.unit.l` | `{count, plural, one {litre} other {litres}}` | each of its units' words |
+| `Ordering.valueType.siteCode` | `{count, plural, one {site code} other {site codes}}` | a value type the plugin declares (not core's own), in its own words |
+
+A value type brings its words in every language it names (`wordsIn`); they fill a language's
+catalogue only where the app has no text of its own for the key (`fillBelow`).
 
 A field whose schema declares a unit (`x-reventless-semantic-unit`) keeps that unit whole in its
 label, spelled as its quantity spells it, so a unit the spelling table lacks still reads right.
@@ -223,6 +227,8 @@ type elementKind =
   | QuantityText
   /** One unit of a declared quantity, by its code: its words, singular and plural. */
   | UnitText(string)
+  /** A value type the plugin declares, by its name: its words, singular and plural. */
+  | ValueTypeText
   | OtherElementText(string)
 
 /** The kind as a key and a lock spell it. */
@@ -239,6 +245,7 @@ let elementKindText = (kind: elementKind): string =>
   | RoleText => "role"
   | QuantityText => "quantity"
   | UnitText(code) => `unit.${code}`
+  | ValueTypeText => "valueType"
   | OtherElementText(text) => text
   }
 
@@ -251,6 +258,7 @@ let elementKindOfText = (text: string): elementKind =>
   | "plugin" => PluginText
   | "role" => RoleText
   | "quantity" => QuantityText
+  | "valueType" => ValueTypeText
   | _ =>
     switch text->String.indexOf(".") {
     | -1 => OtherElementText(text)
@@ -398,6 +406,61 @@ let pluginNameOf = (structure: Plugin.pluginStructure): option<string> => {
   fromView->Option.orElse(fromCommand())
 }
 
+/** The language the catalogue is generated in. */
+let sourceLanguage = "en"
+
+let valueTypeKey = (~plugin: string, name: string): string => `${plugin}.valueType.${name}`
+
+/** A type's words as one message: one value and many. */
+let wordsText = (w: Semantic.words): string => `{count, plural, one {${w.one}} other {${w.other}}}`
+
+/** The value types the plugin declares, core's own left out. */
+let declaredValues = (structure: Plugin.pluginStructure): array<Value.def> =>
+  structure.values->Option.getOr([])->Array.filter(v => !(Value.coreIds->Array.includes(v.name)))
+
+/** The words the plugin's declared value types give in `language`, as catalogue entries: what
+    an extension brings to every app that uses it. */
+let wordsIn = (~plugin: string, structure: Plugin.pluginStructure, ~language: string): array<
+  entry,
+> =>
+  declaredValues(structure)->Array.filterMap(v =>
+    v.words
+    ->Option.flatMap(w => w->Dict.get(language))
+    ->Option.map(w => {
+      key: valueTypeKey(~plugin, v.name),
+      text: wordsText(w),
+      element: {plugin, identifier: v.name, kind: ValueTypeText},
+    })
+  )
+
+/** The languages other than the source one that the declared value types give words in. */
+let wordLanguages = (structure: Plugin.pluginStructure): array<string> =>
+  declaredValues(structure)
+  ->Array.flatMap(v => v.words->Option.mapOr([], Dict.keysToArray))
+  ->Array.filter(l => l != sourceLanguage)
+  ->Set.fromArray
+  ->Set.values
+  ->Array.fromIterator
+  ->Array.toSorted(String.compare)
+
+/** `existing` with the declared words below it: a key the catalogue already has keeps its
+    text, whoever wrote it. Returns the catalogue and the keys added. */
+let fillBelow = (~existing: dict<string>, declared: array<entry>): (
+  dict<string>,
+  array<string>,
+) => {
+  let catalogue = existing->Dict.copy
+  let added = declared->Array.filterMap(({key, text}) =>
+    switch catalogue->Dict.get(key) {
+    | Some(_) => None
+    | None =>
+      catalogue->Dict.set(key, text)
+      Some(key)
+    }
+  )
+  (catalogue, added)
+}
+
 let entries = (~plugin: string, structure: Plugin.pluginStructure): array<entry> => {
   let out: array<entry> = []
   let add = (~identifier, ~kind, text) =>
@@ -492,6 +555,18 @@ let entries = (~plugin: string, structure: Plugin.pluginStructure): array<entry>
       })
     )
   })
+
+  // A value type an extension or the app declares is the plugin's to translate, in the words
+  // its declaration gives. Core's own are translated once, by whoever draws them.
+  declaredValues(structure)->Array.forEach(v =>
+    out->Array.push({
+      key: valueTypeKey(~plugin, v.name),
+      text: v.words
+      ->Option.flatMap(w => w->Dict.get(sourceLanguage))
+      ->Option.mapOr(humanizeKey(v.name), wordsText),
+      element: {plugin, identifier: v.name, kind: ValueTypeText},
+    })
+  )
 
   let roles = Array.concat(
     structure.admission->Option.getOr([])->Array.map(a => a.role),

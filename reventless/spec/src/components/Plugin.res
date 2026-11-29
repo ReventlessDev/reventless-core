@@ -521,6 +521,10 @@ type pluginStructure = {
       units and their factors, core's own among them; a field's schema names only
       the quantity and the unit. Absent → None, read as []. */
   quantities?: array<Quantity.def>,
+  /** The value types this plugin's fields are of, each once with its rules and
+      words, core's own among them; a field's schema names the type by its id.
+      Absent → None, read as []. */
+  values?: array<Value.def>,
 }
 
 let pluginStructureOffloadSchema = Offload.optionSchema(

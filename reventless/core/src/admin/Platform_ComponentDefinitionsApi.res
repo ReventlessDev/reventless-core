@@ -45,7 +45,7 @@ let sdlTypes: array<string> = [
   // resolving a reference target reads all three. Keeping it a separate field is
   // what makes that separation structural rather than a filter every enumeration
   // site has to remember.
-  `type Platform_ComponentDefinitionEntry {\n  pluginId: String!\n  readModels: [Platform_ReadSideDef!]!\n  stateViewSlices: [Platform_ReadSideDef!]!\n  internalQueryables: [Platform_ReadSideDef!]!\n  stateChangeSlices: [Platform_WriteSideDef!]!\n  aggregates: [Platform_WriteSideDef!]!\n  automationSlices: [Platform_AutomationSliceDef!]!\n  outboundTranslationSlices: [Platform_OutboundTranslationSliceDef!]!\n  inboundTranslationSlices: [Platform_InboundTranslationSliceDef!]!\n  extensions: [Platform_ExtensionDef!]!\n  quantities: [Platform_QuantityDef!]\n}`,
+  `type Platform_ComponentDefinitionEntry {\n  pluginId: String!\n  readModels: [Platform_ReadSideDef!]!\n  stateViewSlices: [Platform_ReadSideDef!]!\n  internalQueryables: [Platform_ReadSideDef!]!\n  stateChangeSlices: [Platform_WriteSideDef!]!\n  aggregates: [Platform_WriteSideDef!]!\n  automationSlices: [Platform_AutomationSliceDef!]!\n  outboundTranslationSlices: [Platform_OutboundTranslationSliceDef!]!\n  inboundTranslationSlices: [Platform_InboundTranslationSliceDef!]!\n  extensions: [Platform_ExtensionDef!]!\n  quantities: [Platform_QuantityDef!]\n  values: [Platform_ValueDef!]\n}`,
   // A quantity the plugin's fields measure or price, with its units' factors, so a
   // page converts between units. A field names only the quantity and the unit.
   // Nullable on the entry, as a structure written before it cannot say.
@@ -54,6 +54,12 @@ let sdlTypes: array<string> = [
   // a duration. Null on every other quantity.
   `type Platform_QuantityOverTimeDef {\n  quantity: String!\n  seconds: Float!\n}`,
   `type Platform_QuantityDef {\n  name: String!\n  adds: Boolean!\n  units: [Platform_QuantityUnitDef!]!\n  overTime: Platform_QuantityOverTimeDef\n}`,
+  // A value type the plugin's fields are of: its base, its rules as data and its
+  // words, so a page applies the rules and names the type. One rule per entry;
+  // `kind` says which of the other fields it fills.
+  `type Platform_ValueRuleDef {\n  kind: String!\n  pattern: String\n  min: Float\n  max: Float\n  codes: [String!]\n  normalize: [String!]\n  check: String\n}`,
+  `type Platform_ValueWordsDef {\n  language: String!\n  one: String!\n  other: String!\n}`,
+  `type Platform_ValueDef {\n  name: String!\n  base: String!\n  rules: [Platform_ValueRuleDef!]!\n  sample: String!\n  words: [Platform_ValueWordsDef!]!\n  personal: Boolean!\n}`,
 ]
 
 let sdlQueryField: string = `  Platform_ComponentDefinitions: [Platform_ComponentDefinitionEntry!]!`
@@ -100,6 +106,67 @@ let encodeQuantityDef = (q: Reventless.Quantity.def): JSON.t =>
 
 let encodeQuantities = (qs: option<array<Reventless.Quantity.def>>): JSON.t =>
   qs->Option.mapOr(JSON.Encode.null, qs => qs->Array.map(encodeQuantityDef)->JSON.Encode.array)
+
+let encodeValueRule = (rule: Reventless.ValueRule.rule): JSON.t => {
+  let kind = ("kind", JSON.Encode.string(Reventless.ValueRule.kindOf(rule)))
+  let strings = ss => ss->Array.map(JSON.Encode.string)->JSON.Encode.array
+  let bound = (key, n) => n->Option.map(n => (key, JSON.Encode.float(n)))
+  switch rule {
+  | Pattern(p) => [kind, ("pattern", JSON.Encode.string(p))]
+  | Length({?min, ?max}) =>
+    [
+      Some(kind),
+      bound("min", min->Option.map(Int.toFloat)),
+      bound("max", max->Option.map(Int.toFloat)),
+    ]->Array.filterMap(x => x)
+  | Range({?min, ?max}) =>
+    [Some(kind), bound("min", min), bound("max", max)]->Array.filterMap(x => x)
+  | Codes(codes) => [kind, ("codes", strings(codes))]
+  | Normalize(kinds) => [
+      kind,
+      ("normalize", kinds->Array.map(Reventless.ValueRule.normalizeName)->strings),
+    ]
+  | Check(c) => [kind, ("check", JSON.Encode.string(Reventless.ValueRule.checksumName(c)))]
+  }
+  ->Dict.fromArray
+  ->JSON.Encode.object
+}
+
+let encodeValueDef = (v: Reventless.Value.def): JSON.t =>
+  Dict.fromArray([
+    ("name", JSON.Encode.string(v.name)),
+    ("base", JSON.Encode.string(Reventless.ValueRule.baseName(v.base))),
+    ("rules", v.rules->Array.map(encodeValueRule)->JSON.Encode.array),
+    // As written: a text as itself, a number in its digits.
+    (
+      "sample",
+      JSON.Encode.string(
+        switch v.sample {
+        | String(s) => s
+        | other => other->JSON.stringify
+        },
+      ),
+    ),
+    (
+      "words",
+      v.words
+      ->Option.getOr(Dict.make())
+      ->Dict.toArray
+      ->Array.toSorted(((a, _), (b, _)) => String.compare(a, b))
+      ->Array.map(((language, w: Reventless.Semantic.words)) =>
+        Dict.fromArray([
+          ("language", JSON.Encode.string(language)),
+          ("one", JSON.Encode.string(w.one)),
+          ("other", JSON.Encode.string(w.other)),
+        ])->JSON.Encode.object
+      )
+      ->JSON.Encode.array,
+    ),
+    ("personal", JSON.Encode.bool(v.personal == Some(true))),
+  ])->JSON.Encode.object
+
+let encodeValues = (vs: option<array<Reventless.Value.def>>): JSON.t =>
+  vs->Option.mapOr(JSON.Encode.null, vs => vs->Array.map(encodeValueDef)->JSON.Encode.array)
 
 let encodeFieldReference = (r: fieldReference): JSON.t =>
   Dict.fromArray([
@@ -341,6 +408,7 @@ let encodePluginStructureEntry = (
     ),
     ("extensions", def.extensions->Array.map(encodeExtensionDef)->JSON.Encode.array),
     ("quantities", encodeQuantities(def.quantities)),
+    ("values", encodeValues(def.values)),
   ])
   derived->Option.forEach(kinds =>
     entry->Dict.set("derivedPages", kinds->Array.map(JSON.Encode.string)->JSON.Encode.array)

@@ -115,6 +115,7 @@ type Platform_ComponentDefinitionEntry {
   readModels: [Platform_ReadSideDef!]!
   stateChangeSlices: [Platform_WriteSideDef!]!
   stateViewSlices: [Platform_ReadSideDef!]!
+  values: [Platform_ValueDef!]
 }
 
 type Platform_ErrorDef {
@@ -374,6 +375,7 @@ type Platform_PluginStructureEntry {
   stateChangeSlices: [Platform_WriteSideDef!]!
   stateViewSlices: [Platform_ReadSideDef!]!
   traitDeclarations: [Platform_TraitDeclaration!]
+  values: [Platform_ValueDef!]
 }
 
 type Platform_PublishedEventDef {
@@ -472,6 +474,31 @@ type Platform_UIPanel {
   positions: [String!]!
   requiredAccess: String
   title: String!
+}
+
+type Platform_ValueDef {
+  base: String!
+  name: String!
+  personal: Boolean!
+  rules: [Platform_ValueRuleDef!]!
+  sample: String!
+  words: [Platform_ValueWordsDef!]!
+}
+
+type Platform_ValueRuleDef {
+  check: String
+  codes: [String!]
+  kind: String!
+  max: Float
+  min: Float
+  normalize: [String!]
+  pattern: String
+}
+
+type Platform_ValueWordsDef {
+  language: String!
+  one: String!
+  other: String!
 }
 
 type Platform_ViewChangeConnection {

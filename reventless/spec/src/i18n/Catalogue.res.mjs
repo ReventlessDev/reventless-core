@@ -6,6 +6,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
+import * as Value$Reventless from "../semantic/Value.res.mjs";
 import * as Quantity$Reventless from "../semantic/Quantity.res.mjs";
 
 let acronyms = Object.fromEntries([
@@ -306,6 +307,8 @@ function elementKindText(kind) {
         return "role";
       case "QuantityText" :
         return "quantity";
+      case "ValueTypeText" :
+        return "valueType";
     }
   } else {
     switch (kind.TAG) {
@@ -339,6 +342,8 @@ function elementKindOfText(text) {
       return "QuantityText";
     case "role" :
       return "RoleText";
+    case "valueType" :
+      return "ValueTypeText";
     default:
       let dot = text.indexOf(".");
       if (dot === -1) {
@@ -492,6 +497,54 @@ function pluginNameOf(structure) {
   return Stdlib_Option.orElse(fromView, fromCommand());
 }
 
+let sourceLanguage = "en";
+
+function valueTypeKey(plugin, name) {
+  return plugin + `.valueType.` + name;
+}
+
+function wordsText(w) {
+  return `{count, plural, one {` + w.one + `} other {` + w.other + `}}`;
+}
+
+function declaredValues(structure) {
+  return Stdlib_Option.getOr(structure.values, []).filter(v => !Value$Reventless.coreIds.includes(v.name));
+}
+
+function wordsIn(plugin, structure, language) {
+  return Stdlib_Array.filterMap(declaredValues(structure), v => Stdlib_Option.map(Stdlib_Option.flatMap(v.words, w => w[language]), w => ({
+    key: valueTypeKey(plugin, v.name),
+    text: wordsText(w),
+    element: {
+      plugin: plugin,
+      identifier: v.name,
+      kind: "ValueTypeText"
+    }
+  })));
+}
+
+function wordLanguages(structure) {
+  return Array.from(new Set(declaredValues(structure).flatMap(v => Stdlib_Option.mapOr(v.words, [], prim => Object.keys(prim))).filter(l => l !== sourceLanguage)).values()).toSorted(Primitive_string.compare);
+}
+
+function fillBelow(existing, declared) {
+  let catalogue = Object.assign({}, existing);
+  let added = Stdlib_Array.filterMap(declared, param => {
+    let key = param.key;
+    let match = catalogue[key];
+    if (match !== undefined) {
+      return;
+    } else {
+      catalogue[key] = param.text;
+      return key;
+    }
+  });
+  return [
+    catalogue,
+    added
+  ];
+}
+
 function entries(plugin, structure) {
   let out = [];
   let add = (identifier, kind, text) => {
@@ -591,6 +644,17 @@ function entries(plugin, structure) {
           }
         }
       });
+    });
+  });
+  declaredValues(structure).forEach(v => {
+    out.push({
+      key: valueTypeKey(plugin, v.name),
+      text: Stdlib_Option.mapOr(Stdlib_Option.flatMap(v.words, w => w[sourceLanguage]), humanizeKey(undefined, v.name), wordsText),
+      element: {
+        plugin: plugin,
+        identifier: v.name,
+        kind: "ValueTypeText"
+      }
     });
   });
   let roles = Stdlib_Option.getOr(structure.admission, []).map(a => a.role).concat(structure.stateChangeSlices.concat(structure.aggregates).flatMap(w => w.commands).flatMap(c => Stdlib_Option.getOr(c.requiredRoles, [])));
@@ -779,6 +843,13 @@ export {
   fieldLabel,
   unprefixed,
   pluginNameOf,
+  sourceLanguage,
+  valueTypeKey,
+  wordsText,
+  declaredValues,
+  wordsIn,
+  wordLanguages,
+  fillBelow,
   entries,
   merge,
   sortedObject,
