@@ -64,7 +64,7 @@ function Make(Spec) {
       return `SideEffectHandler.eventHandler: Couldn't decode event: ` + JSON.stringify(eventJson$p) + ` ` + errMsg;
     }, () => {
       let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, sideEffect.Source.Id.schema));
-      let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decode(json, sideEffect.Source.eventSchema));
+      let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decodeEvent(json, sideEffect.Source.eventSchema));
       return [
         idDecoded,
         eventDecoded

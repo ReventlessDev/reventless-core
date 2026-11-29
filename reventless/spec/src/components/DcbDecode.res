@@ -110,7 +110,8 @@ let makeDecoder = (schema: S.t<'event>): makeDecoderResult<'event> => {
       let jsonDict = data->Dict.copy
       jsonDict->Dict.set("TAG", JSON.String(eventType))
       try {
-        Some(JSON.Object(jsonDict)->Util_Sury.fromJson(schema))
+        // A recorded event: its shape is checked, not a value type's rule.
+        Some(Semantic.readingRecorded(() => JSON.Object(jsonDict)->Util_Sury.fromJson(schema)))
       } catch {
       | _ =>
         // A parse failure here means a stored event no longer matches the

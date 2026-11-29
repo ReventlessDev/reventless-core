@@ -329,6 +329,12 @@ let event = json->Message.decode(Category.eventSchema)
 */
 let decode = (json, schema: S.t<'a>) => json->parseJsonTolerant(schema)
 
+/** `decode` for a recorded event: its shape is checked, but no value type's
+    rule (`Semantic.readingRecorded`), so a rule tightened after the event was
+    written still reads it. */
+let decodeEvent = (json, schema: S.t<'a>) =>
+  Semantic.readingRecorded(() => json->parseJsonTolerant(schema))
+
 /**
 Encode a value to JSON using a sury schema.
 
@@ -373,7 +379,9 @@ let openEnvelope = (json: JSON.t, eventSchema: S.t<'e>): JSON.t =>
   }
 
 let decodeEvent' = (json, idSchema, eventSchema) =>
-  json->openEnvelope(eventSchema)->parseJsonTolerant(toEventSchema'(idSchema, eventSchema))
+  Semantic.readingRecorded(() =>
+    json->openEnvelope(eventSchema)->parseJsonTolerant(toEventSchema'(idSchema, eventSchema))
+  )
 
 /** Extract the variant constructor name from a sury-encoded variant JSON. */
 let variantNameOfJson = json =>

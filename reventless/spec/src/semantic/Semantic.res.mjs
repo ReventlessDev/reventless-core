@@ -476,8 +476,32 @@ function throwRefusal(r) {
   throw error;
 }
 
+let recordedReadings = {
+  contents: 0
+};
+
+function isReadingRecorded() {
+  return recordedReadings.contents > 0;
+}
+
+function readingRecorded(read) {
+  recordedReadings.contents = recordedReadings.contents + 1 | 0;
+  let value;
+  try {
+    value = read();
+  } catch (error) {
+    recordedReadings.contents = recordedReadings.contents - 1 | 0;
+    throw error;
+  }
+  recordedReadings.contents = recordedReadings.contents - 1 | 0;
+  return value;
+}
+
 function refinedBy(base, id, nature, check) {
   return mark(S.refine(base, value => {
+    if (recordedReadings.contents > 0) {
+      return true;
+    }
     let r = check(value);
     if (r.TAG === "Ok") {
       return true;
@@ -688,6 +712,9 @@ export {
   mark,
   refuse,
   throwRefusal,
+  recordedReadings,
+  isReadingRecorded,
+  readingRecorded,
   refinedBy,
   refined,
   refusalOf,

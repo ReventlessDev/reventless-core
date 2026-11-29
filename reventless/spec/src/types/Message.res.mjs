@@ -2,6 +2,7 @@
 
 import * as Sury from "sury";
 import * as Pii$Reventless from "../components/Pii.res.mjs";
+import * as Semantic$Reventless from "../semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
 
@@ -152,6 +153,10 @@ function parseJsonTolerant(json, schema) {
 
 let decode = parseJsonTolerant;
 
+function decodeEvent(json, schema) {
+  return Semantic$Reventless.readingRecorded(() => parseJsonTolerant(json, schema));
+}
+
 let encode = Util_Sury$Reventless.toJson;
 
 let InvalidEvent = /* @__PURE__ */Primitive_exceptions.create("Message-Reventless.InvalidEvent");
@@ -182,7 +187,7 @@ function openEnvelope(json, eventSchema) {
 }
 
 function decodeEvent$p(json, idSchema, eventSchema) {
-  return parseJsonTolerant(openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema));
+  return Semantic$Reventless.readingRecorded(() => parseJsonTolerant(openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema)));
 }
 
 function variantNameOfJson(json) {
@@ -231,6 +236,7 @@ export {
   fillMissingDefaults,
   parseJsonTolerant,
   decode,
+  decodeEvent,
   encode,
   InvalidEvent,
   toEventSchema$p,

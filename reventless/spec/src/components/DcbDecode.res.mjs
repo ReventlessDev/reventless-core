@@ -4,6 +4,7 @@ import * as Pii$Reventless from "./Pii.res.mjs";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as DcbTag$Reventless from "./DcbTag.res.mjs";
+import * as Semantic$Reventless from "../semantic/Semantic.res.mjs";
 import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
 
 function buildVariantLookup(schema) {
@@ -86,7 +87,7 @@ function makeDecoder(schema) {
     let jsonDict = Object.assign({}, data$1);
     jsonDict["TAG"] = eventType;
     try {
-      return Primitive_option.some(Util_Sury$Reventless.fromJson(jsonDict, schema));
+      return Primitive_option.some(Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(jsonDict, schema)));
     } catch (exn) {
       console.warn("DcbDecode: dropped event `" + eventType + "` — payload does not match the current schema (drift?)");
       return;

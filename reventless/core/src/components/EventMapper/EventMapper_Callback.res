@@ -161,7 +161,7 @@ module MakeCounterHandler = (
               let eventDecoded =
                 eventObj
                 ->Dict.get("event")
-                ->Option.map(event => event->Message.decode(Mapping.Source.eventSchema))
+                ->Option.map(event => event->Message.decodeEvent(Mapping.Source.eventSchema))
 
               switch (idDecoded, eventDecoded) {
               | (Some(eventId), Some(event)) =>

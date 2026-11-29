@@ -246,7 +246,7 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
         }
       )
       ->Option.getOrThrow
-      ->Message.decode(Spec.eventSchema)
+      ->Message.decodeEvent(Spec.eventSchema)
     } catch {
     | JsExn(e) =>
       let eventStr = json->JSON.stringify

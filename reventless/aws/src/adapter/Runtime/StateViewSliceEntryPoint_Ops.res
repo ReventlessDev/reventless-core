@@ -168,7 +168,9 @@ let makeJsonEventsHandler = (
         try {
           let {event, meta, recordedAt, producerTime} = decodeEnvelope(json)
           let actions = project({
-            event: event->Reventless.Util_Sury.fromJson(eventSchema),
+            event: Reventless.Semantic.readingRecorded(
+              () => event->Reventless.Util_Sury.fromJson(eventSchema),
+            ),
             meta,
             recordedAt,
           })

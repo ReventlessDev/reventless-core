@@ -6,6 +6,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Effect from "effect/Effect";
 import * as Stream$1 from "effect/Stream";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
@@ -89,8 +90,9 @@ function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subI
     try {
       let match = decodeEnvelope(json);
       let producerTime = match.producerTime;
+      let event = match.event;
       let actions = project({
-        event: Util_Sury$Reventless.fromJson(match.event, eventSchema),
+        event: Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(event, eventSchema)),
         meta: match.meta,
         recordedAt: match.recordedAt
       });

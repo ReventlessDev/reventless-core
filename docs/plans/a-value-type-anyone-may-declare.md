@@ -2,7 +2,8 @@
 
 **Date:** 2026-11-29<br/>
 **Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) built 2026-11-29, not yet
-released; [VC4 to VC6](#steps) (the maker) not started;
+released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) built;
+[VC5 and VC6](#steps) (the maker) not started;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
 run.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
@@ -90,9 +91,23 @@ make that history unreadable.
 
 ### VC4. A recorded event is read by its shape
 
-Not started. Events are decoded with the same schemas as commands, so a rule added or tightened
-later refuses what was recorded. A reading mode for event schemas checks the shape and skips a
-value type's rule.
+Events are decoded with the same schemas as commands, so a rule added or tightened later would
+refuse what was recorded.
+
+- [x] `Semantic.readingRecorded(read)` runs a decode in which every rule made with
+  `Semantic.refinedBy` or `Semantic.refined` passes; the shape is still checked.
+  `Semantic.isReadingRecorded()` says whether one is under way. Decoding is synchronous, so a
+  counter around the one decode is enough.
+- [x] Every place an event is decoded reads in that mode: `Message.decodeEvent` (new),
+  `Message.decodeEvent'` in the spec and in core, the event log's `DcbDecode` decoder, the event
+  mapper, the side-effect handler, the event log's replay and the deployed view's projection.
+  A command is still decoded with `Message.decode`, rules and all.
+- [x] Test: `RecordedEventReadTest`, a field tightened to `Count.atLeast(1)` whose recorded event
+  holds 0: the command path refuses it, every event path reads it, a wrong shape is still
+  refused, and the rules apply again after a reading that failed.
+
+Stored state is not an event and is still read with its rules. An aggregate's snapshot that fails
+to decode is rebuilt from the events; a view's stored row is not covered by this step.
 
 ### VC5. `Value.Make`
 

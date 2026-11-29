@@ -137,7 +137,7 @@ function MakeCounterHandler(Target) {
         }
         try {
           let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, mapping.Source.Id.schema));
-          let eventDecoded = Stdlib_Option.map(eventObj["event"], event => Message$ReventlessCore.decode(event, mapping.Source.eventSchema));
+          let eventDecoded = Stdlib_Option.map(eventObj["event"], event => Message$ReventlessCore.decodeEvent(event, mapping.Source.eventSchema));
           let exit = 0;
           if (idDecoded !== undefined) {
             if (eventDecoded !== undefined) {

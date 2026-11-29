@@ -472,10 +472,33 @@ let throwRefusal = (r: refusal): 'a => {
   error->JsError.throw
 }
 
+// How many readings of recorded data are under way. Decoding is synchronous,
+// so a counter set around one decode is seen by every rule it runs.
+let recordedReadings = ref(0)
+
+/** Whether a decode is reading what was recorded, so a value type's rule is
+    not checked. */
+let isReadingRecorded = (): bool => recordedReadings.contents > 0
+
+/** Run `read`, a decode of what was recorded (an event), checking its shape
+    but no value type's rule: a rule guards what enters, so a rule tightened
+    later never makes history unreadable. */
+let readingRecorded = (read: unit => 'a): 'a => {
+  recordedReadings := recordedReadings.contents + 1
+  switch read() {
+  | value =>
+    recordedReadings := recordedReadings.contents - 1
+    value
+  | exception error =>
+    recordedReadings := recordedReadings.contents - 1
+    throw(error)
+  }
+}
+
 /** A schema that validates with `check` and carries the semantic `id`, derived
     from the constructor so no second grammar can drift from it. A value `check`
     refuses fails the decode with the refusal's reason, and `refusalOf` reads
-    back its rule. */
+    back its rule. Inside `readingRecorded` the check is skipped. */
 let refinedBy = (
   base: S.t<'a>,
   ~id: string,
@@ -484,6 +507,7 @@ let refinedBy = (
 ): S.t<'a> =>
   base
   ->S.refine(value =>
+    isReadingRecorded() ||
     switch check(value) {
     | Ok(_) => true
     | Error(r) => throwRefusal(r)

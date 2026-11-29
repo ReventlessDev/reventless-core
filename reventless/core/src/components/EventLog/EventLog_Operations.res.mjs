@@ -224,7 +224,7 @@ function Make(Spec) {
     };
     let decodeEvent = (id, json) => {
       try {
-        return Message$ReventlessCore.decode(Stdlib_Option.getOrThrow(Stdlib_Option.map(Stdlib_JSON.Decode.object(json), dict => {
+        return Message$ReventlessCore.decodeEvent(Stdlib_Option.getOrThrow(Stdlib_Option.map(Stdlib_JSON.Decode.object(json), dict => {
           let match = dict["event"];
           let match$1 = dict["data"];
           if (typeof match === "string") {

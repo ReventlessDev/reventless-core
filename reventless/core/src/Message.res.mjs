@@ -7,6 +7,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Logger$ReventlessCore from "./util/Logger.res.mjs";
@@ -46,7 +47,7 @@ function toCommandSchema$p(idSchema, commandSchema) {
 }
 
 function decodeEvent$p(json, idSchema, eventSchema) {
-  return Message$Reventless.parseJsonTolerant(Message$Reventless.openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema));
+  return Semantic$Reventless.readingRecorded(() => Message$Reventless.parseJsonTolerant(Message$Reventless.openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema)));
 }
 
 function decodeCommand$p(json, idSchema, commandSchema) {
@@ -449,6 +450,8 @@ let parseJsonTolerant = Message$Reventless.parseJsonTolerant;
 
 let decode = Message$Reventless.decode;
 
+let decodeEvent = Message$Reventless.decodeEvent;
+
 let encode = Message$Reventless.encode;
 
 let InvalidEvent = Message$Reventless.InvalidEvent;
@@ -470,6 +473,7 @@ export {
   fillMissingDefaults,
   parseJsonTolerant,
   decode,
+  decodeEvent,
   encode,
   InvalidEvent,
   openEnvelope,
