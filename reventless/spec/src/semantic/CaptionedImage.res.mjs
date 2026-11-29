@@ -15,7 +15,7 @@ function forField(plugin, store) {
       plugin: plugin,
       store: store
     }
-  });
+  }, undefined);
 }
 
 function altTextOf(c) {

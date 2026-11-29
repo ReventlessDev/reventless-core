@@ -333,6 +333,11 @@ and withSemantic = (fieldSchema: JSON.t, sem: Reventless.Semantic.t): JSON.t =>
     // accordingly: the compiler checked this one, and it cannot drift from the
     // field's shape.
     obj->Dict.set("x-reventless-semantic-source", str("type"))
+
+    // About a person by its type, whichever field holds it.
+    if sem.nature == Some(Personal) {
+      obj->Dict.set("x-reventless-personal", JSON.Encode.bool(true))
+    }
     switch sem.payload {
     | Plain => ()
     | ReferenceTo({entity, ?plugin, ?identity}) =>

@@ -21,7 +21,7 @@ function fromString(raw) {
   };
 }
 
-let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.date, fromString);
+let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.date, undefined, fromString);
 
 function isCalendarDate(fieldSchema) {
   return Semantic$Reventless.has(fieldSchema, Semantic$Reventless.Id.date);

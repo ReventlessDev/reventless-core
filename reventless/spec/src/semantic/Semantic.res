@@ -62,8 +62,16 @@ type payload =
   /** Money per one of this unit of a quantity. */
   | PerUnit(unitTarget)
 
-/** A field's semantic: the vocabulary id, plus its detail. */
-type t = {id: string, payload: payload}
+/** What a value is by nature, wherever it is held. */
+type nature =
+  /** About a person: an email, a phone number, a person's name. A log line
+      withholds it; whose data it is, the subject, is still said on the field
+      (`@pii`) or the thing. */
+  | Personal
+
+/** A field's semantic: the vocabulary id, plus its detail, and its nature
+    where the type has one. */
+type t = {id: string, payload: payload, nature?: nature}
 
 /** The semantic ids the framework defines. These strings are the wire vocabulary
     `x-reventless-semantic` carries, shared with the annotation path. */
@@ -438,8 +446,9 @@ let nonValueModules: array<string> = [
 let semanticId: S.Metadata.Id.t<t> = S.Metadata.Id.make(~namespace="reventless", ~name="semantic")
 
 /** Mark a schema as carrying a semantic. */
-let mark = (schema: S.t<'a>, ~id: string, ~payload: payload=Plain): S.t<'a> =>
-  schema->S.Metadata.set(~id=semanticId, {id, payload})
+let mark = (schema: S.t<'a>, ~id: string, ~payload: payload=Plain, ~nature: option<nature>=?): S.t<
+  'a,
+> => schema->S.Metadata.set(~id=semanticId, {id, payload, ?nature})
 
 /** Why a factory refused a value: the rule it broke, as an id a screen can
     translate (`name.empty`), and the reason in English. A reason never quotes
@@ -467,7 +476,12 @@ let throwRefusal = (r: refusal): 'a => {
     from the constructor so no second grammar can drift from it. A value `check`
     refuses fails the decode with the refusal's reason, and `refusalOf` reads
     back its rule. */
-let refinedBy = (base: S.t<'a>, ~id: string, ~check: 'a => result<'a, refusal>): S.t<'a> =>
+let refinedBy = (
+  base: S.t<'a>,
+  ~id: string,
+  ~nature: option<nature>=?,
+  ~check: 'a => result<'a, refusal>,
+): S.t<'a> =>
   base
   ->S.refine(value =>
     switch check(value) {
@@ -475,12 +489,17 @@ let refinedBy = (base: S.t<'a>, ~id: string, ~check: 'a => result<'a, refusal>):
     | Error(r) => throwRefusal(r)
     }
   , ~error=`expected a valid ${id}`)
-  ->mark(~id)
+  ->mark(~id, ~nature?)
 
 /** `refinedBy` for a factory whose reason is a string: the rule is the
     semantic id. */
-let refined = (base: S.t<'a>, ~id: string, ~check: 'a => result<'a, string>): S.t<'a> =>
-  base->refinedBy(~id, ~check=value =>
+let refined = (
+  base: S.t<'a>,
+  ~id: string,
+  ~nature: option<nature>=?,
+  ~check: 'a => result<'a, string>,
+): S.t<'a> =>
+  base->refinedBy(~id, ~nature?, ~check=value =>
     switch check(value) {
     | Ok(_) as ok => ok
     | Error(reason) => Error({rule: id, reason})
@@ -623,6 +642,14 @@ let rec fieldIdentityKey = (fieldSchema: S.t<unknown>): option<string> =>
     | Array({additionalItems: Schema(item)}) => fieldIdentityKey(item)
     | _ => None
     }
+  }
+
+/** Whether a field's value is about a person by its type, read through
+    `option<…>`. */
+let isPersonal = (fieldSchema: S.t<'a>): bool =>
+  switch get(fieldSchema) {
+  | Some({nature: Personal}) => true
+  | _ => false
   }
 
 /** Whether a field's schema carries this specific semantic. */

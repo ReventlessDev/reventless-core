@@ -19,7 +19,7 @@ function fromString(raw) {
   }
 }
 
-let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.phone, fromString);
+let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.phone, "Personal", fromString);
 
 export {
   e164,

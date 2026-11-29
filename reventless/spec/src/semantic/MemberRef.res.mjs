@@ -13,7 +13,7 @@ function of_(plugin, view, content, field) {
       plugin: plugin,
       content: content
     }
-  });
+  }, undefined);
 }
 
 function getTarget(schema) {

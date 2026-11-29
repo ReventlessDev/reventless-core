@@ -6,6 +6,7 @@ import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/Pii.res.mjs";
 import * as Money$Reventless from "@reventlessdev/reventless-spec/src/semantic/Money.res.mjs";
 import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components/Owner.res.mjs";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Lifecycle$Reventless from "@reventlessdev/reventless-spec/src/types/Lifecycle.res.mjs";
 import * as Sensitive$Reventless from "@reventlessdev/reventless-spec/src/components/Sensitive.res.mjs";
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
@@ -374,6 +375,9 @@ function withSemantic(fieldSchema, sem) {
   }
   obj["x-reventless-semantic"] = sem.id;
   obj["x-reventless-semantic-source"] = "type";
+  if (Primitive_object.equal(sem.nature, "Personal")) {
+    obj["x-reventless-personal"] = true;
+  }
   let match = sem.payload;
   let exit = 0;
   if (typeof match === "object") {

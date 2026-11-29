@@ -51,4 +51,8 @@ let fromString = (raw: string): result<t, string> =>
   }
 
 /** The sury schema for a phone field. Use with `@s.matches(Reventless.Phone.schema)`. */
-let schema: S.t<t> = S.string->Semantic.refined(~id=Semantic.Id.phone, ~check=fromString)
+let schema: S.t<t> = S.string->Semantic.refined(
+  ~id=Semantic.Id.phone,
+  ~nature=Personal,
+  ~check=fromString,
+)

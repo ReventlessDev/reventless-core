@@ -1,9 +1,10 @@
 # Plan: a value type anyone may declare
 
 **Date:** 2026-11-29<br/>
-**Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) in work; [VC4 to VC6](#steps)
-(the maker) not started; [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started,
-and not part of this run.<br/>
+**Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) built 2026-11-29, not yet
+released; [VC4 to VC6](#steps) (the maker) not started;
+[VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
+run.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
 holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
 **Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.
@@ -79,11 +80,11 @@ make that history unreadable.
 
 ### VC3. Personal by nature
 
-- [ ] The marker (`Semantic.t`) gains `nature?: Personal`. `Email`, `Phone` and `PersonName` carry
+- [x] The marker (`Semantic.t`) gains `nature?: Personal`. `Email`, `Phone` and `PersonName` carry
   it; `Semantic.isPersonal` reads it through an optional wrapper.
-- [ ] Log lines withhold a field that is personal by its type, as they do a `@pii` field.
-- [ ] The JSON Schema says `x-reventless-personal: true` on such a field.
-- [ ] `Pii.unmarkedPersonalFields` lists the fields that are personal by their type but name no
+- [x] Log lines withhold a field that is personal by its type, as they do a `@pii` field.
+- [x] The JSON Schema says `x-reventless-personal: true` on such a field.
+- [x] `Pii.unmarkedPersonalFields` lists the fields that are personal by their type but name no
   subject, so a check can ask whose data they are. The type does not name the subject: that stays
   on the field (`@pii("memberId")`) or the thing.
 

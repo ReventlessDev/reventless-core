@@ -36,14 +36,14 @@ function fromInput(raw) {
   return Semantic$Reventless.refuse(Semantic$Reventless.Id.count + `.whole`, "a count is a whole number");
 }
 
-let schema = Semantic$Reventless.refinedBy(Sury.int32, Semantic$Reventless.Id.count, fromInt);
+let schema = Semantic$Reventless.refinedBy(Sury.int32, Semantic$Reventless.Id.count, undefined, fromInt);
 
 function atLeast(min) {
-  return Semantic$Reventless.refinedBy(Sury.int32, Semantic$Reventless.Id.count, raw => check(min, undefined, raw));
+  return Semantic$Reventless.refinedBy(Sury.int32, Semantic$Reventless.Id.count, undefined, raw => check(min, undefined, raw));
 }
 
 function between(min, max) {
-  return Semantic$Reventless.refinedBy(Sury.int32, Semantic$Reventless.Id.count, raw => check(min, max, raw));
+  return Semantic$Reventless.refinedBy(Sury.int32, Semantic$Reventless.Id.count, undefined, raw => check(min, max, raw));
 }
 
 function add(a, b) {

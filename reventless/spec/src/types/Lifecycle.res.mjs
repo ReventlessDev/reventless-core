@@ -99,7 +99,7 @@ function entrySchema(_stateSchema) {
 }
 
 function schema(stateSchema) {
-  return Semantic$Reventless.mark(Sury.array(entrySchema(stateSchema)), Semantic$Reventless.Id.lifecycleTrail, undefined);
+  return Semantic$Reventless.mark(Sury.array(entrySchema(stateSchema)), Semantic$Reventless.Id.lifecycleTrail, undefined, undefined);
 }
 
 function isTrail(schema) {

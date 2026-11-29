@@ -12,7 +12,7 @@ function forField(plugin, store) {
       plugin: plugin,
       store: store
     }
-  });
+  }, undefined);
 }
 
 export {

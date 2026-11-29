@@ -29,7 +29,13 @@ function isWithheld(field) {
   if (Sensitive$Reventless.isFieldSensitive(field) || Stdlib_Option.isSome(Pii$Reventless.fieldMarker(field))) {
     return true;
   } else {
-    return Stdlib_Option.mapOr(Semantic$Reventless.getFrom(field), false, s => Sensitive$Reventless.impliedBySemantic(s.id));
+    return Stdlib_Option.mapOr(Semantic$Reventless.getFrom(field), false, s => {
+      if (Sensitive$Reventless.impliedBySemantic(s.id)) {
+        return true;
+      } else {
+        return Primitive_object.equal(s.nature, "Personal");
+      }
+    });
   }
 }
 

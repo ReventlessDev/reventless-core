@@ -22,7 +22,7 @@ let schema = Sury.union([
   }))
 ]);
 
-let schema$1 = TaggedUnion$Reventless.named("Geolocation", Semantic$Reventless.mark(schema, Semantic$Reventless.Id.geolocation, undefined));
+let schema$1 = TaggedUnion$Reventless.named("Geolocation", Semantic$Reventless.mark(schema, Semantic$Reventless.Id.geolocation, undefined, undefined));
 
 function point(geolocation) {
   switch (geolocation.TAG) {

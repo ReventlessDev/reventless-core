@@ -37,7 +37,7 @@ function fromInput(raw) {
   }
 }
 
-let schema = Semantic$Reventless.refinedBy(Sury.number, Semantic$Reventless.Id.probability, fromFloat);
+let schema = Semantic$Reventless.refinedBy(Sury.number, Semantic$Reventless.Id.probability, undefined, fromFloat);
 
 function atLeast(p, threshold) {
   return p >= threshold;

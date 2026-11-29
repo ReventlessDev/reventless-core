@@ -111,7 +111,7 @@ function forStore(plugin, store) {
       plugin: plugin,
       store: store
     }
-  });
+  }, undefined);
 }
 
 function getStore(schema) {

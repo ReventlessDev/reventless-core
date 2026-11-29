@@ -39,7 +39,7 @@ function fromInput(raw) {
   return fromString(Stdlib_Option.getOr(canonical(typed), typed));
 }
 
-let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.language, fromString);
+let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.language, undefined, fromString);
 
 function base(tag) {
   return Stdlib_Option.getOr(tag.split("-")[0], tag);

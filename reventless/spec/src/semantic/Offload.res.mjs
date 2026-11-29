@@ -38,7 +38,7 @@ function forStore(plugin, store, threshold, inner) {
       store: store,
       threshold: threshold
     }
-  });
+  }, undefined);
 }
 
 function optionSchema(plugin, store, threshold, inner) {
@@ -49,7 +49,7 @@ function optionSchema(plugin, store, threshold, inner) {
       store: store,
       threshold: threshold
     }
-  });
+  }, undefined);
 }
 
 function toJson(inner, payload) {

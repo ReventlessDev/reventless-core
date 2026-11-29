@@ -451,11 +451,12 @@ let nonValueModules = [
 
 let semanticId = Sury.$Metadata_Id_make("reventless", "semantic");
 
-function mark(schema, id, payloadOpt) {
+function mark(schema, id, payloadOpt, nature) {
   let payload = payloadOpt !== undefined ? payloadOpt : "Plain";
   return Sury.$Metadata_set(schema, semanticId, {
     id: id,
-    payload: payload
+    payload: payload,
+    nature: nature
   });
 }
 
@@ -475,7 +476,7 @@ function throwRefusal(r) {
   throw error;
 }
 
-function refinedBy(base, id, check) {
+function refinedBy(base, id, nature, check) {
   return mark(S.refine(base, value => {
     let r = check(value);
     if (r.TAG === "Ok") {
@@ -483,11 +484,11 @@ function refinedBy(base, id, check) {
     } else {
       return throwRefusal(r._0);
     }
-  }, `expected a valid ` + id, undefined), id, undefined);
+  }, `expected a valid ` + id, undefined), id, undefined, nature);
 }
 
-function refined(base, id, check) {
-  return refinedBy(base, id, value => {
+function refined(base, id, nature, check) {
+  return refinedBy(base, id, nature, value => {
     let ok = check(value);
     if (ok.TAG === "Ok") {
       return ok;
@@ -659,6 +660,15 @@ function fieldIdentityKey(_fieldSchema) {
   };
 }
 
+function isPersonal(fieldSchema) {
+  let match = getFrom(fieldSchema);
+  if (match !== undefined) {
+    return match.nature !== undefined;
+  } else {
+    return false;
+  }
+}
+
 function has(fieldSchema, id) {
   let s = getFrom(fieldSchema);
   if (s !== undefined) {
@@ -694,6 +704,7 @@ export {
   get,
   identityKey,
   fieldIdentityKey,
+  isPersonal,
   has,
 }
 /* valueTypes Not a pure module */

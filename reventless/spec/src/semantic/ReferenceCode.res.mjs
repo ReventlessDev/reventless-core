@@ -6,7 +6,7 @@ import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as DcbTag$Reventless from "../components/DcbTag.res.mjs";
 import * as Semantic$Reventless from "./Semantic.res.mjs";
 
-let schema = Semantic$Reventless.mark(Sury.string, Semantic$Reventless.Id.referenceCode, undefined);
+let schema = Semantic$Reventless.mark(Sury.string, Semantic$Reventless.Id.referenceCode, undefined, undefined);
 
 let issuedId = Sury.$Metadata_Id_make("reventless", "issued");
 

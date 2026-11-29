@@ -29,7 +29,7 @@ function fromInput(raw) {
 }
 
 function upTo(maxLength) {
-  return Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.text, raw => check(maxLength, raw));
+  return Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.text, undefined, raw => check(maxLength, raw));
 }
 
 let schema = upTo(4000);

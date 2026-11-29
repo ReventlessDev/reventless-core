@@ -14,6 +14,7 @@ module Spec = {
         city: string,
       })
     | Unrelated({city: string})
+    | DriverNamed({driverId: string, fullName: PersonName.t, siteName: Name.t})
 }
 
 let joined: Spec.event = PersonJoined({
@@ -34,6 +35,19 @@ describe("LogRedaction", () => {
     expect(printed->String.includes("ada@example.com"))->toBe(false)
     expect(printed->String.includes("London"))->toBe(true)
     expect(printed->String.includes(LogRedaction.placeholder))->toBe(true)
+  })
+
+  // Personal by its type: no `@pii` needed for the log to withhold it.
+  testSync("a person's name is withheld by its type, a thing's name is not", () => {
+    let printed =
+      Spec.DriverNamed({driverId: "d-1", fullName: "Grace Hopper", siteName: "Vienna North"})
+      ->Util_Sury.toJson(Spec.eventSchema)
+      ->LogRedaction.redactJson
+      ->JSON.stringify
+    expect((printed->String.includes("Grace"), printed->String.includes("Vienna")))->toEqual((
+      false,
+      true,
+    ))
   })
 
   testSync("a variant without marked fields prints in full", () => {

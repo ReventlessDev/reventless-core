@@ -12,7 +12,7 @@ function fromInput(raw) {
   return fromString(Name$Reventless.normalize(raw));
 }
 
-let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.personName, fromString);
+let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.personName, "Personal", fromString);
 
 export {
   fromString,

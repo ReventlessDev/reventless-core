@@ -90,3 +90,30 @@ describe("Pii.plain, the provider the framework ships", () => {
 
   testSync("is what a process starts with", () => expect(Pii.Provider.get().name)->toBe("plain"))
 })
+
+// Personal by its type, and the subject still to be named: the fields a check
+// asks about.
+@schema
+type driver = {
+  driverId: string,
+  fullName: PersonName.t,
+  email?: Email.t,
+  phone: @s.matches(Pii.mark(~subject="driverId", Phone.schema)) Phone.t,
+  siteName: Name.t,
+}
+
+describe("Pii.unmarkedPersonalFields", () => {
+  testSync("lists the fields personal by their type that name no subject", () =>
+    expect(driverSchema->S.castToUnknown->Pii.unmarkedPersonalFields)->toEqual([
+      "fullName",
+      "email",
+    ])
+  )
+  testSync("the marker says personal, through an optional field", () =>
+    expect((
+      PersonName.schema->Semantic.isPersonal,
+      S.option(Email.schema)->Semantic.isPersonal,
+      Name.schema->Semantic.isPersonal,
+    ))->toEqual((true, true, false))
+  )
+})

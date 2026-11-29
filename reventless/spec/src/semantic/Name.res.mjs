@@ -34,7 +34,7 @@ function fromInput(raw) {
   return fromString(normalize(raw));
 }
 
-let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.name, fromString);
+let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.name, undefined, fromString);
 
 let maxLength = 200;
 

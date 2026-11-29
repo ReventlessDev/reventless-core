@@ -37,7 +37,7 @@ function fromString(raw) {
   }
 }
 
-let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.url, fromString);
+let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.url, undefined, fromString);
 
 export {
   grammar,

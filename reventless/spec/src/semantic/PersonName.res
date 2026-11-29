@@ -46,4 +46,4 @@ let fromInput = (raw: string): result<t, Semantic.refusal> => raw->Name.normaliz
 /** The sury schema for a person's name. Write the field's type as
     `Reventless.PersonName.t` and sury-ppx resolves it. */
 let schema: S.t<t> =
-  S.string->Semantic.refinedBy(~id=Semantic.Id.personName, ~check=fromString)
+  S.string->Semantic.refinedBy(~id=Semantic.Id.personName, ~nature=Personal, ~check=fromString)

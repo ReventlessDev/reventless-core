@@ -35,7 +35,9 @@ let add = (~variant: string, names: array<string>) =>
 let isWithheld = (field: S.t<unknown>): bool =>
   Sensitive.isFieldSensitive(field) ||
   Pii.fieldMarker(field)->Option.isSome ||
-  Semantic.getFrom(field)->Option.mapOr(false, s => Sensitive.impliedBySemantic(s.id))
+  Semantic.getFrom(field)->Option.mapOr(false, s =>
+    Sensitive.impliedBySemantic(s.id) || s.nature == Some(Personal)
+  )
 
 let rec walk = (schema: S.t<unknown>, ~depth: int) =>
   if depth > 0 {

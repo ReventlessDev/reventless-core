@@ -172,6 +172,41 @@ describe("SuryToJsonSchema:", () => {
     )
   })
 
+  // About a person by its type: marked whichever field holds it. A person's
+  // name is personal but not sensitive, so a message may still greet them.
+  describe("deriveObjectSchema with a field personal by its type:", () => {
+    let flagOf = (json, name, key) =>
+      getPropertyOf(json, name)->Option.flatMap(s => getProperty(s, key))
+    let json = SuryToJsonSchema.deriveObjectSchema(
+      S.schema(
+        s =>
+          {
+            "fullName": s.matches(Reventless.PersonName.schema),
+            "contact": s.matches(S.option(Reventless.Email.schema)),
+            "siteName": s.matches(Reventless.Name.schema),
+          },
+      )->S.castToUnknown,
+    )
+
+    testSync(
+      "a person's name and an optional email carry x-reventless-personal",
+      () =>
+        expect((
+          flagOf(json, "fullName", "x-reventless-personal"),
+          flagOf(json, "contact", "x-reventless-personal"),
+        ))->toEqual((Some(JSON.Encode.bool(true)), Some(JSON.Encode.bool(true)))),
+    )
+
+    testSync(
+      "a thing's name does not, and a person's name is not sensitive",
+      () =>
+        expect((
+          flagOf(json, "siteName", "x-reventless-personal"),
+          flagOf(json, "fullName", "x-reventless-sensitive"),
+        ))->toEqual((None, None)),
+    )
+  })
+
   describe("deriveObjectSchema with a sensitive field:", () => {
     let sensitiveOf = (json, name) =>
       getPropertyOf(json, name)->Option.flatMap(s => getProperty(s, "x-reventless-sensitive"))

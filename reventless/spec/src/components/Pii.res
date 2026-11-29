@@ -189,6 +189,24 @@ let fieldsOf = (schema: S.t<unknown>): array<(string, marker)> =>
 let variantFields = (schema: S.t<unknown>, ~variant: string): array<(string, marker)> =>
   schema->Semantic.unionVariant(~variant)->Option.mapOr([], fieldsOf)
 
+/** The fields of an object schema whose type is personal by nature (an email,
+    a person's name) but that no `@pii` marks, so nothing names whose data
+    they are. A check asks the author for the subject. */
+let unmarkedPersonalFields = (schema: S.t<unknown>): array<string> =>
+  switch schema {
+  | Object({properties}) =>
+    properties
+    ->Dict.toArray
+    ->Array.filterMap(((name, field)) =>
+      Semantic.isPersonal(field) && field->fieldMarker->Option.isNone ? Some(name) : None
+    )
+  | _ => []
+  }
+
+/** `unmarkedPersonalFields` of one constructor of a command or event union. */
+let variantUnmarkedPersonalFields = (schema: S.t<unknown>, ~variant: string): array<string> =>
+  schema->Semantic.unionVariant(~variant)->Option.mapOr([], unmarkedPersonalFields)
+
 /** The value, when there is one. */
 let toOption = (value: t<'a>): option<'a> =>
   switch value {

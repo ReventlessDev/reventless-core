@@ -166,6 +166,23 @@ function variantFields(schema, variant) {
   return Stdlib_Option.mapOr(Semantic$Reventless.unionVariant(schema, variant), [], fieldsOf);
 }
 
+function unmarkedPersonalFields(schema) {
+  if (schema.type === "object") {
+    return Stdlib_Array.filterMap(Object.entries(schema.properties), param => {
+      let field = param[1];
+      if (Semantic$Reventless.isPersonal(field) && Stdlib_Option.isNone(fieldMarker(field))) {
+        return param[0];
+      }
+    });
+  } else {
+    return [];
+  }
+}
+
+function variantUnmarkedPersonalFields(schema, variant) {
+  return Stdlib_Option.mapOr(Semantic$Reventless.unionVariant(schema, variant), [], unmarkedPersonalFields);
+}
+
 function toOption(value) {
   if (typeof value !== "object") {
     return;
@@ -703,6 +720,8 @@ export {
   fieldMarker,
   fieldsOf,
   variantFields,
+  unmarkedPersonalFields,
+  variantUnmarkedPersonalFields,
   toOption,
   getOr,
   errorMessage,

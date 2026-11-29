@@ -32,7 +32,7 @@ function fromInput(raw) {
   }
 }
 
-let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.yearMonth, fromString);
+let schema = Semantic$Reventless.refinedBy(Sury.string, Semantic$Reventless.Id.yearMonth, undefined, fromString);
 
 function parts(m) {
   let match = m.split("-").map(p => Stdlib_Option.getOr(Stdlib_Int.fromString(p, undefined), 0));

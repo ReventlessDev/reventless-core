@@ -8,7 +8,7 @@ function fromString(raw) {
   return Media_Ref$Reventless.check("file", raw);
 }
 
-let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.fileRef, fromString);
+let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.fileRef, undefined, fromString);
 
 export {
   fromString,

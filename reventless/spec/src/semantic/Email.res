@@ -47,4 +47,8 @@ let fromString = (raw: string): result<t, string> =>
   }
 
 /** The sury schema for an email field. Use with `@s.matches(Reventless.Email.schema)`. */
-let schema: S.t<t> = S.string->Semantic.refined(~id=Semantic.Id.email, ~check=fromString)
+let schema: S.t<t> = S.string->Semantic.refined(
+  ~id=Semantic.Id.email,
+  ~nature=Personal,
+  ~check=fromString,
+)
