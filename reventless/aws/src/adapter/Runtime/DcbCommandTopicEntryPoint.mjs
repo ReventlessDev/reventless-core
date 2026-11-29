@@ -19,7 +19,7 @@ import {
   runtimeExtensionsReady,
 } from "./HandlerFactoryHelpers.mjs";
 import { Make as dcbEventLogOperationsMake } from "@reventlessdev/reventless-core/src/components/DcbEventLog/DcbEventLog_Operations.res.mjs";
-import { makeCommandGenerator } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
+import { makeCommandGenerator, refusedResult } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
 import { commandOutcomeToJson, runInlineAndCollect } from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic_Helpers.res.mjs";
 // `json` lives on sury's own entry, not the ReScript shim — `S.res.mjs` stopped
 // re-exporting it in sury 11. This is the same binding the compiled ReScript uses.
@@ -410,12 +410,21 @@ export async function handler(event, context) {
     log.debug("AppSync direct invocation (" + DISPATCH_MODE + ")", { comp: "DcbCommandTopicRuntime" });
     // Direct invoke: the envelope is on `event.meta`, and there is no send time
     // or receive count on this path.
-    const outcome = await runEffect(cmdGenHandler(event), {
-      correlationId: event.meta?.correlationId,
-      causationId: event.meta?.causationId,
-      comp,
-      plugin,
-    });
+    let outcome;
+    try {
+      outcome = await runEffect(cmdGenHandler(event), {
+        correlationId: event.meta?.correlationId,
+        causationId: event.meta?.causationId,
+        comp,
+        plugin,
+      });
+    } catch (e) {
+      // A value type refused a field: answered as a result the resolver makes
+      // the field error of, with the field and the rule.
+      const refused = refusedResult(e);
+      if (refused !== undefined) return refused;
+      throw e;
+    }
     return commandOutcomeToJson(outcome);
   }
 

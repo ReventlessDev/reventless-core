@@ -81,6 +81,15 @@ make that history unreadable.
   tells the caller `<field>: <reason>`, carries `{field, rule, reason}` on the caller-fault error,
   and logs only the field and the rule. The local GraphQL server puts `field` and `rule` in the
   error's extensions.
+- [x] On AppSync the refusal carries them too ([VCD15](#decisions)): the command Lambda's
+  AppSync route answers a refused command with a result under `__reventlessRefused`
+  (`CommandGeneratorEntryPoint_Ops.refusedResult`), and the command resolvers' response
+  (`invokeCommandGenerator`, `invokeDcbMutation`) makes it the field error: the message,
+  `errorType` `BAD_USER_INPUT`, and `errorInfo: {field, rule}`. Any other failure is thrown as
+  before. Code and tests only; a deploy puts the new resolver code in place. Tests:
+  `CommandGeneratorRefusedResultTest` in `reventless/aws`, `AppSync_Resolver_FunctionsTest` in
+  `rescript/pulumi-aws`. A client reads `extensions.field` locally and `errorInfo.field` on
+  AppSync.
 
 ### VC3. Personal by nature
 
@@ -233,6 +242,7 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 | **VCD12** | A meter reading that went back is refused between two readings, not by the type | One value cannot know its predecessor; the decision that holds both calls `delivered` |
 | **VCD13** | Core's seven types are made inside `Value.res`, and `Value.resi` leaves out the maker that may take core's names | ReScript has no package-private module: any maker a sibling file can call, an extension can call too. Moving seven short declarations is smaller than a token or a registry, and reversible |
 | **VCD14** | The PPX learns a declared text type from an attribute on the field's type, `@reventless.text`, that codegen writes; core's own text types stay on the PPX's list | Weighed: (a) the attribute: one file, no reading elsewhere, removed by deleting one line in the PPX and one in codegen; (b) a naming rule such as `SiteCode.text` for the type: changes every field's type and sury-ppx's schema name; (c) a registry file the PPX reads: the PPX then reads across files and a stale registry is a silent wrong; (d) only the hand list and a test: cannot list an app's own types. (a) is the smallest and reversible, so it is taken. Hand-written fields of core's types do not carry the attribute, so the list stays for them, kept by its test |
+| **VCD15** | On AppSync a refused command is a result the resolver turns into the field error, its field and rule in `errorInfo` | A Lambda error reaches the resolver as a message and a type only, so the field and the rule cannot ride on it; packing them into the message would make every client parse it. `errorInfo` is where AppSync puts what `extensions` holds on the local server. A refusal is the caller's fault, so it is not counted as a Lambda error either |
 
 ## Verification
 

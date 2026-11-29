@@ -17,7 +17,7 @@ import {
 import { Make as eventLogOperationsMake } from "@reventlessdev/reventless-core/src/components/EventLog/EventLog_Operations.res.mjs";
 import { Make as aggregateCallbackMake } from "@reventlessdev/reventless-core/src/components/Aggregate/Aggregate_Callback.res.mjs";
 import { Make as commandTopicCallbackMake } from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic_Callback.res.mjs";
-import { makeCommandGenerator } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
+import { makeCommandGenerator, refusedResult } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
 import { commandOutcomeToJson, runInlineAndCollect } from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic_Helpers.res.mjs";
 import { handleQueueEvent, publishJsons as sqsPublishJsons } from "@reventlessdev/reventless-aws/src/adapter/CommandTopic/CommandTopicChannel_SQS_Runtime.res.mjs";
 // Typed cold-start core — EventLog storage-ops selection/wiring, compiler-checked
@@ -329,6 +329,10 @@ export async function handler(event, context) {
         result = r;
         found = true;
       } catch (e) {
+        // A value type refused a field of a command this handler decodes: the
+        // answer, not a reason to try the next handler.
+        const refused = refusedResult(e);
+        if (refused !== undefined) return refused;
         log.debug("handler '" + name + "' threw, trying next", { comp: "CommandGenerator", detail: e && e.message ? e.message : String(e) });
         i = i + 1;
       }

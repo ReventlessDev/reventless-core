@@ -28,6 +28,22 @@ export function response(ctx) {
 
 let importUtil = `import { util } from '@aws-appsync/utils';`
 
+/** The key a command Lambda answers with when a value type refused a field:
+    `{message, type, field, rule}`. A Lambda error carries only a message and a
+    type, so the refusal comes back as a result and the response below turns it
+    into the field error, with the field and the rule in its `errorInfo`. */
+let refusedResultKey = "__reventlessRefused"
+
+let commandResponseCode = `
+export function response(ctx) {
+  if (ctx.error) util.error(ctx.error.message, ctx.error.type);
+  const refused = ctx.result?.${refusedResultKey};
+  if (refused) {
+    util.error(refused.message, refused.type, null, { field: refused.field, rule: refused.rule });
+  }
+  return ctx.result;
+}`
+
 /**
 The caller-is-exempt test, emitted into a resolver's response. Mirrors
 `Reventless.OwnerScope.resolve`, branch order included — an IAM-signed caller has
@@ -1903,7 +1919,7 @@ export function request(ctx) {
     }
   };
 }
-${resultResponseCode}
+${commandResponseCode}
 `->Pulumi.Input.make
 
 /** Invoke a DCB Lambda. `tag` is the DCB entity tag. */
@@ -1925,7 +1941,7 @@ export function request(ctx) {
     }
   };
 }
-${resultResponseCode}
+${commandResponseCode}
 `->Pulumi.Input.make
 
 /** Invoke an InboundTranslation Lambda. `fieldName` is the mutation field. */

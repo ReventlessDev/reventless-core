@@ -33,3 +33,30 @@ let makeCommandGenerator = (
     ~stripIdFromParams,
     ~partitionTag?,
   )
+
+/** The key the command resolvers' response reads a refusal under; the same
+    as `AppSync_Resolver_Functions.refusedResultKey`, kept here so a Lambda does
+    not load the resolver code. */
+let refusedResultKey = "__reventlessRefused"
+
+/** What a shell answers AppSync with when a value type refused a field of the
+    command: the message, `BAD_USER_INPUT`, the field and the rule, for the
+    resolver to make the field error. A Lambda error carries only a message and
+    a type, so the refusal is a result. `None` for any other failure, which
+    the shell throws as before. */
+let refusedResult = (e: exn): option<dict<JSON.t>> =>
+  if ReventlessCore.Plugin_ResolverError.isCallerFault(e) {
+    ReventlessCore.Plugin_ResolverError.refusedOf(e)->Option.map(({field, rule}) => {
+      let message =
+        e->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("invalid command")
+      let refused = dict{
+        "message": JSON.Encode.string(message),
+        "type": JSON.Encode.string("BAD_USER_INPUT"),
+        "field": JSON.Encode.string(field),
+        "rule": JSON.Encode.string(rule),
+      }
+      Dict.fromArray([(refusedResultKey, JSON.Encode.object(refused))])
+    })
+  } else {
+    None
+  }

@@ -749,6 +749,45 @@ describe('invokeCommandGenerator', () => {
   })
 })
 
+// A value type's refusal comes back as a result, since a Lambda error carries
+// only a message and a type; the response makes it the field error, with the
+// field and the rule in errorInfo, as the local server puts them in extensions.
+describe.each([
+  ['invokeCommandGenerator', F.invokeCommandGenerator('CreateProduct')],
+  ['invokeDcbMutation', F.invokeDcbMutation('Product')],
+])('%s: a refused field', (_name, code) => {
+  const { response } = evalResolver(code)
+  const refused = {
+    message: 'Error: phone: expected a phone number',
+    type: 'BAD_USER_INPUT',
+    field: 'phone',
+    rule: 'phone',
+  }
+
+  test('is the field error, its field and rule in errorInfo', () => {
+    const ctx = makeCtx({ result: { [F.refusedResultKey]: refused } })
+    let thrown
+    try {
+      response(ctx)
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown?.message).toBe(refused.message)
+    expect(thrown?.errorType).toBe('BAD_USER_INPUT')
+    expect(thrown?.errorInfo).toEqual({ field: 'phone', rule: 'phone' })
+  })
+
+  test('a Lambda error is still the error it was', () => {
+    const ctx = makeCtx({ error: { message: 'boom', type: 'Lambda:Unhandled' } })
+    expect(() => response(ctx)).toThrow('boom')
+  })
+
+  test('an outcome is returned as it is', () => {
+    const ctx = makeCtx({ result: { __typename: 'CommandAccepted', msgId: '42' } })
+    expect(response(ctx)).toEqual({ __typename: 'CommandAccepted', msgId: '42' })
+  })
+})
+
 describe('invokeDcbMutation', () => {
   const { request } = evalResolver(F.invokeDcbMutation('Product'))
 

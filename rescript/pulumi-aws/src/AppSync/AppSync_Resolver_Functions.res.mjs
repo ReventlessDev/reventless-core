@@ -22,6 +22,18 @@ export function response(ctx) {
 
 let importUtil = `import { util } from '@aws-appsync/utils';`;
 
+let refusedResultKey = "__reventlessRefused";
+
+let commandResponseCode = `
+export function response(ctx) {
+  if (ctx.error) util.error(ctx.error.message, ctx.error.type);
+  const refused = ctx.result?.` + refusedResultKey + `;
+  if (refused) {
+    util.error(refused.message, refused.type, null, { field: refused.field, rule: refused.rule });
+  }
+  return ctx.result;
+}`;
+
 function ownerGuardPreamble(ownerField, elevatedGroups) {
   let elevatedLiteral = elevatedGroups.map(g => `'` + g + `'`).join(", ");
   return `
@@ -1306,7 +1318,7 @@ export function request(ctx) {
     }
   };
 }
-` + resultResponseCode + `
+` + commandResponseCode + `
 `;
 }
 
@@ -1328,7 +1340,7 @@ export function request(ctx) {
     }
   };
 }
-` + resultResponseCode + `
+` + commandResponseCode + `
 `;
 }
 
@@ -1430,6 +1442,8 @@ export {
   firstResultResponseCode,
   resultListResponseCode,
   importUtil,
+  refusedResultKey,
+  commandResponseCode,
   ownerGuardPreamble,
   exemptPreamble,
   rowChangeField,
