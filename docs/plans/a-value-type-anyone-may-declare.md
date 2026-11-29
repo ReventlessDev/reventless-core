@@ -42,7 +42,7 @@ make that history unreadable.
 
 ### VC1. The generic types
 
-- [ ] Each in `reventless/spec/src/semantic/`, transparent like its neighbours
+- [x] Each in `reventless/spec/src/semantic/`, transparent like its neighbours
   ([VCD1](#decisions)), with `unsafe`, a strict factory (`fromString`, `fromInt`, `fromFloat`:
   only the canonical form) and a lenient one (`fromInput`: what a person typed, normalized, then
   checked). Both return `result<t, Semantic.refusal>`, a reason and a rule id.
@@ -57,13 +57,13 @@ make that history unreadable.
   | `YearMonth` | text | `YYYY-MM`, month 01 to 12 | `"2026-3"`, `"2026/03"` |
   | `Language` | text | a well-formed BCP 47 tag in its canonical case (`de-AT`, `de-x-du`) | `"de_at"` becomes `de-AT` |
 
-- [ ] Each listed in `Semantic.brandedStrings` (the text types) or `Semantic.valueTypes` (`Count`,
+- [x] Each listed in `Semantic.brandedStrings` (the text types) or `Semantic.valueTypes` (`Count`,
   `Probability`), with a sample and its words in English and German (`words`, one and many). The
   German words are proposals until the kit catalogue's German reviewer has read them.
-- [ ] The text types in the PPX's list (`branded_string_modules` in
+- [x] The text types in the PPX's list (`branded_string_modules` in
   [`Util.ml`](../../packages/reventless-ppx/src/ppx/Util.ml)), which
   [VC5](#vc5-valuemake) removes.
-- [ ] Tests: each rule refused with its rule id, each lenient form, the samples; person names from
+- [x] Tests: each rule refused with its rule id, each lenient form, the samples; person names from
   several scripts accepted.
 
 ### VC2. A refusal says why

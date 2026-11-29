@@ -32,6 +32,16 @@ let referenceCode = "referenceCode";
 
 let color = "color";
 
+let name = "name";
+
+let personName = "personName";
+
+let text = "text";
+
+let yearMonth = "yearMonth";
+
+let language = "language";
+
 let Id = {
   dateTime: dateTime,
   date: date,
@@ -59,7 +69,14 @@ let Id = {
   geolocation: "geolocation",
   identity: "identity",
   quantity: "quantity",
-  pricePerUnit: "pricePerUnit"
+  pricePerUnit: "pricePerUnit",
+  name: name,
+  personName: personName,
+  text: text,
+  count: "count",
+  probability: "probability",
+  yearMonth: yearMonth,
+  language: language
 };
 
 let brandedStrings = [
@@ -140,6 +157,86 @@ let brandedStrings = [
     id: uploadableImage,
     hasDerivableSchema: false,
     sample: "/example/example.png"
+  },
+  {
+    moduleName: "Name",
+    id: name,
+    hasDerivableSchema: true,
+    sample: "Example",
+    words: {
+      en: {
+        one: "name",
+        other: "names"
+      },
+      de: {
+        one: "Name",
+        other: "Namen"
+      }
+    }
+  },
+  {
+    moduleName: "PersonName",
+    id: personName,
+    hasDerivableSchema: true,
+    sample: "Ada Example",
+    words: {
+      en: {
+        one: "person's name",
+        other: "people's names"
+      },
+      de: {
+        one: "Personenname",
+        other: "Personennamen"
+      }
+    }
+  },
+  {
+    moduleName: "LongText",
+    id: text,
+    hasDerivableSchema: true,
+    sample: "An example text.",
+    words: {
+      en: {
+        one: "text",
+        other: "texts"
+      },
+      de: {
+        one: "Text",
+        other: "Texte"
+      }
+    }
+  },
+  {
+    moduleName: "YearMonth",
+    id: yearMonth,
+    hasDerivableSchema: true,
+    sample: "2024-01",
+    words: {
+      en: {
+        one: "month",
+        other: "months"
+      },
+      de: {
+        one: "Monat",
+        other: "Monate"
+      }
+    }
+  },
+  {
+    moduleName: "Language",
+    id: language,
+    hasDerivableSchema: true,
+    sample: "en",
+    words: {
+      en: {
+        one: "language",
+        other: "languages"
+      },
+      de: {
+        one: "Sprache",
+        other: "Sprachen"
+      }
+    }
   }
 ];
 
@@ -255,6 +352,44 @@ let valueTypes = [
     },
     sample: "1024.0",
     writer: "$value"
+  },
+  {
+    moduleName: "Count",
+    shape: {
+      TAG: "Number",
+      integer: true
+    },
+    sample: "3",
+    writer: "$value",
+    words: {
+      en: {
+        one: "count",
+        other: "counts"
+      },
+      de: {
+        one: "Anzahl",
+        other: "Anzahlen"
+      }
+    }
+  },
+  {
+    moduleName: "Probability",
+    shape: {
+      TAG: "Number",
+      integer: false
+    },
+    sample: "0.5",
+    writer: "$value",
+    words: {
+      en: {
+        one: "probability",
+        other: "probabilities"
+      },
+      de: {
+        one: "Wahrscheinlichkeit",
+        other: "Wahrscheinlichkeiten"
+      }
+    }
   },
   {
     moduleName: "Energy",
@@ -393,6 +528,27 @@ function refusalOf(exn) {
   }));
 }
 
+function characterCount(raw) {
+  return Array.from(raw).length;
+}
+
+let lineBreak = /[\n\r\u2028\u2029]/;
+
+function hasLineBreak(raw) {
+  return lineBreak.test(raw);
+}
+
+let control = /\p{Cc}/u;
+
+let controlButLines = /[^\P{Cc}\t\n\r]/u;
+
+function hasControlCharacter(allowLinesOpt, raw) {
+  let allowLines = allowLinesOpt !== undefined ? allowLinesOpt : false;
+  return (
+    allowLines ? controlButLines : control
+  ).test(raw);
+}
+
 function showString(raw) {
   return JSON.stringify(raw);
 }
@@ -525,6 +681,12 @@ export {
   refinedBy,
   refined,
   refusalOf,
+  characterCount,
+  lineBreak,
+  hasLineBreak,
+  control,
+  controlButLines,
+  hasControlCharacter,
   showString,
   unwrapOptional,
   unionVariant,

@@ -136,7 +136,20 @@ module Id = {
   // Money per a quantity's unit (ct per kWh). Money's shape, so adopting one on a
   // bare number changes the wire as `money` does.
   let pricePerUnit = "pricePerUnit"
+
+  // Generic values with a rule; transparent, so adopting one changes nothing stored.
+  let name = "name"
+  let personName = "personName"
+  // Carried by `LongText`: `Text` is the server's words in a reader's language.
+  let text = "text"
+  let count = "count"
+  let probability = "probability"
+  let yearMonth = "yearMonth"
+  let language = "language"
 }
+
+/** A type's name as people say it in one language: for one value and for many. */
+type words = {one: string, other: string}
 
 /** One transparent-string semantic: a `semantic/` module whose `type t` is a
     bare `string`. */
@@ -157,6 +170,9 @@ type brandedString = {
       because a new scenario starts from it. For the modules without a derivable
       schema it is a value their schema accepts for any store or collection. */
   sample: string,
+  /** The type's name in words, by language (`en`, `de`). The German ones are
+      proposals until a reviewer of the catalogue has read them. */
+  words?: dict<words>,
 }
 
 /** Every transparent-string semantic, so a consumer can ask what they are
@@ -227,6 +243,56 @@ let brandedStrings: array<brandedString> = [
     hasDerivableSchema: false,
     sample: "/example/example.png",
   },
+  {
+    moduleName: "Name",
+    id: Id.name,
+    hasDerivableSchema: true,
+    sample: "Example",
+    words: dict{
+      "en": {one: "name", other: "names"},
+      "de": {one: "Name", other: "Namen"},
+    },
+  },
+  {
+    moduleName: "PersonName",
+    id: Id.personName,
+    hasDerivableSchema: true,
+    sample: "Ada Example",
+    words: dict{
+      "en": {one: "person's name", other: "people's names"},
+      "de": {one: "Personenname", other: "Personennamen"},
+    },
+  },
+  {
+    moduleName: "LongText",
+    id: Id.text,
+    hasDerivableSchema: true,
+    sample: "An example text.",
+    words: dict{
+      "en": {one: "text", other: "texts"},
+      "de": {one: "Text", other: "Texte"},
+    },
+  },
+  {
+    moduleName: "YearMonth",
+    id: Id.yearMonth,
+    hasDerivableSchema: true,
+    sample: "2024-01",
+    words: dict{
+      "en": {one: "month", other: "months"},
+      "de": {one: "Monat", other: "Monate"},
+    },
+  },
+  {
+    moduleName: "Language",
+    id: Id.language,
+    hasDerivableSchema: true,
+    sample: "en",
+    words: dict{
+      "en": {one: "language", other: "languages"},
+      "de": {one: "Sprache", other: "Sprachen"},
+    },
+  },
 ]
 
 /** How a value of a `valueType` is put together, so a tool can offer an input
@@ -255,6 +321,8 @@ type valueType = {
       unwrapping. A `Number` has the one part `$value`, a `Codes` the one part
       `$code`. */
   writer: string,
+  /** As `brandedString.words`. */
+  words?: dict<words>,
 }
 
 /** Every semantic whose `type t` is not a bare string and which types a field a
@@ -307,6 +375,26 @@ let valueTypes: array<valueType> = [
   },
   {moduleName: "Percent", shape: Number({integer: false}), sample: "50.0", writer: "$value"},
   {moduleName: "Bytes", shape: Number({integer: false}), sample: "1024.0", writer: "$value"},
+  {
+    moduleName: "Count",
+    shape: Number({integer: true}),
+    sample: "3",
+    writer: "$value",
+    words: dict{
+      "en": {one: "count", other: "counts"},
+      "de": {one: "Anzahl", other: "Anzahlen"},
+    },
+  },
+  {
+    moduleName: "Probability",
+    shape: Number({integer: false}),
+    sample: "0.5",
+    writer: "$value",
+    words: dict{
+      "en": {one: "probability", other: "probabilities"},
+      "de": {one: "Wahrscheinlichkeit", other: "Wahrscheinlichkeiten"},
+    },
+  },
   // A number in the field's unit, whichever unit of the quantity it declares.
   {moduleName: "Energy", shape: Number({integer: false}), sample: "1.0", writer: "$value"},
   {moduleName: "Power", shape: Number({integer: false}), sample: "1.0", writer: "$value"},
@@ -433,6 +521,23 @@ let refusalOf = (exn: exn): option<refused> =>
     )
   | _ => None
   }
+
+/** How many characters a person sees: code points, not UTF-16 units. */
+let characterCount = (raw: string): int => raw->Array.fromString->Array.length
+
+let lineBreak = /[\n\r\u2028\u2029]/
+
+/** Whether a text breaks a line. */
+let hasLineBreak = (raw: string): bool => lineBreak->RegExp.test(raw)
+
+let control = /\p{Cc}/u
+let controlButLines = /[^\P{Cc}\t\n\r]/u
+
+/** Whether a text holds a control character; with `allowLines`, other than a
+    tab or a line break. Format characters (a zero-width joiner) are not
+    control characters: some scripts need them. */
+let hasControlCharacter = (~allowLines: bool=false, raw: string): bool =>
+  (allowLines ? controlButLines : control)->RegExp.test(raw)
 
 /** A value as it should read back to whoever typed it — rejection messages quote
     the offending value. */

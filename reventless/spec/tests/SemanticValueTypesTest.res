@@ -29,6 +29,8 @@ let sampleBytes = 1024.0
 let sampleEnergy = 1.0
 let samplePower = 1.0
 let samplePricePer = Money.make(~amount=0.39, ~currency=Currency.EUR)
+let sampleCount = 3
+let sampleProbability = 0.5
 
 /** Whitespace and the formatter's trailing commas removed, so a fixture the
     formatter wrapped still matches its one-line sample. */
@@ -76,6 +78,13 @@ let decodesValue: array<(string, unit => bool)> = [
   ("Energy", () => roundTrips(sampleEnergy, Energy.kilowattHour)),
   ("Power", () => roundTrips(samplePower, Power.kilowatt)),
   ("PricePer", () => roundTrips(samplePricePer, PricePer.unit(Energy.kilowattHour))),
+  ("Count", () => roundTrips(sampleCount, Count.schema) && Count.fromInt(sampleCount)->isOk),
+  (
+    "Probability",
+    () =>
+      roundTrips(sampleProbability, Probability.schema) &&
+      Probability.fromFloat(sampleProbability)->isOk,
+  ),
 ]
 
 /** A raw string accepted by the schema and, where the module has one, by its
@@ -103,6 +112,11 @@ let decodesString: array<(string, string => bool)> = [
   ("Url", raw => acceptsString(raw, Url.schema, ~fromString=Url.fromString)),
   ("Color", raw => acceptsString(raw, Color.schema, ~fromString=Color.fromString)),
   ("ReferenceCode", raw => acceptsString(raw, ReferenceCode.schema)),
+  ("Name", raw => acceptsString(raw, Name.schema, ~fromString=Name.fromString)),
+  ("PersonName", raw => acceptsString(raw, PersonName.schema, ~fromString=PersonName.fromString)),
+  ("LongText", raw => acceptsString(raw, LongText.schema, ~fromString=LongText.fromString)),
+  ("YearMonth", raw => acceptsString(raw, YearMonth.schema, ~fromString=YearMonth.fromString)),
+  ("Language", raw => acceptsString(raw, Language.schema, ~fromString=Language.fromString)),
   ("FileRef", raw => acceptsString(raw, FileRef.schema, ~fromString=FileRef.fromString)),
   ("ImageRef", raw => acceptsString(raw, ImageRef.schema, ~fromString=ImageRef.fromString)),
   ("MemberRef", raw => acceptsString(raw, MemberRef.of_(~field="example"))),

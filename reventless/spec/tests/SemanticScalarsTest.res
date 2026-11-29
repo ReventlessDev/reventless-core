@@ -22,6 +22,27 @@ describe("semantic scalars:", () => {
     testSync("bytes", () => expect(Semantic.Id.bytes)->toBe("bytes"))
     testSync("duration", () => expect(Semantic.Id.duration)->toBe("duration"))
     testSync("color", () => expect(Semantic.Id.color)->toBe("color"))
+    testSync(
+      "the generic values",
+      () =>
+        expect([
+          Semantic.Id.name,
+          Semantic.Id.personName,
+          Semantic.Id.text,
+          Semantic.Id.count,
+          Semantic.Id.probability,
+          Semantic.Id.yearMonth,
+          Semantic.Id.language,
+        ])->toEqual([
+          "name",
+          "personName",
+          "text",
+          "count",
+          "probability",
+          "yearMonth",
+          "language",
+        ]),
+    )
   })
 
   describe("every scalar marks itself:", () => {
