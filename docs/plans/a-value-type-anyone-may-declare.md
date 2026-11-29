@@ -3,7 +3,7 @@
 **Date:** 2026-11-29<br/>
 **Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) built 2026-11-29, not yet
 released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) and
-[VC5](#vc5-valuemake) (the maker, but for the PPX's list) and
+[VC5](#vc5-valuemake) (the maker, the PPX's reading of declared text types) and
 [VC6](#vc6-declared-values-on-the-platform-entries) (published values) built, not yet released;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
 run; [VC8](#vc8-the-energy-and-charging-types) (the energy trait) built, not yet released, its
