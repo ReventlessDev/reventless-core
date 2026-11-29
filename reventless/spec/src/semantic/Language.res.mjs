@@ -2,77 +2,25 @@
 
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Value$Reventless from "./Value.res.mjs";
-import * as Semantic$Reventless from "./Semantic.res.mjs";
 
-function canonical(raw) {
-  let val;
-  try {
-    val = Intl.getCanonicalLocales(raw);
-  } catch (exn) {
-    return;
-  }
-  if (val.length !== 1) {
-    return;
-  } else {
-    return val[0];
-  }
-}
+let canonical = Value$Reventless.Core.canonicalLanguage;
 
-let name = Semantic$Reventless.Id.language;
+let def = Value$Reventless.Core.Language.def;
 
-let rules = [];
-
-let words = {
-  en: {
-    one: "language",
-    other: "languages"
-  },
-  de: {
-    one: "Sprache",
-    other: "Sprachen"
-  }
-};
-
-function check(raw) {
-  let tag = canonical(raw);
-  if (tag !== undefined) {
-    if (tag === raw) {
-      return {
-        TAG: "Ok",
-        _0: raw
-      };
-    } else {
-      return Semantic$Reventless.refuse(name + `.case`, "a language tag is written in its canonical case, as in de-AT");
-    }
-  } else {
-    return Semantic$Reventless.refuse(name + `.form`, "a language is a BCP 47 tag, as in en or de-AT");
-  }
-}
-
-let V = Value$Reventless.MakeCore({
-  name: name,
-  base: "Text",
-  rules: rules,
-  sample: "en",
-  words: words,
-  nature: undefined,
-  check: check
-});
-
-let fromString = V.fromValue;
+let fromString = Value$Reventless.Core.Language.fromValue;
 
 function fromInput(raw) {
   let typed = raw.trim().replaceAll("_", "-");
   return fromString(Stdlib_Option.getOr(canonical(typed), typed));
 }
 
+let schema = Value$Reventless.Core.Language.schema;
+
 function base(tag) {
   return Stdlib_Option.getOr(tag.split("-")[0], tag);
 }
 
-let def = V.def;
-
-let schema = V.schema;
+let V;
 
 export {
   canonical,
@@ -83,4 +31,4 @@ export {
   schema,
   base,
 }
-/* V Not a pure module */
+/* Value-Reventless Not a pure module */

@@ -3,44 +3,10 @@
 import * as Stdlib_Int from "@rescript/runtime/lib/es6/Stdlib_Int.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Value$Reventless from "./Value.res.mjs";
-import * as Semantic$Reventless from "./Semantic.res.mjs";
 
-let name = Semantic$Reventless.Id.yearMonth;
+let def = Value$Reventless.Core.YearMonth.def;
 
-let rules = [{
-    TAG: "Pattern",
-    _0: "^\\d{4}-(0[1-9]|1[0-2])$"
-  }];
-
-let words = {
-  en: {
-    one: "month",
-    other: "months"
-  },
-  de: {
-    one: "Monat",
-    other: "Monate"
-  }
-};
-
-function check(v) {
-  return {
-    TAG: "Ok",
-    _0: v
-  };
-}
-
-let V = Value$Reventless.MakeCore({
-  name: name,
-  base: "Text",
-  rules: rules,
-  sample: "2024-01",
-  words: words,
-  nature: undefined,
-  check: check
-});
-
-let fromString = V.fromValue;
+let fromString = Value$Reventless.Core.YearMonth.fromValue;
 
 function fromInput(raw) {
   let match = raw.trim().split("-").flatMap(p => p.split("/"));
@@ -55,6 +21,8 @@ function fromInput(raw) {
     return fromString(year + `-` + month);
   }
 }
+
+let schema = Value$Reventless.Core.YearMonth.schema;
 
 function parts(m) {
   let match = m.split("-").map(p => Stdlib_Option.getOr(Stdlib_Int.fromString(p, undefined), 0));
@@ -106,9 +74,7 @@ function firstDay(m) {
   return m + `-01`;
 }
 
-let def = V.def;
-
-let schema = V.schema;
+let V;
 
 export {
   V,
@@ -123,4 +89,4 @@ export {
   ofCalendarDate,
   firstDay,
 }
-/* V Not a pure module */
+/* Value-Reventless Not a pure module */

@@ -27,36 +27,9 @@ external unsafe: string => t = "%identity"
 external toString: t => string = "%identity"
 
 /** The canonical form of a tag, if it is a well-formed one. */
-let canonical = (raw: string): option<string> =>
-  switch Intl.getCanonicalLocalesExn(raw) {
-  | [tag] => Some(tag)
-  | _ => None
-  | exception _ => None
-  }
+let canonical = Value.Core.canonicalLanguage
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.language
-  let base = ValueRule.Text
-  let rules = []
-  let sample = "en"
-  let words = dict{
-    "en": {Semantic.one: "language", other: "languages"},
-    "de": {one: "Sprache", other: "Sprachen"},
-  }
-  let nature = None
-  // A tag's form is BCP 47's grammar, which is not one pattern.
-  let check = (raw: string): result<t, Semantic.refusal> =>
-    switch canonical(raw) {
-    | Some(tag) if tag == raw => Ok(raw)
-    | Some(_) =>
-      Semantic.refuse(
-        ~rule=`${name}.case`,
-        "a language tag is written in its canonical case, as in de-AT",
-      )
-    | None => Semantic.refuse(~rule=`${name}.form`, "a language is a BCP 47 tag, as in en or de-AT")
-    }
-})
+module V = Value.Core.Language
 
 /** The declared type, as the platform publishes it. */
 let def = V.def

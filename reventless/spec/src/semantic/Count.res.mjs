@@ -2,42 +2,8 @@
 
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Value$Reventless from "./Value.res.mjs";
-import * as Semantic$Reventless from "./Semantic.res.mjs";
 
-let name = Semantic$Reventless.Id.count;
-
-let rules = [{
-    TAG: "Range",
-    min: 0.0
-  }];
-
-let words = {
-  en: {
-    one: "count",
-    other: "counts"
-  },
-  de: {
-    one: "Anzahl",
-    other: "Anzahlen"
-  }
-};
-
-function check(v) {
-  return {
-    TAG: "Ok",
-    _0: v
-  };
-}
-
-let V = Value$Reventless.MakeCore({
-  name: name,
-  base: "Whole",
-  rules: rules,
-  sample: 3,
-  words: words,
-  nature: undefined,
-  check: check
-});
+let def = Value$Reventless.Core.Count.def;
 
 function bounds(min, max) {
   return [{
@@ -47,18 +13,22 @@ function bounds(min, max) {
     }];
 }
 
-function check$1(min, max, raw) {
-  return V.fromValueWith(bounds(min, max), raw);
+function check(min, max, raw) {
+  return Value$Reventless.Core.Count.fromValueWith(bounds(min, max), raw);
 }
 
-let fromInt = V.fromValue;
+let fromInt = Value$Reventless.Core.Count.fromValue;
+
+let fromInput = Value$Reventless.Core.Count.fromInput;
+
+let schema = Value$Reventless.Core.Count.schema;
 
 function atLeast(min) {
-  return V.schemaWith(bounds(min, undefined));
+  return Value$Reventless.Core.Count.schemaWith(bounds(min, undefined));
 }
 
 function between(min, max) {
-  return V.schemaWith(bounds(min, max));
+  return Value$Reventless.Core.Count.schemaWith(bounds(min, max));
 }
 
 function add(a, b) {
@@ -69,17 +39,13 @@ function subtract(a, b) {
   return fromInt(a - b | 0);
 }
 
-let def = V.def;
-
-let fromInput = V.fromInput;
-
-let schema = V.schema;
+let V;
 
 export {
   V,
   def,
   bounds,
-  check$1 as check,
+  check,
   fromInt,
   fromInput,
   schema,
@@ -88,4 +54,4 @@ export {
   add,
   subtract,
 }
-/* V Not a pure module */
+/* Value-Reventless Not a pure module */

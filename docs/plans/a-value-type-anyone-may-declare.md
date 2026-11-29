@@ -123,8 +123,8 @@ A functor in the pattern of `Quantity.Make`, in
   `Lower`, `LineEnds`, `Compose`) and `Check` (`Mod97`, `Luhn`, `GtinDigit`), each with its JSON
   Schema keyword (`toJsonSchema`), and the three checksums.
 - [x] `Value.Make` (an extension's or an app's type, its rules all data), `Value.MakePersonal` (the
-  same, personal by nature) and `Value.MakeCore` (core's own, which may add a rule that cannot be
-  data and say its nature). Each gives `def`, `fromValue`, `fromValueWith`, `fromInput`,
+  same, personal by nature) and core's own maker, seen only inside `Value.res`, which may add a
+  rule that cannot be data and say its nature. Each gives `def`, `fromValue`, `fromValueWith`, `fromInput`,
   `schema`, `schemaWith` (a field's own bound) and `sample`.
 - [x] `Value.declare` checks a declaration: a name in lower camel case and none of core's
   (`Value.coreIds`) unless it is core's, rules that fit the base, each kind once, each rule's own
@@ -137,13 +137,19 @@ A functor in the pattern of `Quantity.Make`, in
   them (`pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `enum`,
   `x-reventless-normalize`, `x-reventless-check`), the tightest bound winning.
   `Value.defOf(schema)` reads the declaration a field is of.
-- [x] Core's types of [VC1](#vc1-the-generic-types) are made with `Value.MakeCore`. Their rule ids
+- [x] Core's types of [VC1](#vc1-the-generic-types) are made with core's maker, in `Value.Core`. Their rule ids
   changed where a data rule took over: `name.spaces` is `name.normalized`, `count.negative` is
   `count.atLeast`, `probability.range` is `.atLeast` or `.atMost`, `yearMonth.form` is
   `yearMonth.pattern`. A stored `LongText` is now in its normal form too (`\n` line ends, trimmed).
 - [x] Tests: `ValueMakeTest` (each rule, the declaration's checks, the checksums, the keywords,
   core's types and their registry words agree), `GenericValueTypesTest`, and
   `SuryToJsonSchemaTest` in core for the emitted keywords.
+- [x] Only core makes a type with core's names ([VCD13](#decisions)): `Value.resi` shows `Make`,
+  `MakePersonal`, `declare` (which never takes a core name) and `Value.Core`, the seven types of
+  [VC1](#vc1-the-generic-types) made inside `Value.res`. The maker that may take one of core's
+  names or a rule that is a function is not in the interface, so an extension cannot call it.
+  `Name.rules`, `Name.lineCheck` and `Language.canonical` are `Value.Core`'s. Test:
+  `ValueMakeTest` (the compiled module exports no other maker; `Make` with a core name fails).
 - [ ] The PPX stops keeping its list. **Not done, blocked:** the PPX reads one file's syntax at a
   time, so it cannot learn a functor's base from another module, and the sidecar is what the PPX
   writes, not what it reads. Until the PPX can read a declaration from elsewhere,
@@ -216,9 +222,10 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 | **VCD7** | A recorded event is read without its value rules, by a counter around the decode | Decoding is synchronous, and every event path is in core; a second set of event schemas would double every schema an app has |
 | **VCD8** | A whole number is a base (`Whole`), not a rule | The base decides the field's type (`int`), so it cannot be one rule among others |
 | **VCD9** | A stored value in another normal form is refused, except for composed accents | The form is what a screen writes as a person types; two spellings of one accent are the same text, and refusing one refuses some keyboards |
-| **VCD10** | Only `Value.MakeCore` takes a rule that is a function | An extension's or an app's rules are all data, so any client applies every one without new code |
+| **VCD10** | Only core's own maker takes a rule that is a function | An extension's or an app's rules are all data, so any client applies every one without new code |
 | **VCD11** | The energy family is a trait package in core's repo, not part of `reventless/spec` | Only charging needs it; a package keeps it out of every other app, and it moves to an extension repo of its own when there is one |
 | **VCD12** | A meter reading that went back is refused between two readings, not by the type | One value cannot know its predecessor; the decision that holds both calls `delivered` |
+| **VCD13** | Core's seven types are made inside `Value.res`, and `Value.resi` leaves out the maker that may take core's names | ReScript has no package-private module: any maker a sibling file can call, an extension can call too. Moving seven short declarations is smaller than a token or a registry, and reversible |
 
 ## Verification
 

@@ -54,17 +54,11 @@ function delivered(earlier, later) {
 
 let toJson = include.toJson;
 
-let what = include.what;
-
-let sampleText = include.sampleText;
-
 let fromValueWith = include.fromValueWith;
 
 let def = include.def;
 
 let fromInput = include.fromInput;
-
-let baseSchema = include.baseSchema;
 
 let schemaWith = include.schemaWith;
 
@@ -74,13 +68,10 @@ let sample = include.sample;
 
 export {
   toJson,
-  what,
-  sampleText,
   fromValueWith,
   def,
   fromValue,
   fromInput,
-  baseSchema,
   schemaWith,
   schema,
   sample,

@@ -36,19 +36,7 @@ type t = string
 external unsafe: string => t = "%identity"
 external toString: t => string = "%identity"
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.personName
-  let base = ValueRule.Text
-  let rules = Name.rules
-  let sample = "Ada Example"
-  let words = dict{
-    "en": {Semantic.one: "person's name", other: "people's names"},
-    "de": {one: "Personenname", other: "Personennamen"},
-  }
-  let nature = Some(Semantic.Personal)
-  let check = Name.lineCheck(~id=name, ~what="a person's name", ...)
-})
+module V = Value.Core.PersonName
 
 /** The declared type, as the platform publishes it. */
 let def = V.def

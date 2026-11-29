@@ -35,26 +35,7 @@ external toString: t => string = "%identity"
 /** The bound of `schema`, in characters. */
 let defaultMaxLength = 4000
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.text
-  let base = ValueRule.Text
-  // The bound is the field's, so the type has none of its own.
-  let rules: array<ValueRule.rule> = [Normalize([LineEnds, Trim, Compose])]
-  let sample = "An example text."
-  let words = dict{
-    "en": {Semantic.one: "text", other: "texts"},
-    "de": {one: "Text", other: "Texte"},
-  }
-  let nature = None
-  let check = raw =>
-    raw->Semantic.hasControlCharacter(~allowLines=true)
-      ? Semantic.refuse(
-          ~rule=`${name}.control`,
-          "a text holds no control characters but line breaks and tabs",
-        )
-      : Ok(raw)
-})
+module V = Value.Core.LongText
 
 /** The declared type, as the platform publishes it. */
 let def = V.def

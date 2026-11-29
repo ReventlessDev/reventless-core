@@ -49,14 +49,6 @@ function whatOf(name, words) {
   return article + ` ` + one;
 }
 
-function count(n) {
-  return n.toString();
-}
-
-function number(n) {
-  return n.toString();
-}
-
 function normalWords(kind) {
   switch (kind) {
     case "Trim" :
@@ -261,8 +253,7 @@ function ruleProblem(rule) {
   }
 }
 
-function declare(coreOpt, def, check) {
-  let core = coreOpt !== undefined ? coreOpt : false;
+function declareAs(core, def, check) {
   let kinds = def.rules.map(ValueRule$Reventless.kindOf);
   let twice = kinds.filter((k, i) => kinds.indexOf(k) !== i);
   if (!isName(def.name)) {
@@ -326,6 +317,10 @@ function declare(coreOpt, def, check) {
   }
 }
 
+function declare(def, check) {
+  return declareAs(false, def, check);
+}
+
 function readNumber(raw) {
   let typed = raw.trim().replaceAll(",", ".");
   if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(typed)) {
@@ -344,128 +339,628 @@ function defOf(schema) {
   }
 }
 
-function Build(D) {
-  let toJson = v => {
-    switch (D.base) {
-      case "Text" :
-        return v;
-      case "Number" :
-      case "Whole" :
-        return v;
-    }
-  };
-  let what = whatOf(D.name, D.words);
-  let sampleText;
-  switch (D.base) {
-    case "Text" :
-      sampleText = D.sample;
-      break;
-    case "Number" :
-    case "Whole" :
-      sampleText = JSON.stringify(toJson(D.sample));
-      break;
+let nameRules = [
+  {
+    TAG: "Normalize",
+    _0: [
+      "Trim",
+      "CollapseSpaces",
+      "Compose"
+    ]
+  },
+  {
+    TAG: "Length",
+    min: 1,
+    max: 200
   }
-  let fromValueWith = (extra, v) => {
-    let rules = D.rules.concat(extra);
-    let data;
-    switch (D.base) {
-      case "Text" :
-        data = checkText(D.name, what, sampleText, rules, v);
-        break;
-      case "Number" :
-        data = checkNumber(D.name, what, false, rules, v);
-        break;
-      case "Whole" :
-        data = checkNumber(D.name, what, true, rules, v);
-        break;
-    }
-    return Stdlib_Result.flatMap(data, () => D.check(v));
-  };
-  let declared_name = D.name;
-  let declared_base = D.base;
-  let declared_rules = D.rules;
-  let declared_sample = toJson(D.sample);
-  let declared_words = D.words;
-  let declared_personal = Primitive_object.equal(D.nature, "Personal") ? true : undefined;
-  let declared = {
-    name: declared_name,
-    base: declared_base,
-    rules: declared_rules,
-    sample: declared_sample,
-    words: declared_words,
-    personal: declared_personal
-  };
-  let def = declare(D.core, declared, param => Stdlib_Result.map(fromValueWith([], D.sample), param => {}));
-  let def$1;
-  def$1 = def.TAG === "Ok" ? def._0 : Stdlib_JsError.throwWithMessage(def._0);
-  let fromValue = v => fromValueWith([], v);
-  let fromInput = raw => {
-    switch (D.base) {
-      case "Text" :
-        let kinds = D.rules.flatMap(r => {
-          if (r.TAG === "Normalize") {
-            return r._0;
-          } else {
-            return [];
-          }
-        });
-        let v = ValueRule$Reventless.normalizeText(raw, kinds);
-        return fromValueWith([], v);
-      case "Number" :
-        let n = readNumber(raw);
-        if (n !== undefined) {
-          return fromValueWith([], n);
-        } else {
-          return Semantic$Reventless.refuse(D.name + `.number`, what + ` is a number`);
-        }
-      case "Whole" :
-        let typed = raw.trim();
-        let n$1 = Stdlib_Float.fromString(typed);
-        if (n$1 !== undefined && /^[+-]?\d+(\.0*)?$/.test(typed)) {
-          if (n$1 > 2147483647.0 || n$1 < -2147483648.0) {
-            return Semantic$Reventless.refuse(D.name + `.tooLarge`, what + ` is at most 2147483647`);
-          } else {
-            return fromValueWith([], n$1 | 0);
-          }
-        }
-        return Semantic$Reventless.refuse(D.name + `.whole`, what + ` is a whole number`);
-    }
-  };
-  let baseSchema;
-  switch (D.base) {
-    case "Text" :
-      baseSchema = Sury.string;
-      break;
-    case "Number" :
-      baseSchema = Sury.number;
-      break;
-    case "Whole" :
-      baseSchema = Sury.int32;
-      break;
+];
+
+function lineCheck(id, what, raw) {
+  if (Semantic$Reventless.hasLineBreak(raw)) {
+    return Semantic$Reventless.refuse(id + `.oneLine`, what + ` is one line`);
+  } else if (Semantic$Reventless.hasControlCharacter(undefined, raw)) {
+    return Semantic$Reventless.refuse(id + `.control`, what + ` holds no control characters`);
+  } else {
+    return {
+      TAG: "Ok",
+      _0: raw
+    };
   }
-  let schemaWith = extra => Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema, D.name, D.nature, D.rules.concat(extra), v => fromValueWith(extra, v)), defId, def$1);
-  let schema = schemaWith([]);
-  return {
-    toJson: toJson,
-    what: what,
-    sampleText: sampleText,
-    fromValueWith: fromValueWith,
-    def: def$1,
-    fromValue: fromValue,
-    fromInput: fromInput,
-    baseSchema: baseSchema,
-    schemaWith: schemaWith,
-    schema: schema,
-    sample: D.sample
-  };
 }
 
-function Make(D) {
-  let name = D.name;
-  let base = D.base;
-  let rules = D.rules;
-  let sample = D.sample;
-  let words = D.words;
+function canonicalLanguage(raw) {
+  let val;
+  try {
+    val = Intl.getCanonicalLocales(raw);
+  } catch (exn) {
+    return;
+  }
+  if (val.length !== 1) {
+    return;
+  } else {
+    return val[0];
+  }
+}
+
+let name = Semantic$Reventless.Id.name;
+
+let sample = "Example";
+
+let words = {
+  en: {
+    one: "name",
+    other: "names"
+  },
+  de: {
+    one: "Name",
+    other: "Namen"
+  }
+};
+
+function toJson(v) {
+  return v;
+}
+
+let what = whatOf(name, words);
+
+let sampleText = sample;
+
+function fromValueWith(extra, v) {
+  let rules = nameRules.concat(extra);
+  let data = checkText(name, what, sampleText, rules, v);
+  return Stdlib_Result.flatMap(data, () => lineCheck(name, "a name", v));
+}
+
+let declared_sample = toJson(sample);
+
+let declared_words = words;
+
+let declared_personal = undefined === "Personal" ? true : undefined;
+
+let declared = {
+  name: name,
+  base: "Text",
+  rules: nameRules,
+  sample: declared_sample,
+  words: declared_words,
+  personal: declared_personal
+};
+
+let def = declareAs(true, declared, param => Stdlib_Result.map(fromValueWith([], sample), param => {}));
+
+let def$1;
+
+def$1 = def.TAG === "Ok" ? def._0 : Stdlib_JsError.throwWithMessage(def._0);
+
+function fromValue(v) {
+  return fromValueWith([], v);
+}
+
+function fromInput(raw) {
+  let kinds = nameRules.flatMap(r => {
+    if (r.TAG === "Normalize") {
+      return r._0;
+    } else {
+      return [];
+    }
+  });
+  let v = ValueRule$Reventless.normalizeText(raw, kinds);
+  return fromValueWith([], v);
+}
+
+let baseSchema = Sury.string;
+
+function schemaWith(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema, name, undefined, nameRules.concat(extra), v => fromValueWith(extra, v)), defId, def$1);
+}
+
+let schema = schemaWith([]);
+
+let name$1 = Semantic$Reventless.Id.personName;
+
+let sample$1 = "Ada Example";
+
+let words$1 = {
+  en: {
+    one: "person's name",
+    other: "people's names"
+  },
+  de: {
+    one: "Personenname",
+    other: "Personennamen"
+  }
+};
+
+let nature = "Personal";
+
+function toJson$1(v) {
+  return v;
+}
+
+let what$1 = whatOf(name$1, words$1);
+
+let sampleText$1 = sample$1;
+
+function fromValueWith$1(extra, v) {
+  let rules = nameRules.concat(extra);
+  let data = checkText(name$1, what$1, sampleText$1, rules, v);
+  return Stdlib_Result.flatMap(data, () => lineCheck(name$1, "a person's name", v));
+}
+
+let declared_sample$1 = toJson$1(sample$1);
+
+let declared_words$1 = words$1;
+
+let declared_personal$1 = Primitive_object.equal(nature, "Personal") ? true : undefined;
+
+let declared$1 = {
+  name: name$1,
+  base: "Text",
+  rules: nameRules,
+  sample: declared_sample$1,
+  words: declared_words$1,
+  personal: declared_personal$1
+};
+
+let def$2 = declareAs(true, declared$1, param => Stdlib_Result.map(fromValueWith$1([], sample$1), param => {}));
+
+let def$3;
+
+def$3 = def$2.TAG === "Ok" ? def$2._0 : Stdlib_JsError.throwWithMessage(def$2._0);
+
+function fromValue$1(v) {
+  return fromValueWith$1([], v);
+}
+
+function fromInput$1(raw) {
+  let kinds = nameRules.flatMap(r => {
+    if (r.TAG === "Normalize") {
+      return r._0;
+    } else {
+      return [];
+    }
+  });
+  let v = ValueRule$Reventless.normalizeText(raw, kinds);
+  return fromValueWith$1([], v);
+}
+
+let baseSchema$1 = Sury.string;
+
+function schemaWith$1(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema$1, name$1, nature, nameRules.concat(extra), v => fromValueWith$1(extra, v)), defId, def$3);
+}
+
+let schema$1 = schemaWith$1([]);
+
+let name$2 = Semantic$Reventless.Id.text;
+
+let rules = [{
+    TAG: "Normalize",
+    _0: [
+      "LineEnds",
+      "Trim",
+      "Compose"
+    ]
+  }];
+
+let sample$2 = "An example text.";
+
+let words$2 = {
+  en: {
+    one: "text",
+    other: "texts"
+  },
+  de: {
+    one: "Text",
+    other: "Texte"
+  }
+};
+
+function toJson$2(v) {
+  return v;
+}
+
+let what$2 = whatOf(name$2, words$2);
+
+let sampleText$2 = sample$2;
+
+function fromValueWith$2(extra, v) {
+  let rules$1 = rules.concat(extra);
+  let data = checkText(name$2, what$2, sampleText$2, rules$1, v);
+  return Stdlib_Result.flatMap(data, () => {
+    if (Semantic$Reventless.hasControlCharacter(true, v)) {
+      return Semantic$Reventless.refuse(name$2 + `.control`, "a text holds no control characters but line breaks and tabs");
+    } else {
+      return {
+        TAG: "Ok",
+        _0: v
+      };
+    }
+  });
+}
+
+let declared_sample$2 = toJson$2(sample$2);
+
+let declared_words$2 = words$2;
+
+let declared_personal$2 = undefined === "Personal" ? true : undefined;
+
+let declared$2 = {
+  name: name$2,
+  base: "Text",
+  rules: rules,
+  sample: declared_sample$2,
+  words: declared_words$2,
+  personal: declared_personal$2
+};
+
+let def$4 = declareAs(true, declared$2, param => Stdlib_Result.map(fromValueWith$2([], sample$2), param => {}));
+
+let def$5;
+
+def$5 = def$4.TAG === "Ok" ? def$4._0 : Stdlib_JsError.throwWithMessage(def$4._0);
+
+function fromValue$2(v) {
+  return fromValueWith$2([], v);
+}
+
+function fromInput$2(raw) {
+  let kinds = rules.flatMap(r => {
+    if (r.TAG === "Normalize") {
+      return r._0;
+    } else {
+      return [];
+    }
+  });
+  let v = ValueRule$Reventless.normalizeText(raw, kinds);
+  return fromValueWith$2([], v);
+}
+
+let baseSchema$2 = Sury.string;
+
+function schemaWith$2(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema$2, name$2, undefined, rules.concat(extra), v => fromValueWith$2(extra, v)), defId, def$5);
+}
+
+let schema$2 = schemaWith$2([]);
+
+let name$3 = Semantic$Reventless.Id.count;
+
+let rules$1 = [{
+    TAG: "Range",
+    min: 0.0
+  }];
+
+let words$3 = {
+  en: {
+    one: "count",
+    other: "counts"
+  },
+  de: {
+    one: "Anzahl",
+    other: "Anzahlen"
+  }
+};
+
+function toJson$3(v) {
+  return v;
+}
+
+let what$3 = whatOf(name$3, words$3);
+
+JSON.stringify(toJson$3(3));
+
+function fromValueWith$3(extra, v) {
+  let rules$2 = rules$1.concat(extra);
+  let data = checkNumber(name$3, what$3, true, rules$2, v);
+  return Stdlib_Result.flatMap(data, () => ({
+    TAG: "Ok",
+    _0: v
+  }));
+}
+
+let declared_sample$3 = toJson$3(3);
+
+let declared_words$3 = words$3;
+
+let declared_personal$3 = undefined === "Personal" ? true : undefined;
+
+let declared$3 = {
+  name: name$3,
+  base: "Whole",
+  rules: rules$1,
+  sample: declared_sample$3,
+  words: declared_words$3,
+  personal: declared_personal$3
+};
+
+let def$6 = declareAs(true, declared$3, param => Stdlib_Result.map(fromValueWith$3([], 3), param => {}));
+
+let def$7;
+
+def$7 = def$6.TAG === "Ok" ? def$6._0 : Stdlib_JsError.throwWithMessage(def$6._0);
+
+function fromValue$3(v) {
+  return fromValueWith$3([], v);
+}
+
+function fromInput$3(raw) {
+  let typed = raw.trim();
+  let n = Stdlib_Float.fromString(typed);
+  if (n !== undefined && /^[+-]?\d+(\.0*)?$/.test(typed)) {
+    if (n > 2147483647.0 || n < -2147483648.0) {
+      return Semantic$Reventless.refuse(name$3 + `.tooLarge`, what$3 + ` is at most 2147483647`);
+    } else {
+      return fromValueWith$3([], n | 0);
+    }
+  }
+  return Semantic$Reventless.refuse(name$3 + `.whole`, what$3 + ` is a whole number`);
+}
+
+let baseSchema$3 = Sury.int32;
+
+function schemaWith$3(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema$3, name$3, undefined, rules$1.concat(extra), v => fromValueWith$3(extra, v)), defId, def$7);
+}
+
+let schema$3 = schemaWith$3([]);
+
+let name$4 = Semantic$Reventless.Id.probability;
+
+let rules$2 = [{
+    TAG: "Range",
+    min: 0.0,
+    max: 1.0
+  }];
+
+let words$4 = {
+  en: {
+    one: "probability",
+    other: "probabilities"
+  },
+  de: {
+    one: "Wahrscheinlichkeit",
+    other: "Wahrscheinlichkeiten"
+  }
+};
+
+function toJson$4(v) {
+  return v;
+}
+
+let what$4 = whatOf(name$4, words$4);
+
+JSON.stringify(toJson$4(0.5));
+
+function fromValueWith$4(extra, v) {
+  let rules$3 = rules$2.concat(extra);
+  let data = checkNumber(name$4, what$4, false, rules$3, v);
+  return Stdlib_Result.flatMap(data, () => ({
+    TAG: "Ok",
+    _0: v
+  }));
+}
+
+let declared_sample$4 = toJson$4(0.5);
+
+let declared_words$4 = words$4;
+
+let declared_personal$4 = undefined === "Personal" ? true : undefined;
+
+let declared$4 = {
+  name: name$4,
+  base: "Number",
+  rules: rules$2,
+  sample: declared_sample$4,
+  words: declared_words$4,
+  personal: declared_personal$4
+};
+
+let def$8 = declareAs(true, declared$4, param => Stdlib_Result.map(fromValueWith$4([], 0.5), param => {}));
+
+let def$9;
+
+def$9 = def$8.TAG === "Ok" ? def$8._0 : Stdlib_JsError.throwWithMessage(def$8._0);
+
+function fromValue$4(v) {
+  return fromValueWith$4([], v);
+}
+
+function fromInput$4(raw) {
+  let n = readNumber(raw);
+  if (n !== undefined) {
+    return fromValueWith$4([], n);
+  } else {
+    return Semantic$Reventless.refuse(name$4 + `.number`, what$4 + ` is a number`);
+  }
+}
+
+let baseSchema$4 = Sury.number;
+
+function schemaWith$4(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema$4, name$4, undefined, rules$2.concat(extra), v => fromValueWith$4(extra, v)), defId, def$9);
+}
+
+let schema$4 = schemaWith$4([]);
+
+let name$5 = Semantic$Reventless.Id.yearMonth;
+
+let rules$3 = [{
+    TAG: "Pattern",
+    _0: "^\\d{4}-(0[1-9]|1[0-2])$"
+  }];
+
+let sample$3 = "2024-01";
+
+let words$5 = {
+  en: {
+    one: "month",
+    other: "months"
+  },
+  de: {
+    one: "Monat",
+    other: "Monate"
+  }
+};
+
+function toJson$5(v) {
+  return v;
+}
+
+let what$5 = whatOf(name$5, words$5);
+
+let sampleText$3 = sample$3;
+
+function fromValueWith$5(extra, v) {
+  let rules$4 = rules$3.concat(extra);
+  let data = checkText(name$5, what$5, sampleText$3, rules$4, v);
+  return Stdlib_Result.flatMap(data, () => ({
+    TAG: "Ok",
+    _0: v
+  }));
+}
+
+let declared_sample$5 = toJson$5(sample$3);
+
+let declared_words$5 = words$5;
+
+let declared_personal$5 = undefined === "Personal" ? true : undefined;
+
+let declared$5 = {
+  name: name$5,
+  base: "Text",
+  rules: rules$3,
+  sample: declared_sample$5,
+  words: declared_words$5,
+  personal: declared_personal$5
+};
+
+let def$10 = declareAs(true, declared$5, param => Stdlib_Result.map(fromValueWith$5([], sample$3), param => {}));
+
+let def$11;
+
+def$11 = def$10.TAG === "Ok" ? def$10._0 : Stdlib_JsError.throwWithMessage(def$10._0);
+
+function fromValue$5(v) {
+  return fromValueWith$5([], v);
+}
+
+function fromInput$5(raw) {
+  let kinds = rules$3.flatMap(r => {
+    if (r.TAG === "Normalize") {
+      return r._0;
+    } else {
+      return [];
+    }
+  });
+  let v = ValueRule$Reventless.normalizeText(raw, kinds);
+  return fromValueWith$5([], v);
+}
+
+let baseSchema$5 = Sury.string;
+
+function schemaWith$5(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema$5, name$5, undefined, rules$3.concat(extra), v => fromValueWith$5(extra, v)), defId, def$11);
+}
+
+let schema$5 = schemaWith$5([]);
+
+let name$6 = Semantic$Reventless.Id.language;
+
+let rules$4 = [];
+
+let sample$4 = "en";
+
+let words$6 = {
+  en: {
+    one: "language",
+    other: "languages"
+  },
+  de: {
+    one: "Sprache",
+    other: "Sprachen"
+  }
+};
+
+function toJson$6(v) {
+  return v;
+}
+
+let what$6 = whatOf(name$6, words$6);
+
+let sampleText$4 = sample$4;
+
+function fromValueWith$6(extra, v) {
+  let rules$5 = rules$4.concat(extra);
+  let data = checkText(name$6, what$6, sampleText$4, rules$5, v);
+  return Stdlib_Result.flatMap(data, () => {
+    let tag = canonicalLanguage(v);
+    if (tag !== undefined) {
+      if (tag === v) {
+        return {
+          TAG: "Ok",
+          _0: v
+        };
+      } else {
+        return Semantic$Reventless.refuse(name$6 + `.case`, "a language tag is written in its canonical case, as in de-AT");
+      }
+    } else {
+      return Semantic$Reventless.refuse(name$6 + `.form`, "a language is a BCP 47 tag, as in en or de-AT");
+    }
+  });
+}
+
+let declared_sample$6 = toJson$6(sample$4);
+
+let declared_words$6 = words$6;
+
+let declared_personal$6 = undefined === "Personal" ? true : undefined;
+
+let declared$6 = {
+  name: name$6,
+  base: "Text",
+  rules: rules$4,
+  sample: declared_sample$6,
+  words: declared_words$6,
+  personal: declared_personal$6
+};
+
+let def$12 = declareAs(true, declared$6, param => Stdlib_Result.map(fromValueWith$6([], sample$4), param => {}));
+
+let def$13;
+
+def$13 = def$12.TAG === "Ok" ? def$12._0 : Stdlib_JsError.throwWithMessage(def$12._0);
+
+function fromValue$6(v) {
+  return fromValueWith$6([], v);
+}
+
+function fromInput$6(raw) {
+  let kinds = rules$4.flatMap(r => {
+    if (r.TAG === "Normalize") {
+      return r._0;
+    } else {
+      return [];
+    }
+  });
+  let v = ValueRule$Reventless.normalizeText(raw, kinds);
+  return fromValueWith$6([], v);
+}
+
+let baseSchema$6 = Sury.string;
+
+function schemaWith$6(extra) {
+  return Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema$6, name$6, undefined, rules$4.concat(extra), v => fromValueWith$6(extra, v)), defId, def$13);
+}
+
+let schema$6 = schemaWith$6([]);
+
+function Make(funarg) {
+  let name = funarg.name;
+  let base = funarg.base;
+  let rules = funarg.rules;
+  let sample = funarg.sample;
+  let words = funarg.words;
   let toJson = v => {
     switch (base) {
       case "Text" :
@@ -516,7 +1011,7 @@ function Make(D) {
     words: declared_words,
     personal: declared_personal
   };
-  let def = declare(false, declared, param => Stdlib_Result.map(fromValueWith([], sample), param => {}));
+  let def = declareAs(false, declared, param => Stdlib_Result.map(fromValueWith([], sample), param => {}));
   let def$1;
   def$1 = def.TAG === "Ok" ? def._0 : Stdlib_JsError.throwWithMessage(def._0);
   let fromValue = v => fromValueWith([], v);
@@ -568,25 +1063,22 @@ function Make(D) {
   let schema = schemaWith([]);
   return {
     toJson: toJson,
-    what: what,
-    sampleText: sampleText,
     fromValueWith: fromValueWith,
     def: def$1,
     fromValue: fromValue,
     fromInput: fromInput,
-    baseSchema: baseSchema,
     schemaWith: schemaWith,
     schema: schema,
     sample: sample
   };
 }
 
-function MakePersonal(D) {
-  let name = D.name;
-  let base = D.base;
-  let rules = D.rules;
-  let sample = D.sample;
-  let words = D.words;
+function MakePersonal(funarg) {
+  let name = funarg.name;
+  let base = funarg.base;
+  let rules = funarg.rules;
+  let sample = funarg.sample;
+  let words = funarg.words;
   let nature = "Personal";
   let toJson = v => {
     switch (base) {
@@ -638,7 +1130,7 @@ function MakePersonal(D) {
     words: declared_words,
     personal: declared_personal
   };
-  let def = declare(false, declared, param => Stdlib_Result.map(fromValueWith([], sample), param => {}));
+  let def = declareAs(false, declared, param => Stdlib_Result.map(fromValueWith([], sample), param => {}));
   let def$1;
   def$1 = def.TAG === "Ok" ? def._0 : Stdlib_JsError.throwWithMessage(def._0);
   let fromValue = v => fromValueWith([], v);
@@ -690,159 +1182,119 @@ function MakePersonal(D) {
   let schema = schemaWith([]);
   return {
     toJson: toJson,
-    what: what,
-    sampleText: sampleText,
     fromValueWith: fromValueWith,
     def: def$1,
     fromValue: fromValue,
     fromInput: fromInput,
-    baseSchema: baseSchema,
     schemaWith: schemaWith,
     schema: schema,
     sample: sample
   };
 }
 
-function MakeCore(D) {
-  let name = D.name;
-  let base = D.base;
-  let rules = D.rules;
-  let sample = D.sample;
-  let words = D.words;
-  let nature = D.nature;
-  let check = D.check;
-  let toJson = v => {
-    switch (base) {
-      case "Text" :
-        return v;
-      case "Number" :
-      case "Whole" :
-        return v;
-    }
-  };
-  let what = whatOf(name, words);
-  let sampleText;
-  switch (base) {
-    case "Text" :
-      sampleText = sample;
-      break;
-    case "Number" :
-    case "Whole" :
-      sampleText = JSON.stringify(toJson(sample));
-      break;
-  }
-  let fromValueWith = (extra, v) => {
-    let rules$1 = rules.concat(extra);
-    let data;
-    switch (base) {
-      case "Text" :
-        data = checkText(name, what, sampleText, rules$1, v);
-        break;
-      case "Number" :
-        data = checkNumber(name, what, false, rules$1, v);
-        break;
-      case "Whole" :
-        data = checkNumber(name, what, true, rules$1, v);
-        break;
-    }
-    return Stdlib_Result.flatMap(data, () => check(v));
-  };
-  let declared_sample = toJson(sample);
-  let declared_words = words;
-  let declared_personal = Primitive_object.equal(nature, "Personal") ? true : undefined;
-  let declared = {
-    name: name,
-    base: base,
-    rules: rules,
-    sample: declared_sample,
-    words: declared_words,
-    personal: declared_personal
-  };
-  let def = declare(true, declared, param => Stdlib_Result.map(fromValueWith([], sample), param => {}));
-  let def$1;
-  def$1 = def.TAG === "Ok" ? def._0 : Stdlib_JsError.throwWithMessage(def._0);
-  let fromValue = v => fromValueWith([], v);
-  let fromInput = raw => {
-    switch (base) {
-      case "Text" :
-        let kinds = rules.flatMap(r => {
-          if (r.TAG === "Normalize") {
-            return r._0;
-          } else {
-            return [];
-          }
-        });
-        let v = ValueRule$Reventless.normalizeText(raw, kinds);
-        return fromValueWith([], v);
-      case "Number" :
-        let n = readNumber(raw);
-        if (n !== undefined) {
-          return fromValueWith([], n);
-        } else {
-          return Semantic$Reventless.refuse(name + `.number`, what + ` is a number`);
-        }
-      case "Whole" :
-        let typed = raw.trim();
-        let n$1 = Stdlib_Float.fromString(typed);
-        if (n$1 !== undefined && /^[+-]?\d+(\.0*)?$/.test(typed)) {
-          if (n$1 > 2147483647.0 || n$1 < -2147483648.0) {
-            return Semantic$Reventless.refuse(name + `.tooLarge`, what + ` is at most 2147483647`);
-          } else {
-            return fromValueWith([], n$1 | 0);
-          }
-        }
-        return Semantic$Reventless.refuse(name + `.whole`, what + ` is a whole number`);
-    }
-  };
-  let baseSchema;
-  switch (base) {
-    case "Text" :
-      baseSchema = Sury.string;
-      break;
-    case "Number" :
-      baseSchema = Sury.number;
-      break;
-    case "Whole" :
-      baseSchema = Sury.int32;
-      break;
-  }
-  let schemaWith = extra => Sury.$Metadata_set(Semantic$Reventless.refinedBy(baseSchema, name, nature, rules.concat(extra), v => fromValueWith(extra, v)), defId, def$1);
-  let schema = schemaWith([]);
-  return {
-    toJson: toJson,
-    what: what,
-    sampleText: sampleText,
-    fromValueWith: fromValueWith,
-    def: def$1,
-    fromValue: fromValue,
-    fromInput: fromInput,
-    baseSchema: baseSchema,
-    schemaWith: schemaWith,
-    schema: schema,
-    sample: sample
-  };
-}
+let Core_Name = {
+  toJson: toJson,
+  fromValueWith: fromValueWith,
+  def: def$1,
+  fromValue: fromValue,
+  fromInput: fromInput,
+  schemaWith: schemaWith,
+  schema: schema,
+  sample: sample
+};
+
+let Core_PersonName = {
+  toJson: toJson$1,
+  fromValueWith: fromValueWith$1,
+  def: def$3,
+  fromValue: fromValue$1,
+  fromInput: fromInput$1,
+  schemaWith: schemaWith$1,
+  schema: schema$1,
+  sample: sample$1
+};
+
+let Core_LongText = {
+  toJson: toJson$2,
+  fromValueWith: fromValueWith$2,
+  def: def$5,
+  fromValue: fromValue$2,
+  fromInput: fromInput$2,
+  schemaWith: schemaWith$2,
+  schema: schema$2,
+  sample: sample$2
+};
+
+let Core_Count = {
+  toJson: toJson$3,
+  fromValueWith: fromValueWith$3,
+  def: def$7,
+  fromValue: fromValue$3,
+  fromInput: fromInput$3,
+  schemaWith: schemaWith$3,
+  schema: schema$3,
+  sample: 3
+};
+
+let Core_Probability = {
+  toJson: toJson$4,
+  fromValueWith: fromValueWith$4,
+  def: def$9,
+  fromValue: fromValue$4,
+  fromInput: fromInput$4,
+  schemaWith: schemaWith$4,
+  schema: schema$4,
+  sample: 0.5
+};
+
+let Core_YearMonth = {
+  toJson: toJson$5,
+  fromValueWith: fromValueWith$5,
+  def: def$11,
+  fromValue: fromValue$5,
+  fromInput: fromInput$5,
+  schemaWith: schemaWith$5,
+  schema: schema$5,
+  sample: sample$3
+};
+
+let Core_Language = {
+  toJson: toJson$6,
+  fromValueWith: fromValueWith$6,
+  def: def$13,
+  fromValue: fromValue$6,
+  fromInput: fromInput$6,
+  schemaWith: schemaWith$6,
+  schema: schema$6,
+  sample: sample$4
+};
+
+let Core = {
+  nameMaxLength: 200,
+  nameRules: nameRules,
+  lineCheck: lineCheck,
+  canonicalLanguage: canonicalLanguage,
+  Name: Core_Name,
+  PersonName: Core_PersonName,
+  LongText: Core_LongText,
+  Count: Core_Count,
+  Probability: Core_Probability,
+  YearMonth: Core_YearMonth,
+  Language: Core_Language
+};
 
 export {
   defSchema,
   coreIds,
   whatOf,
-  count,
-  number,
-  normalWords,
   checkText,
   checkNumber,
-  textOnly,
-  isName,
-  sampleFits,
-  ruleProblem,
   declare,
   readNumber,
   defId,
   defOf,
-  Build,
   Make,
   MakePersonal,
-  MakeCore,
+  Core,
 }
 /* defSchema Not a pure module */

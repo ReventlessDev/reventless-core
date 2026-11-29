@@ -37,10 +37,6 @@ let include = Value$Reventless.Make({
 
 let toJson = include.toJson;
 
-let what = include.what;
-
-let sampleText = include.sampleText;
-
 let fromValueWith = include.fromValueWith;
 
 let def = include.def;
@@ -48,8 +44,6 @@ let def = include.def;
 let fromValue = include.fromValue;
 
 let fromInput = include.fromInput;
-
-let baseSchema = include.baseSchema;
 
 let schemaWith = include.schemaWith;
 
@@ -59,13 +53,10 @@ let sample = include.sample;
 
 export {
   toJson,
-  what,
-  sampleText,
   fromValueWith,
   def,
   fromValue,
   fromInput,
-  baseSchema,
   schemaWith,
   schema,
   sample,

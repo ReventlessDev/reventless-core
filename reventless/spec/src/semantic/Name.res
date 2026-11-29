@@ -30,38 +30,16 @@ external unsafe: string => t = "%identity"
 external toString: t => string = "%identity"
 
 /** The longest name, in characters. */
-let maxLength = 200
+let maxLength = Value.Core.nameMaxLength
 
 /** The rules that are data, for a type with this shape: `Name`, `PersonName`. */
-let rules: array<ValueRule.rule> = [
-  Normalize([Trim, CollapseSpaces, Compose]),
-  Length({min: 1, max: maxLength}),
-]
+let rules = Value.Core.nameRules
 
 /** The rule that is not data: one line and no control characters. `id`
     prefixes each rule id (`name.oneLine`), `what` starts each reason. */
-let lineCheck = (~id: string, ~what: string, raw: string): result<string, Semantic.refusal> =>
-  if raw->Semantic.hasLineBreak {
-    Semantic.refuse(~rule=`${id}.oneLine`, `${what} is one line`)
-  } else if raw->Semantic.hasControlCharacter {
-    Semantic.refuse(~rule=`${id}.control`, `${what} holds no control characters`)
-  } else {
-    Ok(raw)
-  }
+let lineCheck = Value.Core.lineCheck
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.name
-  let base = ValueRule.Text
-  let rules = rules
-  let sample = "Example"
-  let words = dict{
-    "en": {Semantic.one: "name", other: "names"},
-    "de": {one: "Name", other: "Namen"},
-  }
-  let nature = None
-  let check = lineCheck(~id=name, ~what="a name", ...)
-})
+module V = Value.Core.Name
 
 /** The declared type, as the platform publishes it. */
 let def = V.def

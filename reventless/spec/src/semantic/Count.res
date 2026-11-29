@@ -25,19 +25,7 @@ type t = int
 external unsafe: int => t = "%identity"
 external toInt: t => int = "%identity"
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.count
-  let base = ValueRule.Whole
-  let rules: array<ValueRule.rule> = [Range({min: 0.0})]
-  let sample = 3
-  let words = dict{
-    "en": {Semantic.one: "count", other: "counts"},
-    "de": {one: "Anzahl", other: "Anzahlen"},
-  }
-  let nature = None
-  let check = v => Ok(v)
-})
+module V = Value.Core.Count
 
 /** The declared type, as the platform publishes it. */
 let def = V.def

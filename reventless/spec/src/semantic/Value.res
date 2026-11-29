@@ -225,11 +225,10 @@ let ruleProblem = (rule: rule): option<string> =>
 /** A value type as it is declared, checked: a name of its own in lower camel
     case (none of core's unless it is core's), rules that fit the base, each
     kind once, and a sample the rules accept. */
-let declare = (
-  ~core: bool=false,
-  def: def,
-  ~check: JSON.t => result<unit, Semantic.refusal>,
-): result<def, string> => {
+let declareAs = (~core: bool, def: def, ~check: JSON.t => result<unit, Semantic.refusal>): result<
+  def,
+  string,
+> => {
   let kinds = def.rules->Array.map(kindOf)
   let twice = kinds->Array.filterWithIndex((k, i) => kinds->Array.indexOf(k) != i)
   if !isName(def.name) {
@@ -264,6 +263,8 @@ let declare = (
     }
   }
 }
+
+let declare = (def: def, ~check): result<def, string> => declareAs(~core=false, def, ~check)
 
 /** A number as a person typed it: trimmed, a decimal comma read as a point. */
 let readNumber = (raw: string): option<float> => {
@@ -311,6 +312,19 @@ module type Built = {
   let core: bool
 }
 
+/** What a maker gives. */
+module type Made = {
+  type t
+  let toJson: t => JSON.t
+  let fromValueWith: (array<rule>, t) => result<t, Semantic.refusal>
+  let def: def
+  let fromValue: t => result<t, Semantic.refusal>
+  let fromInput: string => result<t, Semantic.refusal>
+  let schemaWith: array<rule> => S.t<t>
+  let schema: S.t<t>
+  let sample: t
+}
+
 module Build = (D: Built) => {
   type t = D.t
 
@@ -346,7 +360,7 @@ module Build = (D: Built) => {
       words: D.words,
       personal: ?(D.nature == Some(Semantic.Personal) ? Some(true) : None),
     }
-    switch declare(~core=D.core, declared, ~check=_ =>
+    switch declareAs(~core=D.core, declared, ~check=_ =>
       fromValueWith([], D.sample)->Result.map(_ => ())
     ) {
     | Ok(def) => def
@@ -426,8 +440,159 @@ module MakePersonal = (D: Def) => Build({
   let core = false
 })
 
-/** Core's own types, which may add a rule that cannot be data. */
-module MakeCore = (D: CoreDef) => Build({
-  include D
-  let core = true
-})
+// ── Core's own types ─────────────────────────────────────────────────────────
+
+/** Core's generic types. They are made here, so the maker that may take one of
+    core's names and a rule that is a function stays hidden in this module. */
+module Core = {
+  /** The longest name, in characters. */
+  let nameMaxLength = 200
+
+  /** The rules that are data, for a type with a name's shape. */
+  let nameRules: array<rule> = [
+    Normalize([Trim, CollapseSpaces, Compose]),
+    Length({min: 1, max: nameMaxLength}),
+  ]
+
+  /** The rule that is not data: one line and no control characters. `id`
+      prefixes each rule id (`name.oneLine`), `what` starts each reason. */
+  let lineCheck = (~id: string, ~what: string, raw: string): result<string, Semantic.refusal> =>
+    if raw->Semantic.hasLineBreak {
+      Semantic.refuse(~rule=`${id}.oneLine`, `${what} is one line`)
+    } else if raw->Semantic.hasControlCharacter {
+      Semantic.refuse(~rule=`${id}.control`, `${what} holds no control characters`)
+    } else {
+      Ok(raw)
+    }
+
+  /** The canonical form of a language tag, if it is a well-formed one. */
+  let canonicalLanguage = (raw: string): option<string> =>
+    switch Intl.getCanonicalLocalesExn(raw) {
+    | [tag] => Some(tag)
+    | _ => None
+    | exception _ => None
+    }
+
+  module Name = Build({
+    type t = string
+    let name = Semantic.Id.name
+    let base = Text
+    let rules = nameRules
+    let sample = "Example"
+    let words = dict{
+      "en": {Semantic.one: "name", other: "names"},
+      "de": {one: "Name", other: "Namen"},
+    }
+    let nature = None
+    let check = lineCheck(~id=name, ~what="a name", ...)
+    let core = true
+  })
+
+  module PersonName = Build({
+    type t = string
+    let name = Semantic.Id.personName
+    let base = Text
+    let rules = nameRules
+    let sample = "Ada Example"
+    let words = dict{
+      "en": {Semantic.one: "person's name", other: "people's names"},
+      "de": {one: "Personenname", other: "Personennamen"},
+    }
+    let nature = Some(Semantic.Personal)
+    let check = lineCheck(~id=name, ~what="a person's name", ...)
+    let core = true
+  })
+
+  module LongText = Build({
+    type t = string
+    let name = Semantic.Id.text
+    let base = Text
+    // The bound is the field's, so the type has none of its own.
+    let rules: array<rule> = [Normalize([LineEnds, Trim, Compose])]
+    let sample = "An example text."
+    let words = dict{
+      "en": {Semantic.one: "text", other: "texts"},
+      "de": {one: "Text", other: "Texte"},
+    }
+    let nature = None
+    let check = raw =>
+      raw->Semantic.hasControlCharacter(~allowLines=true)
+        ? Semantic.refuse(
+            ~rule=`${name}.control`,
+            "a text holds no control characters but line breaks and tabs",
+          )
+        : Ok(raw)
+    let core = true
+  })
+
+  module Count = Build({
+    type t = int
+    let name = Semantic.Id.count
+    let base = Whole
+    let rules: array<rule> = [Range({min: 0.0})]
+    let sample = 3
+    let words = dict{
+      "en": {Semantic.one: "count", other: "counts"},
+      "de": {one: "Anzahl", other: "Anzahlen"},
+    }
+    let nature = None
+    let check = v => Ok(v)
+    let core = true
+  })
+
+  module Probability = Build({
+    type t = float
+    let name = Semantic.Id.probability
+    let base = Number
+    let rules: array<rule> = [Range({min: 0.0, max: 1.0})]
+    let sample = 0.5
+    let words = dict{
+      "en": {Semantic.one: "probability", other: "probabilities"},
+      "de": {one: "Wahrscheinlichkeit", other: "Wahrscheinlichkeiten"},
+    }
+    let nature = None
+    let check = v => Ok(v)
+    let core = true
+  })
+
+  module YearMonth = Build({
+    type t = string
+    let name = Semantic.Id.yearMonth
+    let base = Text
+    let rules: array<rule> = [Pattern("^\\d{4}-(0[1-9]|1[0-2])$")]
+    let sample = "2024-01"
+    let words = dict{
+      "en": {Semantic.one: "month", other: "months"},
+      "de": {one: "Monat", other: "Monate"},
+    }
+    let nature = None
+    let check = v => Ok(v)
+    let core = true
+  })
+
+  module Language = Build({
+    type t = string
+    let name = Semantic.Id.language
+    let base = Text
+    let rules = []
+    let sample = "en"
+    let words = dict{
+      "en": {Semantic.one: "language", other: "languages"},
+      "de": {one: "Sprache", other: "Sprachen"},
+    }
+    let nature = None
+    // A tag's form is BCP 47's grammar, which is not one pattern.
+    let check = (raw: string): result<t, Semantic.refusal> =>
+      switch canonicalLanguage(raw) {
+      | Some(tag) if tag == raw => Ok(raw)
+      | Some(_) =>
+        Semantic.refuse(
+          ~rule=`${name}.case`,
+          "a language tag is written in its canonical case, as in de-AT",
+        )
+      | None =>
+        Semantic.refuse(~rule=`${name}.form`, "a language is a BCP 47 tag, as in en or de-AT")
+      }
+    let core = true
+  })
+}

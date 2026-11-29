@@ -23,19 +23,7 @@ type t = string
 external unsafe: string => t = "%identity"
 external toString: t => string = "%identity"
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.yearMonth
-  let base = ValueRule.Text
-  let rules: array<ValueRule.rule> = [Pattern("^\\d{4}-(0[1-9]|1[0-2])$")]
-  let sample = "2024-01"
-  let words = dict{
-    "en": {Semantic.one: "month", other: "months"},
-    "de": {one: "Monat", other: "Monate"},
-  }
-  let nature = None
-  let check = v => Ok(v)
-})
+module V = Value.Core.YearMonth
 
 /** The declared type, as the platform publishes it. */
 let def = V.def

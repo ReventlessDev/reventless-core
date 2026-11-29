@@ -189,7 +189,7 @@ describe("the JSON Schema of the rules", () => {
   )
 })
 
-describe("core's generic types are made with Value.MakeCore", () => {
+describe("core's generic types are made in Value.Core", () => {
   // Their words are said once in the module and once in the registry a tool
   // reads; the two agree.
   let registered = (moduleName: string) =>
@@ -218,5 +218,48 @@ describe("core's generic types are made with Value.MakeCore", () => {
     expect(Semantic.get(Count.atLeast(1))->Option.flatMap(s => s.rules))->toEqual(
       Some([ValueRule.Range({min: 0.0}), Range({min: 1.0})]),
     )
+  )
+})
+
+// The maker that may take one of core's names, or a rule that is a function,
+// is not part of the module's interface: an extension cannot call it.
+@val external testAsync: (string, unit => promise<unit>) => unit = "test"
+type matcher
+@val external expectRaw: 'a => matcher = "expect"
+@send external toEqualRaw: (matcher, 'a) => unit = "toEqual"
+
+let exportedNames: unit => promise<array<string>> = %raw(`
+  async () => Object.keys(await import("../src/semantic/Value.res.mjs")).sort()
+`)
+
+describe("only core makes a type with core's names", () => {
+  testAsync("the module exports no maker but Make and MakePersonal", async () => {
+    let names = await exportedNames()
+    expectRaw((
+      ["Build", "MakeCore", "declareAs"]->Array.filter(n => names->Array.includes(n)),
+      ["Make", "MakePersonal", "Core", "declare"]->Array.every(n => names->Array.includes(n)),
+    ))->toEqualRaw(([], true))
+  })
+  testSync("an extension's type with one of core's names fails where it is made", () => {
+    let made = try {
+      module Count = Value.Make({
+        type t = int
+        let name = "count"
+        let base = ValueRule.Whole
+        let rules: array<ValueRule.rule> = []
+        let sample = -1
+        let words = dict{"en": {Semantic.one: "count", other: "counts"}}
+      })
+      Some(Count.def.name)
+    } catch {
+    | JsExn(_) => None
+    }
+    expect(made)->toEqual(None)
+  })
+  testSync("core's own types are still core's", () =>
+    expect((Name.def == Value.Core.Name.def, Count.fromInt(-1)->ruleOf))->toEqual((
+      true,
+      Some("count.atLeast"),
+    ))
   )
 })

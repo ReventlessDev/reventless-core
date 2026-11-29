@@ -25,19 +25,7 @@ type t = float
 external unsafe: float => t = "%identity"
 external toFloat: t => float = "%identity"
 
-module V = Value.MakeCore({
-  type t = t
-  let name = Semantic.Id.probability
-  let base = ValueRule.Number
-  let rules: array<ValueRule.rule> = [Range({min: 0.0, max: 1.0})]
-  let sample = 0.5
-  let words = dict{
-    "en": {Semantic.one: "probability", other: "probabilities"},
-    "de": {one: "Wahrscheinlichkeit", other: "Wahrscheinlichkeiten"},
-  }
-  let nature = None
-  let check = v => Ok(v)
-})
+module V = Value.Core.Probability
 
 /** The declared type, as the platform publishes it. */
 let def = V.def
