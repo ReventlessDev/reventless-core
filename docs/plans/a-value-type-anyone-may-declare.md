@@ -90,6 +90,17 @@ make that history unreadable.
   `CommandGeneratorRefusedResultTest` in `reventless/aws`, `AppSync_Resolver_FunctionsTest` in
   `rescript/pulumi-aws`. A client reads `extensions.field` locally and `errorInfo.field` on
   AppSync.
+- [x] Decision tests send a command through its schema ([VCD16](#decisions)): `whenCmdSent(c)`
+  in `Decision_GWT` (both the slice and the aggregate form) encodes `c` without the rules, then
+  decodes it as the platform decodes a caller's command, every value type's rule applied; a
+  command the types accept goes on to `decide`. `thenRefusedBy(rule)` passes when a field was
+  refused by that rule id (`phone`, `count.atLeast`); it fails for another rule or none, and
+  any other `then*` after the refusal fails. The PPX writes the two steps into the scenario
+  sidecar: `whenCmdSent` as a `Command`, `thenRefusedBy` as `InputRefused` with the rule as
+  its element. Documented in
+  [`given-when-then.md`](../../packages/doc/docs-app/given-when-then.md#a-value-a-fields-type-refuses-whencmdsent-and-thenrefusedby).
+  Tests: `CommandSentGwtTest` in `reventless/gwt`, the PPX's sidecar unit test. The tools can
+  now write one refused scenario per rule of a typed command field.
 
 ### VC3. Personal by nature
 
@@ -243,6 +254,7 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 | **VCD13** | Core's seven types are made inside `Value.res`, and `Value.resi` leaves out the maker that may take core's names | ReScript has no package-private module: any maker a sibling file can call, an extension can call too. Moving seven short declarations is smaller than a token or a registry, and reversible |
 | **VCD14** | The PPX learns a declared text type from an attribute on the field's type, `@reventless.text`, that codegen writes; core's own text types stay on the PPX's list | Weighed: (a) the attribute: one file, no reading elsewhere, removed by deleting one line in the PPX and one in codegen; (b) a naming rule such as `SiteCode.text` for the type: changes every field's type and sury-ppx's schema name; (c) a registry file the PPX reads: the PPX then reads across files and a stale registry is a silent wrong; (d) only the hand list and a test: cannot list an app's own types. (a) is the smallest and reversible, so it is taken. Hand-written fields of core's types do not carry the attribute, so the list stays for them, kept by its test |
 | **VCD15** | On AppSync a refused command is a result the resolver turns into the field error, its field and rule in `errorInfo` | A Lambda error reaches the resolver as a message and a type only, so the field and the rule cannot ride on it; packing them into the message would make every client parse it. `errorInfo` is where AppSync puts what `extensions` holds on the local server. A refusal is the caller's fault, so it is not counted as a Lambda error either |
+| **VCD16** | A refused scenario is `whenCmdSent(c)->thenRefusedBy(rule)`, typed like `whenCmd`; its sidecar step is the existing `InputRefused` kind | A typed command lets the tools write the scenario as they write any other, changing one field's value; `whenCmd` keeps handing the command to `decide` as written. `InputRefused` already means an input refused before the logic, with a word as its element, so readers of the sidecar need no new kind |
 
 ## Verification
 

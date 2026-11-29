@@ -167,6 +167,8 @@ module Acting = (Spec: ActingSpec) => {
   // The aggregate the next command acts on, when the scenario names one.
   let streamId: ref<option<string>> = ref(None)
   let refusal: ref<option<CommandTopic_Helpers.rejectedResult>> = ref(None)
+  // The field a value type refused in a command sent through its schema.
+  let valueRefusal: ref<option<Reventless.Semantic.refused>> = ref(None)
 
   let ownerFieldsByEventType = Reventless.Owner.fieldNamesByVariant(
     Spec.historySchema->S.castToUnknown,
@@ -182,8 +184,35 @@ module Acting = (Spec: ActingSpec) => {
     history
   }
 
+  // Encoded without the value types' rules: a command written in ReScript may
+  // hold a value its type refuses, which is what `sent` is for.
   let commandName = command =>
-    command->Message.encode(Spec.commandSchema)->Message.variantNameOfJson
+    Reventless.Semantic.readingRecorded(() =>
+      command->Message.encode(Spec.commandSchema)
+    )->Message.variantNameOfJson
+
+  // The command as the platform decodes what a caller sent, every value type's
+  // rule applied. `None` when one refuses; `thenRefusedBy` reads which.
+  let sent = (command: Spec.command): option<Spec.command> => {
+    valueRefusal := None
+    refusal := None
+    let json = Reventless.Semantic.readingRecorded(() =>
+      command->Message.encode(Spec.commandSchema)
+    )
+    switch json->Message.decode(Spec.commandSchema) {
+    | decoded => Some(decoded)
+    | exception e =>
+      switch Reventless.Semantic.refusalOf(e) {
+      | Some(refused) =>
+        // Refused before any check of the caller, who is consumed as `refuses` does.
+        caller := None
+        streamId := None
+        valueRefusal := Some(refused)
+        None
+      | None => throw(e)
+      }
+    }
+  }
 
   // The rule first, as production checks it, against the roles alone: which group
   // a role maps to is a deployment's fact, not the scenario's.
@@ -215,6 +244,7 @@ module Acting = (Spec: ActingSpec) => {
     caller := None
     streamId := None
     refusal := None
+    valueRefusal := None
     let claim = who->Option.map(w => w.claim)
     if who->Option.mapOr(false, refusedByRule(_, command)) {
       true
@@ -251,14 +281,43 @@ module Acting = (Spec: ActingSpec) => {
       ]),
     )
 
+  let encValueRefusal = (r: Reventless.Semantic.refused) =>
+    JSON.Encode.object(
+      Dict.fromArray([
+        ("field", JSON.Encode.string(r.field)),
+        ("rule", JSON.Encode.string(r.rule)),
+      ]),
+    )
+
   // Any other `then*` after a refused command fails: `decide` never ran, so
   // there is nothing for it to compare.
-  let unexpectedRefusal = (): option<Outcome.outcome> =>
-    refusal.contents->Option.map(r =>
+  let unexpectedRefusal = (): option<Outcome.outcome> => {
+    let refused = switch (refusal.contents, valueRefusal.contents) {
+    | (Some(r), _) => Some(encRefusal(r))
+    | (None, Some(v)) => Some(encValueRefusal(v))
+    | (None, None) => None
+    }
+    refused->Option.map(actual =>
       Outcome.fail(
-        ErrorMismatch({expected: JSON.Encode.null, actual: Some(encRefusal(r)), actualEvents: []}),
+        ErrorMismatch({expected: JSON.Encode.null, actual: Some(actual), actualEvents: []}),
       )
     )
+  }
+
+  // A value type refused a field of the command `whenCmdSent` sent, by `rule`
+  // (`phone.pattern`): `decide` never ran.
+  let thenRefusedBy = (~encEvents, events, rule: string) =>
+    switch valueRefusal.contents {
+    | Some(r) if r.rule == rule => Outcome.pass
+    | found =>
+      Outcome.fail(
+        ErrorMismatch({
+          expected: JSON.Encode.object(Dict.fromArray([("rule", JSON.Encode.string(rule))])),
+          actual: found->Option.map(encValueRefusal),
+          actualEvents: encEvents(events),
+        }),
+      )
+    }
 
   let thenForbidden = (~encEvents, ~decided: option<JSON.t>, events) =>
     switch refusal.contents {
@@ -271,7 +330,10 @@ module Acting = (Spec: ActingSpec) => {
               ("errorCode", JSON.Encode.string(Reventless.CommandOutcome.code(Forbidden))),
             ]),
           ),
-          actual: decided,
+          actual: switch valueRefusal.contents {
+          | Some(v) => Some(encValueRefusal(v))
+          | None => decided
+          },
           actualEvents: encEvents(events),
         }),
       )
@@ -324,6 +386,9 @@ module type T = {
   let asCaller: (array<Spec.consumedEvent>, Caller.t) => array<Spec.consumedEvent>
 
   let whenCmd: (array<Spec.consumedEvent>, Spec.command) => array<Spec.event>
+  // The command as a caller sends it: decoded through its schema first, so each
+  // field's value type applies its rules. See `thenRefusedBy`.
+  let whenCmdSent: (array<Spec.consumedEvent>, Spec.command) => array<Spec.event>
 
   let thenEvent: (array<Spec.event>, Spec.event) => Outcome.outcome
   let thenEvents: (array<Spec.event>, array<Spec.event>) => Outcome.outcome
@@ -334,6 +399,9 @@ module type T = {
   // Refused before `decide`: by the command's rule, or because the caller does not
   // own what it acts on.
   let thenForbidden: array<Spec.event> => Outcome.outcome
+  // Refused before `decide` by a field's value type, by the rule named
+  // (`phone.pattern`).
+  let thenRefusedBy: (array<Spec.event>, string) => Outcome.outcome
 
   // DCB optimistic-concurrency assertions.
   let thenAppendsConditionedOn: (array<Spec.event>, Reventless.DcbTag.query) => Outcome.outcome
@@ -683,7 +751,7 @@ module Make = (Spec: DecisionSpec, Decision: Decision with module Spec := Spec):
   }
 
   let givenEvents = consumed => consumed
-  let whenCmd = (history, cmd) => {
+  let record = (history, cmd) =>
     if ScenarioRecorder.recording() {
       ScenarioRecorder.given(
         history->Array.map(e =>
@@ -692,7 +760,19 @@ module Make = (Spec: DecisionSpec, Decision: Decision with module Spec := Spec):
       )
       ScenarioRecorder.whenCommand(Guard.commandName(cmd))
     }
+  let whenCmd = (history, cmd) => {
+    record(history, cmd)
     history->exec(cmd)
+  }
+  let whenCmdSent = (history, cmd) => {
+    record(history, cmd)
+    switch Guard.sent(cmd) {
+    | Some(decoded) => history->exec(decoded)
+    | None =>
+      errors := []
+      appendConditionFailure := None
+      []
+    }
   }
   // What a test expects, named for the recorded sidecar.
   let expects = (~events=[], ~error=?) =>
@@ -717,6 +797,8 @@ module Make = (Spec: DecisionSpec, Decision: Decision with module Spec := Spec):
       ~decided=errors.contents->Array.get(0)->Option.map(Core.encError),
       events,
     )
+
+  let thenRefusedBy = (events, rule) => Guard.thenRefusedBy(~encEvents=Core.encEvents, events, rule)
 
   // The append-condition footgun is surfaced before the shared comparison core
   // runs; `thenAppends*` below bypass it deliberately.
@@ -856,6 +938,9 @@ module type AggregateT = {
   let onId: (array<Spec.event>, Spec.Id.t) => array<Spec.event>
 
   let whenCmd: (array<Spec.event>, Spec.command) => array<Spec.event>
+  // The command as a caller sends it: decoded through its schema first, so each
+  // field's value type applies its rules. See `thenRefusedBy`.
+  let whenCmdSent: (array<Spec.event>, Spec.command) => array<Spec.event>
 
   let thenEvent: (array<Spec.event>, Spec.event) => Outcome.outcome
   let thenCompareEvent: (
@@ -876,6 +961,9 @@ module type AggregateT = {
   // Refused before `decide`: by the command's rule, or because the caller does not
   // own what it acts on.
   let thenForbidden: array<Spec.event> => Outcome.outcome
+  // Refused before `decide` by a field's value type, by the rule named
+  // (`phone.pattern`).
+  let thenRefusedBy: (array<Spec.event>, string) => Outcome.outcome
 }
 
 module MakeFromAggregate = (Spec: AggregateSpec, Decision: Decision.T with module Spec = Spec): (
@@ -926,12 +1014,23 @@ module MakeFromAggregate = (Spec: AggregateSpec, Decision: Decision.T with modul
   }
 
   let givenEvents = events => events
-  let whenCmd = (history, cmd) => {
+  let record = (history, cmd) =>
     if ScenarioRecorder.recording() {
       ScenarioRecorder.given(history->Array.map(e => e->Core.encEvent->Message.variantNameOfJson))
       ScenarioRecorder.whenCommand(Guard.commandName(cmd))
     }
+  let whenCmd = (history, cmd) => {
+    record(history, cmd)
     history->exec(cmd)
+  }
+  let whenCmdSent = (history, cmd) => {
+    record(history, cmd)
+    switch Guard.sent(cmd) {
+    | Some(decoded) => history->exec(decoded)
+    | None =>
+      errors := []
+      []
+    }
   }
   // What a test expects, named for the recorded sidecar.
   let expects = (~events=[], ~error=?) =>
@@ -991,4 +1090,6 @@ module MakeFromAggregate = (Spec: AggregateSpec, Decision: Decision.T with modul
       ~decided=errors.contents->Array.get(0)->Option.map(Core.encError),
       events,
     )
+
+  let thenRefusedBy = (events, rule) => Guard.thenRefusedBy(~encEvents=Core.encEvents, events, rule)
 }

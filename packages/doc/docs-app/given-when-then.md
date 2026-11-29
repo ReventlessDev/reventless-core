@@ -115,6 +115,7 @@ Every DSL uses the same verbs for the same roles:
 | `asCaller(c)`                         | name who issues the next `whenCmd` (`Caller.owner(id)`, `Caller.inRoles([...])`, `Caller.operator`, `Caller.operatorIn([...])`, `Caller.anonymous`) |
 | `onId(id)`                            | aggregate only: name the aggregate the next `whenCmd` acts on |
 | `whenCmd(c)`                          | dispatch a command to `decide`                  |
+| `whenCmdSent(c)`                      | decision tests: decode `c` through its schema first, as a caller's command is, so each field's value type applies its rules; then `decide` |
 | `whenEvent(e)` / `whenEvents([...])`  | push an event through `project` / `map`         |
 | `whenInput(i)`                        | feed external input to a translation slice      |
 | `whenCollect` / `whenResolve` / `whenProcess` / `whenSweep` | automation-loop steps        |
@@ -122,6 +123,7 @@ Every DSL uses the same verbs for the same roles:
 | `thenNoEvent` / `thenNoCommand`       | assert idempotency (nothing produced)           |
 | `thenError(e)`                        | assert `decide` returned `Error(e)`             |
 | `thenForbidden`                         | assert the caller was refused before `decide`, as not owning what the command acts on |
+| `thenRefusedBy(rule)`                 | after `whenCmdSent`: assert a field's value type refused the command by `rule` (`phone.pattern`), before `decide` |
 | `thenEventWithError(e, err)`          | `decide` returned `Ok([e])` then later errored  |
 | `thenState(s)` / `thenStateWithId(id, s)` | assert the projected state for one key      |
 | `thenAllStates([...])`                | assert the full projection store               |
@@ -262,6 +264,34 @@ platform acting for itself, so neither rule refuses it. Any other `then*` after 
 refusal fails, because `decide` never ran. The lifecycle check leaves
 `thenForbidden` scenarios out: who may act says nothing about which states a
 command is legal in.
+
+#### A value a field's type refuses: `whenCmdSent` and `thenRefusedBy`
+
+`whenCmd` hands the command to `decide` as written. A caller's command is first
+decoded through the command's schema, where each field's value type applies its
+rules (`Reventless.Phone.t`, `@s.matches(Reventless.Count.atLeast(1)) int`, a
+type made with `Value.Make`). `whenCmdSent` does the same, and `thenRefusedBy`
+names the rule that refused, by its id: the type's name and the rule, as the
+caller reads it in the error's `rule`.
+
+```rescript
+test("a phone number written without its country code is refused", () =>
+  givenEvents([ContactOpened({contactId: c1})])
+  ->whenCmdSent(SetContact({contactId: c1, phone: "030 123456", seats: 2}))
+  ->thenRefusedBy("phone")
+)
+
+test("a booking for no seats is refused", () =>
+  givenEvents([ContactOpened({contactId: c1})])
+  ->whenCmdSent(SetContact({contactId: c1, phone: "+4930123456", seats: 0}))
+  ->thenRefusedBy("count.atLeast")
+)
+```
+
+One such scenario per rule of a typed field says what each rule refuses. A
+command the types accept reaches `decide` as with `whenCmd`. `thenRefusedBy`
+fails when another rule refused or none did, and any other `then*` after a
+refusal fails, because `decide` never ran.
 
 ### 4.2 `StateChangeSlice_GWT` — DCB command slice
 

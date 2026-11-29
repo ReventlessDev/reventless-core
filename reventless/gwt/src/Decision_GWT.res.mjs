@@ -10,7 +10,9 @@ import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Identity$Reventless from "@reventlessdev/reventless-spec/src/types/Identity.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
@@ -155,6 +157,9 @@ function Acting(Spec) {
   let refusal = {
     contents: undefined
   };
+  let valueRefusal = {
+    contents: undefined
+  };
   let ownerFieldsByEventType = Owner$Reventless.fieldNamesByVariant(Spec.historySchema);
   let asCaller = (history, who) => {
     caller.contents = who;
@@ -164,14 +169,34 @@ function Acting(Spec) {
     streamId.contents = id;
     return history;
   };
-  let commandName = command => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, Spec.commandSchema));
+  let commandName = command => Message$ReventlessCore.variantNameOfJson(Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(command, Spec.commandSchema)));
+  let sent = command => {
+    valueRefusal.contents = undefined;
+    refusal.contents = undefined;
+    let json = Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(command, Spec.commandSchema));
+    let decoded;
+    try {
+      decoded = Message$ReventlessCore.decode(json, Spec.commandSchema);
+    } catch (raw_e) {
+      let e = Primitive_exceptions.internalToException(raw_e);
+      let refused = Semantic$Reventless.refusalOf(e);
+      if (refused !== undefined) {
+        caller.contents = undefined;
+        streamId.contents = undefined;
+        valueRefusal.contents = refused;
+        return;
+      }
+      throw e;
+    }
+    return Primitive_option.some(decoded);
+  };
   let refusedByRule = (who, command) => {
-    if (Authorization$Reventless.admits(Authorization$Reventless.named(Spec.authorizationOf(Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, Spec.commandSchema)))), who.signedIn, role => who.roles.includes(role))) {
+    if (Authorization$Reventless.admits(Authorization$Reventless.named(Spec.authorizationOf(commandName(command))), who.signedIn, role => who.roles.includes(role))) {
       return false;
     } else {
       refusal.contents = {
         errorCode: CommandOutcome$Reventless.code("Forbidden"),
-        errorDetail: Spec.name + `.` + Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, Spec.commandSchema)) + `: the caller holds no role this command's rule admits`
+        errorDetail: Spec.name + `.` + commandName(command) + `: the caller holds no role this command's rule admits`
       };
       return true;
     }
@@ -182,6 +207,7 @@ function Acting(Spec) {
     caller.contents = undefined;
     streamId.contents = undefined;
     refusal.contents = undefined;
+    valueRefusal.contents = undefined;
     let claim = Stdlib_Option.map(who, w => w.claim);
     if (Stdlib_Option.mapOr(who, false, __x => refusedByRule(__x, command))) {
       return true;
@@ -201,7 +227,7 @@ function Acting(Spec) {
     let recordedOwners = Spec.ownedById ? (
         id !== undefined ? Owner$Reventless.streamOwners(owners, true, id) : undefined
       ) : owners;
-    refusal.contents = Stdlib_Option.map(CommandTopic_Helpers$ReventlessCore.ownershipRefusal(OwnerScope$Reventless.decideActing(claim, recordedOwners), Spec.name, Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, Spec.commandSchema))), r => r.rejected);
+    refusal.contents = Stdlib_Option.map(CommandTopic_Helpers$ReventlessCore.ownershipRefusal(OwnerScope$Reventless.decideActing(claim, recordedOwners), Spec.name, commandName(command)), r => r.rejected);
     return Stdlib_Option.isSome(refusal.contents);
   };
   let encRefusal = r => Object.fromEntries([
@@ -214,40 +240,76 @@ function Acting(Spec) {
       r.errorDetail
     ]
   ]);
-  let unexpectedRefusal = () => Stdlib_Option.map(refusal.contents, r => Outcome$ReventlessGwt.fail({
-    TAG: "ErrorMismatch",
-    expected: null,
-    actual: encRefusal(r),
-    actualEvents: []
-  }));
+  let encValueRefusal = r => Object.fromEntries([
+    [
+      "field",
+      r.field
+    ],
+    [
+      "rule",
+      r.rule
+    ]
+  ]);
+  let unexpectedRefusal = () => {
+    let match = refusal.contents;
+    let match$1 = valueRefusal.contents;
+    let refused = match !== undefined ? encRefusal(match) : (
+        match$1 !== undefined ? encValueRefusal(match$1) : undefined
+      );
+    return Stdlib_Option.map(refused, actual => Outcome$ReventlessGwt.fail({
+      TAG: "ErrorMismatch",
+      expected: null,
+      actual: actual,
+      actualEvents: []
+    }));
+  };
+  let thenRefusedBy = (encEvents, events, rule) => {
+    let r = valueRefusal.contents;
+    if (r !== undefined && r.rule === rule) {
+      return Outcome$ReventlessGwt.pass;
+    }
+    return Outcome$ReventlessGwt.fail({
+      TAG: "ErrorMismatch",
+      expected: Object.fromEntries([[
+          "rule",
+          rule
+        ]]),
+      actual: Stdlib_Option.map(r, encValueRefusal),
+      actualEvents: encEvents(events)
+    });
+  };
   let thenForbidden = (encEvents, decided, events) => {
     let match = refusal.contents;
     if (match !== undefined) {
       return Outcome$ReventlessGwt.pass;
-    } else {
-      return Outcome$ReventlessGwt.fail({
-        TAG: "ErrorMismatch",
-        expected: Object.fromEntries([[
-            "errorCode",
-            CommandOutcome$Reventless.code("Forbidden")
-          ]]),
-        actual: decided,
-        actualEvents: encEvents(events)
-      });
     }
+    let v = valueRefusal.contents;
+    return Outcome$ReventlessGwt.fail({
+      TAG: "ErrorMismatch",
+      expected: Object.fromEntries([[
+          "errorCode",
+          CommandOutcome$Reventless.code("Forbidden")
+        ]]),
+      actual: v !== undefined ? encValueRefusal(v) : decided,
+      actualEvents: encEvents(events)
+    });
   };
   return {
     caller: caller,
     streamId: streamId,
     refusal: refusal,
+    valueRefusal: valueRefusal,
     ownerFieldsByEventType: ownerFieldsByEventType,
     asCaller: asCaller,
     onId: onId,
     commandName: commandName,
+    sent: sent,
     refusedByRule: refusedByRule,
     refuses: refuses,
     encRefusal: encRefusal,
+    encValueRefusal: encValueRefusal,
     unexpectedRefusal: unexpectedRefusal,
+    thenRefusedBy: thenRefusedBy,
     thenForbidden: thenForbidden
   };
 }
@@ -455,24 +517,49 @@ function Make(Spec) {
     let refusal = {
       contents: undefined
     };
+    let valueRefusal = {
+      contents: undefined
+    };
     let ownerFieldsByEventType = Owner$Reventless.fieldNamesByVariant(historySchema);
     let asCaller = (history, who) => {
       caller.contents = who;
       return history;
+    };
+    let commandName = command => Message$ReventlessCore.variantNameOfJson(Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(command, commandSchema)));
+    let sent = command => {
+      valueRefusal.contents = undefined;
+      refusal.contents = undefined;
+      let json = Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(command, commandSchema));
+      let decoded;
+      try {
+        decoded = Message$ReventlessCore.decode(json, commandSchema);
+      } catch (raw_e) {
+        let e = Primitive_exceptions.internalToException(raw_e);
+        let refused = Semantic$Reventless.refusalOf(e);
+        if (refused !== undefined) {
+          caller.contents = undefined;
+          streamId.contents = undefined;
+          valueRefusal.contents = refused;
+          return;
+        }
+        throw e;
+      }
+      return Primitive_option.some(decoded);
     };
     let refuses = (history, command) => {
       let who = caller.contents;
       caller.contents = undefined;
       streamId.contents = undefined;
       refusal.contents = undefined;
+      valueRefusal.contents = undefined;
       let claim = Stdlib_Option.map(who, w => w.claim);
       if (Stdlib_Option.mapOr(who, false, __x => {
-          if (Authorization$Reventless.admits(Authorization$Reventless.named(authorizationOf(Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, commandSchema)))), __x.signedIn, role => __x.roles.includes(role))) {
+          if (Authorization$Reventless.admits(Authorization$Reventless.named(authorizationOf(commandName(command))), __x.signedIn, role => __x.roles.includes(role))) {
             return false;
           } else {
             refusal.contents = {
               errorCode: CommandOutcome$Reventless.code("Forbidden"),
-              errorDetail: name + `.` + Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, commandSchema)) + `: the caller holds no role this command's rule admits`
+              errorDetail: name + `.` + commandName(command) + `: the caller holds no role this command's rule admits`
             };
             return true;
           }
@@ -492,7 +579,7 @@ function Make(Spec) {
         }
       });
       let recordedOwners = owners;
-      refusal.contents = Stdlib_Option.map(CommandTopic_Helpers$ReventlessCore.ownershipRefusal(OwnerScope$Reventless.decideActing(claim, recordedOwners), name, Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, commandSchema))), r => r.rejected);
+      refusal.contents = Stdlib_Option.map(CommandTopic_Helpers$ReventlessCore.ownershipRefusal(OwnerScope$Reventless.decideActing(claim, recordedOwners), name, commandName(command)), r => r.rejected);
       return Stdlib_Option.isSome(refusal.contents);
     };
     let encRefusal = r => Object.fromEntries([
@@ -505,12 +592,29 @@ function Make(Spec) {
         r.errorDetail
       ]
     ]);
-    let unexpectedRefusal = () => Stdlib_Option.map(refusal.contents, r => Outcome$ReventlessGwt.fail({
-      TAG: "ErrorMismatch",
-      expected: null,
-      actual: encRefusal(r),
-      actualEvents: []
-    }));
+    let encValueRefusal = r => Object.fromEntries([
+      [
+        "field",
+        r.field
+      ],
+      [
+        "rule",
+        r.rule
+      ]
+    ]);
+    let unexpectedRefusal = () => {
+      let match = refusal.contents;
+      let match$1 = valueRefusal.contents;
+      let refused = match !== undefined ? encRefusal(match) : (
+          match$1 !== undefined ? encValueRefusal(match$1) : undefined
+        );
+      return Stdlib_Option.map(refused, actual => Outcome$ReventlessGwt.fail({
+        TAG: "ErrorMismatch",
+        expected: null,
+        actual: actual,
+        actualEvents: []
+      }));
+    };
     let derivedCondition = {
       contents: undefined
     };
@@ -567,15 +671,10 @@ function Make(Spec) {
       });
     };
     let queryTagsTotal = q => Stdlib_Array.reduce(q, 0, (acc, qi) => acc + Stdlib_Option.mapOr(qi.tags, 0, t => t.length) | 0);
-    let givenEvents = consumed => consumed;
-    let whenCmd = (history, cmd) => {
-      if (ScenarioRecorder$ReventlessGwt.recording()) {
-        ScenarioRecorder$ReventlessGwt.given(history.map(e => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(e, Spec.consumedEventSchema))));
-        ScenarioRecorder$ReventlessGwt.whenCommand(Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(cmd, commandSchema)));
-      }
+    let exec = (history, command) => {
       errors.contents = [];
       appendConditionFailure.contents = undefined;
-      let query = DcbTag$Reventless.buildQueryFromCommand(consumedEventTypes, Spec.commandSchema, cmd, tagKeysByEventType, crossPartitionTagKeys, payloadTagKeys, undefined, wholeEventTypes);
+      let query = DcbTag$Reventless.buildQueryFromCommand(consumedEventTypes, Spec.commandSchema, command, tagKeysByEventType, crossPartitionTagKeys, payloadTagKeys, undefined, wholeEventTypes);
       let condition = {
         query: query
       };
@@ -598,15 +697,37 @@ function Make(Spec) {
           };
         }
       }
-      if (refuses(history, cmd)) {
+      if (refuses(history, command)) {
         return [];
       }
-      let events = Decision.decide(Stdlib_Array.reduce(history, Decision.initialState, Decision.evolve), cmd);
+      let events = Decision.decide(Stdlib_Array.reduce(history, Decision.initialState, Decision.evolve), command);
       if (events.TAG === "Ok") {
         return events._0;
       }
       errors.contents = [events._0];
       return [];
+    };
+    let givenEvents = consumed => consumed;
+    let record = (history, cmd) => {
+      if (ScenarioRecorder$ReventlessGwt.recording()) {
+        ScenarioRecorder$ReventlessGwt.given(history.map(e => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(e, Spec.consumedEventSchema))));
+        return ScenarioRecorder$ReventlessGwt.whenCommand(commandName(cmd));
+      }
+    };
+    let whenCmd = (history, cmd) => {
+      record(history, cmd);
+      return exec(history, cmd);
+    };
+    let whenCmdSent = (history, cmd) => {
+      record(history, cmd);
+      let decoded = sent(cmd);
+      if (decoded !== undefined) {
+        return exec(history, Primitive_option.valFromOption(decoded));
+      } else {
+        errors.contents = [];
+        appendConditionFailure.contents = undefined;
+        return [];
+      }
     };
     let expects = (eventsOpt, error) => {
       let events = eventsOpt !== undefined ? eventsOpt : [];
@@ -628,17 +749,32 @@ function Make(Spec) {
       let match = refusal.contents;
       if (match !== undefined) {
         return Outcome$ReventlessGwt.pass;
-      } else {
-        return Outcome$ReventlessGwt.fail({
-          TAG: "ErrorMismatch",
-          expected: Object.fromEntries([[
-              "errorCode",
-              CommandOutcome$Reventless.code("Forbidden")
-            ]]),
-          actual: decided,
-          actualEvents: encEvents(events)
-        });
       }
+      let v = valueRefusal.contents;
+      return Outcome$ReventlessGwt.fail({
+        TAG: "ErrorMismatch",
+        expected: Object.fromEntries([[
+            "errorCode",
+            CommandOutcome$Reventless.code("Forbidden")
+          ]]),
+        actual: v !== undefined ? encValueRefusal(v) : decided,
+        actualEvents: encEvents(events)
+      });
+    };
+    let thenRefusedBy = (events, rule) => {
+      let r = valueRefusal.contents;
+      if (r !== undefined && r.rule === rule) {
+        return Outcome$ReventlessGwt.pass;
+      }
+      return Outcome$ReventlessGwt.fail({
+        TAG: "ErrorMismatch",
+        expected: Object.fromEntries([[
+            "rule",
+            rule
+          ]]),
+        actual: Stdlib_Option.map(r, encValueRefusal),
+        actualEvents: encEvents(events)
+      });
     };
     let thenEvents = (events, expectedEvents) => {
       expects(expectedEvents, undefined);
@@ -754,6 +890,7 @@ function Make(Spec) {
       Caller: Caller,
       asCaller: asCaller,
       whenCmd: whenCmd,
+      whenCmdSent: whenCmdSent,
       thenEvent: thenEvent,
       thenEvents: thenEvents,
       thenNoEvent: thenNoEvent,
@@ -761,6 +898,7 @@ function Make(Spec) {
       thenEventsWithError: thenEventsWithError,
       thenError: thenError,
       thenForbidden: thenForbidden,
+      thenRefusedBy: thenRefusedBy,
       thenAppendsConditionedOn: thenAppendsConditionedOn,
       thenAppendsConditionedOnExactly: thenAppendsConditionedOnExactly
     };
@@ -853,10 +991,34 @@ function MakeFromAggregate(Spec) {
     let refusal = {
       contents: undefined
     };
+    let valueRefusal = {
+      contents: undefined
+    };
     let ownerFieldsByEventType = Owner$Reventless.fieldNamesByVariant(historySchema);
     let asCaller = (history, who) => {
       caller.contents = who;
       return history;
+    };
+    let commandName = command => Message$ReventlessCore.variantNameOfJson(Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(command, commandSchema)));
+    let sent = command => {
+      valueRefusal.contents = undefined;
+      refusal.contents = undefined;
+      let json = Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(command, commandSchema));
+      let decoded;
+      try {
+        decoded = Message$ReventlessCore.decode(json, commandSchema);
+      } catch (raw_e) {
+        let e = Primitive_exceptions.internalToException(raw_e);
+        let refused = Semantic$Reventless.refusalOf(e);
+        if (refused !== undefined) {
+          caller.contents = undefined;
+          streamId.contents = undefined;
+          valueRefusal.contents = refused;
+          return;
+        }
+        throw e;
+      }
+      return Primitive_option.some(decoded);
     };
     let refuses = (history, command) => {
       let who = caller.contents;
@@ -864,14 +1026,15 @@ function MakeFromAggregate(Spec) {
       caller.contents = undefined;
       streamId.contents = undefined;
       refusal.contents = undefined;
+      valueRefusal.contents = undefined;
       let claim = Stdlib_Option.map(who, w => w.claim);
       if (Stdlib_Option.mapOr(who, false, __x => {
-          if (Authorization$Reventless.admits(Authorization$Reventless.named(authorizationOf(Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, commandSchema)))), __x.signedIn, role => __x.roles.includes(role))) {
+          if (Authorization$Reventless.admits(Authorization$Reventless.named(authorizationOf(commandName(command))), __x.signedIn, role => __x.roles.includes(role))) {
             return false;
           } else {
             refusal.contents = {
               errorCode: CommandOutcome$Reventless.code("Forbidden"),
-              errorDetail: name + `.` + Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, commandSchema)) + `: the caller holds no role this command's rule admits`
+              errorDetail: name + `.` + commandName(command) + `: the caller holds no role this command's rule admits`
             };
             return true;
           }
@@ -893,7 +1056,7 @@ function MakeFromAggregate(Spec) {
       let recordedOwners = ownedById ? (
           id !== undefined ? Owner$Reventless.streamOwners(owners, true, id) : undefined
         ) : owners;
-      refusal.contents = Stdlib_Option.map(CommandTopic_Helpers$ReventlessCore.ownershipRefusal(OwnerScope$Reventless.decideActing(claim, recordedOwners), name, Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command, commandSchema))), r => r.rejected);
+      refusal.contents = Stdlib_Option.map(CommandTopic_Helpers$ReventlessCore.ownershipRefusal(OwnerScope$Reventless.decideActing(claim, recordedOwners), name, commandName(command)), r => r.rejected);
       return Stdlib_Option.isSome(refusal.contents);
     };
     let encRefusal = r => Object.fromEntries([
@@ -906,33 +1069,66 @@ function MakeFromAggregate(Spec) {
         r.errorDetail
       ]
     ]);
-    let unexpectedRefusal = () => Stdlib_Option.map(refusal.contents, r => Outcome$ReventlessGwt.fail({
-      TAG: "ErrorMismatch",
-      expected: null,
-      actual: encRefusal(r),
-      actualEvents: []
-    }));
+    let encValueRefusal = r => Object.fromEntries([
+      [
+        "field",
+        r.field
+      ],
+      [
+        "rule",
+        r.rule
+      ]
+    ]);
+    let unexpectedRefusal = () => {
+      let match = refusal.contents;
+      let match$1 = valueRefusal.contents;
+      let refused = match !== undefined ? encRefusal(match) : (
+          match$1 !== undefined ? encValueRefusal(match$1) : undefined
+        );
+      return Stdlib_Option.map(refused, actual => Outcome$ReventlessGwt.fail({
+        TAG: "ErrorMismatch",
+        expected: null,
+        actual: actual,
+        actualEvents: []
+      }));
+    };
     let onId = (history, id) => {
       let id$1 = Spec.Id.toString(id);
       streamId.contents = id$1;
       return history;
     };
-    let givenEvents = events => events;
-    let whenCmd = (history, cmd) => {
-      if (ScenarioRecorder$ReventlessGwt.recording()) {
-        ScenarioRecorder$ReventlessGwt.given(history.map(e => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(e, Spec.eventSchema))));
-        ScenarioRecorder$ReventlessGwt.whenCommand(Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(cmd, commandSchema)));
-      }
+    let exec = (history, command) => {
       errors.contents = [];
-      if (refuses(history, cmd)) {
+      if (refuses(history, command)) {
         return [];
       }
-      let events = Decision.decide(Stdlib_Array.reduce(history, Decision.initialState, Decision.evolve), cmd);
+      let events = Decision.decide(Stdlib_Array.reduce(history, Decision.initialState, Decision.evolve), command);
       if (events.TAG === "Ok") {
         return events._0;
       }
       errors.contents = [events._0];
       return [];
+    };
+    let givenEvents = events => events;
+    let record = (history, cmd) => {
+      if (ScenarioRecorder$ReventlessGwt.recording()) {
+        ScenarioRecorder$ReventlessGwt.given(history.map(e => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(e, Spec.eventSchema))));
+        return ScenarioRecorder$ReventlessGwt.whenCommand(commandName(cmd));
+      }
+    };
+    let whenCmd = (history, cmd) => {
+      record(history, cmd);
+      return exec(history, cmd);
+    };
+    let whenCmdSent = (history, cmd) => {
+      record(history, cmd);
+      let decoded = sent(cmd);
+      if (decoded !== undefined) {
+        return exec(history, Primitive_option.valFromOption(decoded));
+      } else {
+        errors.contents = [];
+        return [];
+      }
     };
     let expects = (eventsOpt, error) => {
       let events = eventsOpt !== undefined ? eventsOpt : [];
@@ -1006,17 +1202,32 @@ function MakeFromAggregate(Spec) {
       let match = refusal.contents;
       if (match !== undefined) {
         return Outcome$ReventlessGwt.pass;
-      } else {
-        return Outcome$ReventlessGwt.fail({
-          TAG: "ErrorMismatch",
-          expected: Object.fromEntries([[
-              "errorCode",
-              CommandOutcome$Reventless.code("Forbidden")
-            ]]),
-          actual: decided,
-          actualEvents: encEvents(events)
-        });
       }
+      let v = valueRefusal.contents;
+      return Outcome$ReventlessGwt.fail({
+        TAG: "ErrorMismatch",
+        expected: Object.fromEntries([[
+            "errorCode",
+            CommandOutcome$Reventless.code("Forbidden")
+          ]]),
+        actual: v !== undefined ? encValueRefusal(v) : decided,
+        actualEvents: encEvents(events)
+      });
+    };
+    let thenRefusedBy = (events, rule) => {
+      let r = valueRefusal.contents;
+      if (r !== undefined && r.rule === rule) {
+        return Outcome$ReventlessGwt.pass;
+      }
+      return Outcome$ReventlessGwt.fail({
+        TAG: "ErrorMismatch",
+        expected: Object.fromEntries([[
+            "rule",
+            rule
+          ]]),
+        actual: Stdlib_Option.map(r, encValueRefusal),
+        actualEvents: encEvents(events)
+      });
     };
     return {
       Spec: Spec,
@@ -1028,6 +1239,7 @@ function MakeFromAggregate(Spec) {
       asCaller: asCaller,
       onId: onId,
       whenCmd: whenCmd,
+      whenCmdSent: whenCmdSent,
       thenEvent: thenEvent,
       thenCompareEvent: thenCompareEvent,
       thenNoEvent: thenNoEvent,
@@ -1036,7 +1248,8 @@ function MakeFromAggregate(Spec) {
       thenCompareEvents: thenCompareEvents,
       thenEventsWithError: thenEventsWithError,
       thenError: thenError,
-      thenForbidden: thenForbidden
+      thenForbidden: thenForbidden,
+      thenRefusedBy: thenRefusedBy
     };
   };
 }

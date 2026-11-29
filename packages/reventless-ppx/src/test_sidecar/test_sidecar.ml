@@ -100,6 +100,14 @@ let () =
                    (Caller.owner "u-2"))
                 (ArchiveProduct { productId = "prod-1" })
               |. thenForbidden);
+          (* A command sent through its schema, refused by a field's value
+             type: the rule is the step's element. *)
+          test "A product named with a newline is refused" (fun () ->
+              thenRefusedBy
+                (whenCmdSent
+                   (givenEvents [| ProductAdded { productId = "prod-1" } |])
+                   (RenameProduct { productId = "prod-1" }))
+                "name.oneLine");
           test "A stranger cannot rename the product" (fun () ->
               thenForbidden
                 (whenCmd
@@ -147,6 +155,8 @@ let () =
   gmust "then error element" "\"kind\":\"Error\",\"element\":\"ProductAlreadyExists\"";
   gmust "then no-event step" "\"kind\":\"NoEvent\",\"element\":\"\"";
   gmust "then refused step" "\"kind\":\"Forbidden\",\"element\":\"\"";
+  gmust "a value type's refusal, by its rule"
+    "\"element\":\"RenameProduct\",\"values\":[[\"productId\",{\"kind\":\"string\",\"value\":\"prod-1\"}]]}],\"then\":[{\"kind\":\"InputRefused\",\"element\":\"name.oneLine\"";
   gmust "a piped payload-less step is read"
     "\"element\":\"ArchiveProduct\",\"values\":[[\"productId\",{\"kind\":\"string\",\"value\":\"prod-1\"}]]}],\"then\":[{\"kind\":\"Forbidden\"";
   (* Both of them, in order: a plural assertion that recorded only its first

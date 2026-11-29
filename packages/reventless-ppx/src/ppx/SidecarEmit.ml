@@ -800,7 +800,7 @@ let element_of_constructor ?src (e : expression) :
    the ordered walk below (it keeps the chain together) but records nothing. *)
 let step_names =
   [ "givenEvents"; "givenEvent"; "givenEventsAt"; "givenEventsWithTime"; "givenTodo";
-    "givenCapabilities"; "whenCmd"; "whenCommand"; "whenInput"; "whenReceived"; "whenEvent";
+    "givenCapabilities"; "whenCmd"; "whenCmdSent"; "whenCommand"; "whenInput"; "whenReceived"; "whenEvent";
     "whenEvents"; "whenEventWithTime"; "whenEventsWithTime";
     "whenCollect"; "whenResolve"; "whenSweep"; "whenReacts"; "whenPublished";
     "whenProcess"; "whenTranslated"; "whenTranslateMocked";
@@ -809,6 +809,7 @@ let step_names =
     "thenStateWithId"; "thenStatesWithId"; "thenNoState"; "thenViewState"; "thenViewStates";
     "thenCommand"; "thenCommands"; "thenIssuesCommand"; "thenIssuesCommands";
     "thenNoCommand"; "thenIssuesNoCommand"; "thenSideEffect"; "thenNoEvent"; "thenForbidden";
+    "thenRefusedBy";
     "thenTodos"; "thenScenarioTodos"; "thenResolved"; "thenTranslateError";
     "thenNotUnderstood"; "thenRefusedInput"; "thenSent"; "thenNothingSent"; "thenOutbound";
     "thenOutboundNothing"; "thenTodoStatus"; "thenRetryRecorded"; "thenPublicEvent";
@@ -1064,7 +1065,8 @@ let call_of ?src ?(number = 0) (lid : Longident.t) (args : (arg_label * expressi
     | _ -> mk "given" (on_last (fun p -> [ row_entry ?src ~kind:StepKind.Todo p ])))
   | "givenCapabilities" -> mk ~grouped:false "given" (one StepKind.Capabilities ())
   (* when *)
-  | "whenCmd" | "whenCommand" -> mk "when" (on_last (each (ctor_entry ?src ~kind:StepKind.Command)))
+  | "whenCmd" | "whenCmdSent" | "whenCommand" ->
+    mk "when" (on_last (each (ctor_entry ?src ~kind:StepKind.Command)))
   | "whenInput" -> (
     match last pos with
     | Some p when is_record_like p -> mk "when" (input p)
@@ -1141,6 +1143,9 @@ let call_of ?src ?(number = 0) (lid : Longident.t) (args : (arg_label * expressi
   | "thenNoState" -> mk "then" (one StepKind.NoState ())
   (* Not `Error`: who may act is not something the lifecycle decides. *)
   | "thenForbidden" -> mk "then" (one StepKind.Forbidden ())
+  (* A field's value type refused the command a caller sent, by the rule named. *)
+  | "thenRefusedBy" ->
+    mk "then" (on_last (fun p -> one StepKind.InputRefused ~element:(text_value ?src p) ()))
   | "thenCommand" | "thenIssuesCommand" -> mk "then" (on_last (each (ctor_entry ?src ~kind:StepKind.Command)))
   | "thenCommands" | "thenIssuesCommands" ->
     mk "then" (on_last (each ~none:StepKind.NoCommand (ctor_entry ?src ~kind:StepKind.Command)))
