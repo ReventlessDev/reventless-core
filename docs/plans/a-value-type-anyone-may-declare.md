@@ -6,7 +6,8 @@ released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) an
 [VC5](#vc5-valuemake) (the maker, but for the PPX's list) and
 [VC6](#vc6-declared-values-on-the-platform-entries) (published values) built, not yet released;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
-run; [VC8](#vc8-the-energy-and-charging-types) (the energy trait) in progress.<br/>
+run; [VC8](#vc8-the-energy-and-charging-types) (the energy trait) built, not yet released, its
+German words awaiting review.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
 holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
 **Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.
@@ -181,8 +182,9 @@ The first family made outside core's own types, with the maker of
 since its rules are industry standards with no customer in them. It adds types and words and
 cannot change core's: `Value.Make` refuses a name core ships, and its rules are all data.
 
-- [ ] `traits/energy` (`@reventlessdev/trait-energy`, namespace `TraitEnergy`), wired into the
-  workspace and the root build as the other traits are.
+- [x] `traits/energy` (`@reventlessdev/trait-energy`, namespace `TraitEnergy`), wired into the
+  workspace as the other traits are; its tests are a jest project of their own (`trait-energy`),
+  built by the root `pnpm run build` and selected in CI when the package changes.
 
   | Type | Base | Rules | Words (en / de) |
   |---|---|---|---|
@@ -190,15 +192,16 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
   | `ChargePointId` | text | 1 to 48 characters from letters, digits and `* - _ = : + \| @ .`, the identity OCPP allows; trimmed | *charge point id* / *Ladestations-ID* |
   | `MeterReading` | number | at least 0, in kWh as the field says | *meter reading* / *Zählerstand* |
 
-- [ ] `MeterReading.delivered(~earlier, ~later)`: the energy between two readings, from
+- [x] `MeterReading.delivered(~earlier, ~later)`: the energy between two readings, from
   `Reventless.Energy.between`; a later reading that is lower is refused by its rule id
   (`meterReading.wentBack`), without quoting either number. A single reading cannot know it
   went back, so this is the rule a decision calls.
-- [ ] `EnergyValues.all`: the three declarations, for a listing.
-- [ ] Tests in the package (`EnergyValuesTest`), run by the root jest config: each rule refused
+- [x] `EnergyValues.all`: the three declarations, for a listing.
+- [x] Tests in the package (`EnergyValuesTest`), run by the root jest config: each rule refused
   by its id, the lenient forms, the samples, the words in both languages, `delivered`, and no
   name among core's.
-- [ ] The German words are proposals until the kit catalogue's German reviewer has read them.
+- [ ] The German words are proposals until the kit catalog's German reviewer has read them.
+  **Open:** a review by a person, not a step this repo can do alone.
 
 ## Decisions
 

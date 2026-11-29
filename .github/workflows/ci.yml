@@ -105,6 +105,10 @@ jobs:
           if echo "$CHANGED" | grep -q "^traits/"; then
             PROJECTS="$PROJECTS --selectProjects online-shop-hybrid-catalog --selectProjects online-shop-hybrid-ordering"
           fi
+          # The value-type trait runs its own tests
+          if echo "$CHANGED" | grep -q "^traits/energy/"; then
+            PROJECTS="$PROJECTS --selectProjects trait-energy"
+          fi
 
           # In-memory changes also affect all example tests (they depend on it)
           if echo "$CHANGED" | grep -q "^reventless/local/"; then

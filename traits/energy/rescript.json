@@ -1,0 +1,34 @@
+{
+  "name": "@reventlessdev/trait-energy",
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "namespace": "TraitEnergy",
+  "ppx-flags": [
+    "sury-ppx/bin"
+  ],
+  "warnings": {
+    "error": "-44+101"
+  },
+  "sources": [
+    {
+      "dir": "src",
+      "subdirs": true
+    },
+    {
+      "dir": "tests",
+      "subdirs": true,
+      "type": "dev"
+    }
+  ],
+  "dependencies": [
+    "sury",
+    "@reventlessdev/reventless-spec"
+  ],
+  "dev-dependencies": [
+    "@reventlessdev/rescript-jest"
+  ],
+  "compiler-flags": [],
+  "suffix": ".res.mjs"
+}

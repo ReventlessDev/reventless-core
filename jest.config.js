@@ -130,6 +130,14 @@ module.exports = {
       moduleFileExtensions: ["js", "mjs"],
       setupFiles: [setupFile],
     },
+    // A trait package of value types; its tests run here, not in a host.
+    {
+      displayName: "trait-energy",
+      rootDir: "./traits/energy",
+      testMatch: ["<rootDir>/tests/**/*Test.res.mjs"],
+      moduleFileExtensions: ["js", "mjs"],
+      setupFiles: [setupFile],
+    },
     {
       displayName: "scripts",
       rootDir: "./scripts",
