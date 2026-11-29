@@ -718,6 +718,15 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-11-29
+- docs(gwt): name a rule id that exists in the refusal examples ([42b7b70](https://github.com/ReventlessDev/reventless-core/commit/42b7b707d2a59e656b5c794204972e901fa3d802))
+- feat(gwt): a decision test sends a command through its schema ([327e403](https://github.com/ReventlessDev/reventless-core/commit/327e403a031644623fac647ed3f8c4acdeb49d5f))
+
+### 2026-11-28
+- docs(registration): an adopting app is told how to run the package's scenarios against its table ([2ef9086](https://github.com/ReventlessDev/reventless-core/commit/2ef9086ce41c07d180a5adc0901e9cd951b0b7c1))
+
+### 2026-11-27
+- docs(d2): decisions are drawn yellow, apart from the orange of events ([6307561](https://github.com/ReventlessDev/reventless-core/commit/63075614d16c64dd980aad9cb05ff15ac1949833))
 ### 2026-11-27
 - feat(dcb): a decision reads a small kind of event whole ([ec618b4](https://github.com/ReventlessDev/reventless-core/commit/ec618b47f185f72a202391bb7a0c2e4d48a5c932))
 ### 2026-11-25
