@@ -1,0 +1,137 @@
+# Plan: a value type anyone may declare
+
+**Date:** 2026-11-29<br/>
+**Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) in work; [VC4 to VC6](#steps)
+(the maker) not started; [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started,
+and not part of this run.<br/>
+**Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
+holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
+**Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.
+
+## In plain words
+
+Most fields of an app are a plain `string`, `int` or `bool`, even where the value is a name, a
+count or a month. Core has types for an email, a phone number, a day and more in
+[`semantic/`](../../reventless/spec/src/semantic), each with a factory that says why it refused,
+but it has no type for a name, a person's name, longer text, a count, a probability, a month or a
+language. Where a type exists, its reason is lost on the way to the caller: `Semantic.refined`
+turns the factory into a sury refinement with one fixed message. And only core can add a type.
+
+This plan adds the missing generic types, carries a refusal's reason and rule id to whoever sent
+the value, marks the types whose value is about a person, and then gives everyone one maker for
+a type of their own, with its rules written as data.
+
+The steps are **VC1 to VC7**. **VC** stands for *value types, core*. **VCD** are the decisions.
+
+| Step | What | Size |
+|---|---|---|
+| VC1 | `Name`, `PersonName`, `LongText`, `Count`, `Probability`, `YearMonth`, `Language`: strict and lenient factories, a sample, words in English and German, listed in `brandedStrings` or `valueTypes` and in the PPX's list | M |
+| VC2 | A refusal carries the factory's reason and a rule id through the decode error to the caller | S |
+| VC3 | *Personal by nature* in the marker: `Email`, `Phone`, `PersonName` | S–M |
+| VC4 | Event schemas read in a trusted mode that checks shape, not value rules | M |
+| VC5 | `Value.Make`, with rules as data, emitted into the JSON Schema; the PPX stops keeping its own list | M |
+| VC6 | Each declared value in a `values` list on the platform entries, beside `quantities` | S–M |
+| VC7 | `Email` and `Phone` become abstract, then the other text types one at a time | M |
+
+[VC1 to VC3](#steps) are released together as one alpha; [VC4 to VC6](#steps) as another. The two
+groups are independent. [VC4](#vc4-a-recorded-event-is-read-by-its-shape) comes first in its group:
+until recorded events are read without their value rules, a rule added to a field with history can
+make that history unreadable.
+
+## Steps
+
+### VC1. The generic types
+
+- [ ] Each in `reventless/spec/src/semantic/`, transparent like its neighbours
+  ([VCD1](#decisions)), with `unsafe`, a strict factory (`fromString`, `fromInt`, `fromFloat`:
+  only the canonical form) and a lenient one (`fromInput`: what a person typed, normalized, then
+  checked). Both return `result<t, Semantic.refusal>`, a reason and a rule id.
+
+  | Type | Shape | Rules | Lenient form |
+  |---|---|---|---|
+  | `Name` | text | 1 to 200 characters, one line, no control characters, no spaces at the ends or twice | trims, collapses spaces, NFC |
+  | `PersonName` | text | as `Name`, and personal ([VC3](#vc3-personal-by-nature)) | as `Name` |
+  | `LongText` | text | up to a bound (`upTo(n)`, 4000 by default), lines and tabs allowed, no other control characters | `\r\n` becomes `\n`, ends trimmed, NFC |
+  | `Count` | whole number | at least 0; a field may say more (`atLeast(1)`, `between(3, 50)`) | `" 3 "`, `"3.0"` |
+  | `Probability` | number | 0 to 1, finite | `"0,4"`, `"40 %"` |
+  | `YearMonth` | text | `YYYY-MM`, month 01 to 12 | `"2026-3"`, `"2026/03"` |
+  | `Language` | text | a well-formed BCP 47 tag in its canonical case (`de-AT`, `de-x-du`) | `"de_at"` becomes `de-AT` |
+
+- [ ] Each listed in `Semantic.brandedStrings` (the text types) or `Semantic.valueTypes` (`Count`,
+  `Probability`), with a sample and its words in English and German (`words`, one and many). The
+  German words are proposals until the kit catalogue's German reviewer has read them.
+- [ ] The text types in the PPX's list (`branded_string_modules` in
+  [`Util.ml`](../../packages/reventless-ppx/src/ppx/Util.ml)), which
+  [VC5](#vc5-valuemake) removes.
+- [ ] Tests: each rule refused with its rule id, each lenient form, the samples; person names from
+  several scripts accepted.
+
+### VC2. A refusal says why
+
+- [ ] `Semantic.refinedBy` throws the factory's refusal from inside the refinement, so sury keeps
+  its reason; `Semantic.refined` (the older factories, which return a string) does the same with
+  the semantic id as the rule.
+- [ ] `Semantic.refusalOf` reads the refusal and the field's path back from a decode error.
+- [ ] [`CommandGenerator_Callback.res`](../../reventless/core/src/components/CommandGenerator/CommandGenerator_Callback.res)
+  tells the caller `<field>: <reason>`, carries `{field, rule, reason}` on the caller-fault error,
+  and logs only the field and the rule. The local GraphQL server puts `field` and `rule` in the
+  error's extensions.
+
+### VC3. Personal by nature
+
+- [ ] The marker (`Semantic.t`) gains `nature?: Personal`. `Email`, `Phone` and `PersonName` carry
+  it; `Semantic.isPersonal` reads it through an optional wrapper.
+- [ ] Log lines withhold a field that is personal by its type, as they do a `@pii` field.
+- [ ] The JSON Schema says `x-reventless-personal: true` on such a field.
+- [ ] `Pii.unmarkedPersonalFields` lists the fields that are personal by their type but name no
+  subject, so a check can ask whose data they are. The type does not name the subject: that stays
+  on the field (`@pii("memberId")`) or the thing.
+
+### VC4. A recorded event is read by its shape
+
+Not started. Events are decoded with the same schemas as commands, so a rule added or tightened
+later refuses what was recorded. A reading mode for event schemas checks the shape and skips a
+value type's rule.
+
+### VC5. `Value.Make`
+
+Not started. A functor in the pattern of `Quantity.Make`: a name, a base (text or number), rules
+as data (`Pattern`, `Length`, `Range`, `Whole`, `Codes`, `Normalize`, `Check`), a sample; the rules
+emitted into the JSON Schema. Core's own types of [VC1](#vc1-the-generic-types) move onto it. The
+PPX stops keeping its list: the passes that need to know a field is text read the functor's base
+from the sidecar.
+
+### VC6. Declared values on the platform entries
+
+Not started. Each declared value in a `values` list on `Platform_ComponentDefinitions` and
+`Platform_PluginStructures`, as `quantities` is; an extension's words merged into the app's
+catalogue below the app's own.
+
+### VC7. The text types become abstract
+
+Not started, and not part of this run. Waits until codegen writes the factory at each place a
+field is written. `Email` and `Phone` first, each further type its own release.
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| **VCD1** | The new types ship transparent (`type t = string`) | Typing a field must stay free until codegen writes the factory everywhere ([VC7](#vc7-the-text-types-become-abstract)) |
+| **VCD2** | Longer text is `LongText`, id `text` | `Reventless.Text` is already the server's words in a reader's language; the id stays the short word, as `CalendarDate` carries `date` |
+| **VCD3** | A reason never quotes the value | The reason reaches log lines, and the value may be a person's name |
+| **VCD4** | `PersonName` refuses only what is empty, too long or holds a control character | Any rule on letters or scripts refuses real people; a format character (a joiner) is part of some scripts and stays |
+| **VCD5** | Personal is not sensitive | A person's name is withheld from logs, but a message may greet them by it; only a contact detail is sensitive by its type, as before |
+| **VCD6** | `Language` checks the tag's form, not a list | Every well-formed BCP 47 tag is somebody's language; a list would refuse the ones it forgot |
+
+## Verification
+
+- `reventless/spec`: `SemanticBrandedStringsTest`, `SemanticValueTypesTest`, `SemanticScalarsTest`,
+  a test per new type, `LogRedactionTest`, `PiiTest`.
+- `packages/reventless-ppx`: its tests still pass with the longer list.
+- `reventless/core`: `CommandGeneratorCallbackTest` sees the reason and rule of a refused field.
+
+## Out of scope
+
+- `Country` and a structured address, in their own plan.
+- The time of day and the time zone.
+- Named GraphQL scalars.
