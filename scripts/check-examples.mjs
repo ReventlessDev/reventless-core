@@ -135,7 +135,12 @@ const findings = []
 
 for (const plugin of pluginsOf(examplesRoot)) {
   const tests = join(plugin, 'tests')
-  const gwtFiles = filesUnder(tests, '_GWT.res')
+  // Only a file that states scenarios has values to share. A generated boundary test and
+  // a file that applies a package's conformance suite state none: their values live with
+  // the suite, in the package's own example file.
+  const gwtFiles = filesUnder(tests, '_GWT.res').filter(f =>
+    /\bdescribe\(/.test(readFileSync(f, 'utf8')),
+  )
   if (gwtFiles.length === 0) continue
 
   // Both the plugin's file and a slice's carry the companion suffix, so one glob finds
