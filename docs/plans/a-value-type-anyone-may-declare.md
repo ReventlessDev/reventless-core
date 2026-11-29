@@ -6,7 +6,7 @@ released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) an
 [VC5](#vc5-valuemake) (the maker, but for the PPX's list) and
 [VC6](#vc6-declared-values-on-the-platform-entries) (published values) built, not yet released;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
-run.<br/>
+run; [VC8](#vc8-the-energy-and-charging-types) (the energy trait) in progress.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
 holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
 **Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.
@@ -24,7 +24,7 @@ This plan adds the missing generic types, carries a refusal's reason and rule id
 the value, marks the types whose value is about a person, and then gives everyone one maker for
 a type of their own, with its rules written as data.
 
-The steps are **VC1 to VC7**. **VC** stands for *value types, core*. **VCD** are the decisions.
+The steps are **VC1 to VC8**. **VC** stands for *value types, core*. **VCD** are the decisions.
 
 | Step | What | Size |
 |---|---|---|
@@ -35,6 +35,7 @@ The steps are **VC1 to VC7**. **VC** stands for *value types, core*. **VCD** are
 | VC5 | `Value.Make`, with rules as data, emitted into the JSON Schema; the PPX stops keeping its own list | M |
 | VC6 | Each declared value in a `values` list on the platform entries, beside `quantities` | S–M |
 | VC7 | `Email` and `Phone` become abstract, then the other text types one at a time | M |
+| VC8 | A trait package of energy and charging types, `EvseId`, `ChargePointId`, `MeterReading`, made with `Value.Make` | S–M |
 
 [VC1 to VC3](#steps) are released together as one alpha; [VC4 to VC6](#steps) as another. The two
 groups are independent. [VC4](#vc4-a-recorded-event-is-read-by-its-shape) comes first in its group:
@@ -173,6 +174,32 @@ A functor in the pattern of `Quantity.Make`, in
 Not started, and not part of this run. Waits until codegen writes the factory at each place a
 field is written. `Email` and `Phone` first, each further type its own release.
 
+### VC8. The energy and charging types
+
+The first family made outside core's own types, with the maker of
+[VC5](#vc5-valuemake): a package in [`traits/`](../../traits) beside the address-geocoding trait,
+since its rules are industry standards with no customer in them. It adds types and words and
+cannot change core's: `Value.Make` refuses a name core ships, and its rules are all data.
+
+- [ ] `traits/energy` (`@reventlessdev/trait-energy`, namespace `TraitEnergy`), wired into the
+  workspace and the root build as the other traits are.
+
+  | Type | Base | Rules | Words (en / de) |
+  |---|---|---|---|
+  | `EvseId` | text | the eMI3 form: country, operator, `E`, outlet (`AT*ABC*E1234*1`), separators optional; capitals, trimmed | *EVSE id* / *EVSE-ID* |
+  | `ChargePointId` | text | 1 to 48 characters from letters, digits and `* - _ = : + \| @ .`, the identity OCPP allows; trimmed | *charge point id* / *Ladestations-ID* |
+  | `MeterReading` | number | at least 0, in kWh as the field says | *meter reading* / *Zählerstand* |
+
+- [ ] `MeterReading.delivered(~earlier, ~later)`: the energy between two readings, from
+  `Reventless.Energy.between`; a later reading that is lower is refused by its rule id
+  (`meterReading.wentBack`), without quoting either number. A single reading cannot know it
+  went back, so this is the rule a decision calls.
+- [ ] `EnergyValues.all`: the three declarations, for a listing.
+- [ ] Tests in the package (`EnergyValuesTest`), run by the root jest config: each rule refused
+  by its id, the lenient forms, the samples, the words in both languages, `delivered`, and no
+  name among core's.
+- [ ] The German words are proposals until the kit catalogue's German reviewer has read them.
+
 ## Decisions
 
 | # | Decision | Why |
@@ -187,6 +214,8 @@ field is written. `Email` and `Phone` first, each further type its own release.
 | **VCD8** | A whole number is a base (`Whole`), not a rule | The base decides the field's type (`int`), so it cannot be one rule among others |
 | **VCD9** | A stored value in another normal form is refused, except for composed accents | The form is what the kit writes as a person types; two spellings of one accent are the same text, and refusing one refuses some keyboards |
 | **VCD10** | Only `Value.MakeCore` takes a rule that is a function | An extension's or an app's rules are all data, so the kit applies every one without new code |
+| **VCD11** | The energy family is a trait package in core's repo, not part of `reventless/spec` | Only charging needs it; a package keeps it out of every other app, and it moves to an extension repo of its own when there is one |
+| **VCD12** | A meter reading that went back is refused between two readings, not by the type | One value cannot know its predecessor; the decision that holds both calls `delivered` |
 
 ## Verification
 
@@ -199,6 +228,7 @@ field is written. `Email` and `Phone` first, each further type its own release.
   (`values`), `Platform_ComponentDefinitionsApiTest`, `Platform_PluginStructuresApiTest`,
   `AdminApiSchemaDriftTest`, `PluginDefinitionRequiredScalarsTest`.
 - `pnpm run check:graphql` is clean with the updated goldens.
+- `traits/energy`: `EnergyValuesTest`.
 
 ## Out of scope
 
