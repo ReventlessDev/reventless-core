@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.306 (2026-11-29)
+
+### Bug Fixes
+
+* **deps:** update reventless-host-shell to 3.0.0-alpha.142 ([4ee9cf9](https://github.com/ReventlessDev/reventless-core/commit/4ee9cf912365e2dc756a3e3d9fbab28f1ba25d0a))
+
+
 # 1.0.0-alpha.305 (2026-11-27)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-aggregates-platform-aws

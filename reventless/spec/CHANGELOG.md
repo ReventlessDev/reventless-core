@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.220 (2026-11-29)
+
+### Features
+
+* **platform:** publish each value type a plugin's fields are of ([12fe41a](https://github.com/ReventlessDev/reventless-core/commit/12fe41ad8b7eff6bc7427a0ba36c5ce6f1a4968b))
+* **ppx:** a field's type says it is a declared text value ([8e5f9a1](https://github.com/ReventlessDev/reventless-core/commit/8e5f9a19a3b0b2dd1cc2e4e2ecbdab297fec816f))
+* **registration:** a package's conformance suite counts in the lifecycle harvest of every plugin that lists it ([9b9d2c7](https://github.com/ReventlessDev/reventless-core/commit/9b9d2c7ca0ea9bf4356a977df0856d4d1866f0df))
+* **registration:** the package ships its scenarios as a suite an app runs against its own table ([90d505a](https://github.com/ReventlessDev/reventless-core/commit/90d505a20502d15ae0b21d5030025a29e7e161c3))
+* **semantic:** a name, a person's name, text, a count, a probability, a month, a language ([93f3e9c](https://github.com/ReventlessDev/reventless-core/commit/93f3e9cb0a729f9f794db818e89fe110682c4850))
+* **semantic:** a recorded event is read by its shape, not its value rules ([f48e668](https://github.com/ReventlessDev/reventless-core/commit/f48e6683a5f39393fdd72a25bee1728658e89567))
+* **semantic:** a refused value says why, with its rule ([4d9cd1c](https://github.com/ReventlessDev/reventless-core/commit/4d9cd1c6d133568077ebcc2c718a6d74d5d26545))
+* **semantic:** a value type anyone may declare, its rules written as data ([7c3898a](https://github.com/ReventlessDev/reventless-core/commit/7c3898a7dd177230bea87cb56e372bf940bb3f9a))
+* **semantic:** an email, a phone number and a person's name are personal by their type ([8e25c80](https://github.com/ReventlessDev/reventless-core/commit/8e25c803cf9e516768def1dafcf8ec8a8eca7173))
+* **semantic:** only core makes a value type with core's names ([e902ac1](https://github.com/ReventlessDev/reventless-core/commit/e902ac17b7f76e54816f9415f41454c51baaf948))
+
+
 # 3.0.0-alpha.219 (2026-11-27)
 
 ### Features

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.46 (2026-11-29)
+
+### Features
+
+* **aws:** a refused command on AppSync carries its field and rule ([d2379bf](https://github.com/ReventlessDev/reventless-core/commit/d2379bf4a9473fc225ec11bdd4b026d3e2a6ad32))
+
+
 # 3.0.0-alpha.45 (2026-11-22)
 
 ### Features

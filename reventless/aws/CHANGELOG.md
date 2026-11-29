@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.452 (2026-11-29)
+
+### Features
+
+* **aws:** a refused command on AppSync carries its field and rule ([d2379bf](https://github.com/ReventlessDev/reventless-core/commit/d2379bf4a9473fc225ec11bdd4b026d3e2a6ad32))
+* **semantic:** a recorded event is read by its shape, not its value rules ([f48e668](https://github.com/ReventlessDev/reventless-core/commit/f48e6683a5f39393fdd72a25bee1728658e89567))
+
+
 # 3.0.0-alpha.451 (2026-11-27)
 
 ### Features

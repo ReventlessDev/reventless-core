@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.58 (2026-11-29)
+
+### Features
+
+* **registration:** a package's conformance suite counts in the lifecycle harvest of every plugin that lists it ([9b9d2c7](https://github.com/ReventlessDev/reventless-core/commit/9b9d2c7ca0ea9bf4356a977df0856d4d1866f0df))
+* **registration:** the package ships its scenarios as a suite an app runs against its own table ([90d505a](https://github.com/ReventlessDev/reventless-core/commit/90d505a20502d15ae0b21d5030025a29e7e161c3))
+
+
 # 1.0.0-alpha.57 (2026-11-27)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-hybrid-registration

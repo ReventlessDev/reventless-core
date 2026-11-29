@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.307 (2026-11-29)
+
+### Features
+
+* **gwt:** a decision test sends a command through its schema ([327e403](https://github.com/ReventlessDev/reventless-core/commit/327e403a031644623fac647ed3f8c4acdeb49d5f))
+
+
 # 1.0.0-alpha.306 (2026-11-27)
 
 ### Features

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.353 (2026-11-29)
+
+### Features
+
+* **platform:** publish each value type a plugin's fields are of ([12fe41a](https://github.com/ReventlessDev/reventless-core/commit/12fe41ad8b7eff6bc7427a0ba36c5ce6f1a4968b))
+* **semantic:** a refused value says why, with its rule ([4d9cd1c](https://github.com/ReventlessDev/reventless-core/commit/4d9cd1c6d133568077ebcc2c718a6d74d5d26545))
+
+
 # 3.0.0-alpha.352 (2026-11-27)
 
 ### Features
