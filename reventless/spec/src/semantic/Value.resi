@@ -56,6 +56,11 @@ let defId: S.Metadata.Id.t<def>
 /** The declared type a schema is of, read through an optional field's wrapper. */
 let defOf: S.t<unknown> => option<def>
 
+/** The attribute on a field's type that says it is a declared value whose base
+    is text: `@s.matches(SiteCode.schema) @reventless.text SiteCode.t`. The PPX
+    reads one file and cannot see the base in another, so codegen writes it. */
+let textAttribute: string
+
 /** What a declaration says: the type the base holds (`string`, `float` or
     `int`), the name, the base, the rules, a sample and the words by language. */
 module type Def = {

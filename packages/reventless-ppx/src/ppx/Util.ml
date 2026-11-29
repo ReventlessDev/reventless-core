@@ -219,6 +219,8 @@ let uploadable_module_of_type (ct : core_type) : string option =
    [type t = string], and guessing from the module name would admit [Money].
    Adding a transparent-string semantic means adding it here —
    [grep -l '^type t = string' reventless/spec/src/semantic/*.res] is the list.
+   A value an extension or an app declares is not listed: its field says it
+   is text with [@reventless.text], below.
 
    The flag says whether the module also exposes the [let schema] that sury-ppx
    resolves [X.t] to by convention. The four [false]s build their schema from a
@@ -233,12 +235,24 @@ let branded_string_modules = [
   "MemberRef", false; "StorageRef", false;
   "UploadableFile", false; "UploadableImage", false ]
 
-(* The module name a [<Module>.t] type refers to, qualified or not. *)
+(* The attribute codegen writes on a field's type when the type is a declared
+   value whose base is text: [@s.matches(SiteCode.schema) @reventless.text
+   SiteCode.t]. The ppx reads one file, and the [Value.Make] that says the base
+   is in another, so the field says it. *)
+let declared_text_attr = "reventless.text"
+
+let is_declared_text (ct : core_type) : bool =
+  List.exists (fun (a : attribute) -> String.equal a.attr_name.txt declared_text_attr)
+    ct.ptyp_attributes
+
+(* The module name a [<Module>.t] type refers to, qualified or not: one of
+   core's above, or a declared text value. *)
 let branded_string_module (ct : core_type) : string option =
+  let declared = is_declared_text ct in
   let module_of = function
     | Ldot (Lident m, "t")
     (* Qualified through the package namespace: [Reventless.DateTime.t]. *)
-    | Ldot (Ldot (_, m), "t") when List.mem_assoc m branded_string_modules -> Some m
+    | Ldot (Ldot (_, m), "t") when declared || List.mem_assoc m branded_string_modules -> Some m
     | _ -> None
   in
   match ct.ptyp_desc with
@@ -267,7 +281,7 @@ let schema_lident_of_type_lident (lid : Longident.t) : Longident.t option =
 let branded_string_schema_lident (ct : core_type) : Longident.t option =
   match branded_string_module ct, ct.ptyp_desc with
   | Some m, Ptyp_constr ({ txt; _ }, [])
-    when List.assoc_opt m branded_string_modules = Some true ->
+    when is_declared_text ct || List.assoc_opt m branded_string_modules = Some true ->
     schema_lident_of_type_lident txt
   | _ -> None
 

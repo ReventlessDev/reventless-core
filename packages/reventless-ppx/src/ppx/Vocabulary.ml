@@ -161,6 +161,9 @@ let all : entry list =
     e "issued" [ Field Command ]
       "The reference code the platform makes for this command: filled on write, never sent by a caller."
       [ "IssuedInference" ];
+    e "reventless.text" any_field
+      "On a field's type: a value type declared elsewhere whose base is text, so the passes treat it as core's text types."
+      [ "Util" ];
     e "sensitive" any_field "A value that must not be put into content a person receives."
       [ "SensitiveInference" ];
     e ~args:Optional ~ex:{|{subject: "memberId"}|} "pii" dcb_fields

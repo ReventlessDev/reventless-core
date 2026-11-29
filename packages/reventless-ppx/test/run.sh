@@ -793,6 +793,38 @@ type event =
 type error = unit
 EOF
 
+# A value the app declares, its base text: the ppx cannot see the base in the
+# other file, so the field says it with @reventless.text, as codegen writes it.
+# The markers then compose onto the value's schema, as for core's own types.
+cat > "$DCB/src/SiteCode.res" <<'EOF'
+include Reventless.Value.Make({
+  type t = string
+  let name = "siteCode"
+  let base = Reventless.ValueRule.Text
+  let rules: array<Reventless.ValueRule.rule> = [Pattern("^[A-Z]{2}-[0-9]{3}$")]
+  let sample = "AT-001"
+  let words = dict{"en": {Reventless.Semantic.one: "site code", other: "site codes"}}
+})
+EOF
+cat > "$DCB/src/StateChange/DeclaredText.res" <<'EOF'
+@@reventless.spec
+
+@schema
+type command =
+  | Open({@partitionTag siteCode: @s.matches(SiteCode.schema) @reventless.text SiteCode.t})
+  | Move({
+      @partitionTag moveId: string,
+      @crossPartition toSite: @s.matches(SiteCode.schema) @reventless.text SiteCode.t,
+    })
+  | Close({@partitionTag closeId: string, @crossPartition fromSite: @s.matches(SiteCode.schema) SiteCode.t})
+
+@schema
+type event = Opened({@partitionTag siteCode: @s.matches(SiteCode.schema) @reventless.text SiteCode.t})
+
+@schema
+type error = unit
+EOF
+
 # readConsistency: @@reventless.consistency(AlwaysStrong) build-time override
 cat > "$DCB/src/StateChange/ConsistencyStrong.res" <<'EOF'
 @@reventless.spec
@@ -2472,6 +2504,16 @@ assert_js_not_contains "$JS" 'crossPartition' "@crossPartition on ReferenceCode.
 assert_js_contains "$JS" 'voucherCode: s.m(DcbTag$Reventless.markPartition(ReferenceCode$Reventless.schema))' \
   "@partitionTag on ReferenceCode.t: the marker composes onto the code's schema"
 assert_js_not_contains "$JS" 'partitionTag' "@partitionTag on ReferenceCode.t: field attr stripped"
+
+echo ""
+echo "=== Test: a declared text value marked @reventless.text ==="
+JS="$DCB/src/StateChange/DeclaredText.res.mjs"
+assert_js_contains "$JS" 'siteCode: s.m(DcbTag$Reventless.markPartition(SiteCode$TestDcb.schema))' \
+  "@partitionTag on a declared text value: the marker composes onto the value's schema"
+assert_js_contains "$JS" 'toSite: s.m(DcbTag$Reventless.markCrossPartition(SiteCode$TestDcb.schema))' \
+  "@crossPartition on a declared text value: the marker composes onto the value's schema"
+assert_js_contains "$JS" 'fromSite: s.m(SiteCode$TestDcb.schema)' \
+  "without @reventless.text the ppx does not know the value is text"
 
 echo ""
 echo "=== Test: @dcbTag(\"key\") payload form — scalar and array<string> ==="

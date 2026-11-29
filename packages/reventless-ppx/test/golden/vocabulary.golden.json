@@ -326,6 +326,16 @@
       "readBy": [ "IssuedInference" ]
     },
     {
+      "name": "reventless.text",
+      "positions": [
+        "field.command", "field.event", "field.consumedEvent", "field.state",
+        "field.other"
+      ],
+      "args": "none",
+      "summary": "On a field's type: a value type declared elsewhere whose base is text, so the passes treat it as core's text types.",
+      "readBy": [ "Util" ]
+    },
+    {
       "name": "sensitive",
       "positions": [
         "field.command", "field.event", "field.consumedEvent", "field.state",

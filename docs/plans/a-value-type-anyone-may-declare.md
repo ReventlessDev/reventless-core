@@ -150,13 +150,19 @@ A functor in the pattern of `Quantity.Make`, in
   names or a rule that is a function is not in the interface, so an extension cannot call it.
   `Name.rules`, `Name.lineCheck` and `Language.canonical` are `Value.Core`'s. Test:
   `ValueMakeTest` (the compiled module exports no other maker; `Make` with a core name fails).
-- [ ] The PPX stops keeping its list. **Not done, blocked:** the PPX reads one file's syntax at a
-  time, so it cannot learn a functor's base from another module, and the sidecar is what the PPX
-  writes, not what it reads. Until the PPX can read a declaration from elsewhere,
-  `branded_string_modules` stays, and `SemanticBrandedStringsTest` keeps it in step with the
-  sources. A field of a declared text type is decoded with every rule through the explicit
-  `@s.matches(SiteCode.schema)` codegen writes; only the passes that tag or own a field by its
-  type do not see it as text. Needs a decision on how the PPX learns of declared types.
+- [x] The PPX learns declared text types ([VCD14](#decisions)). The PPX reads one file's syntax
+  at a time, so it cannot see a functor's base in another module. A field's type says it
+  instead: codegen writes `@s.matches(SiteCode.schema) @reventless.text SiteCode.t` for a value
+  whose base is text (`Value.textAttribute`). The PPX's `Util.branded_string_module` takes such
+  a type as text, as for core's own types: `@partitionTag` and `@crossPartition` compose onto
+  `SiteCode.schema` (tested), and every other pass that asks whether a field is text sees it as
+  text. The attribute is
+  in the PPX's vocabulary. `branded_string_modules` keeps core's own text types only, which a
+  hand-written field names without the attribute; `SemanticBrandedStringsTest` still checks it
+  against the sources, and now also that the PPX reads the attribute `Value.textAttribute`
+  names. Tests: the PPX's `test/run.sh` (a declared value with and without the attribute).
+  The tools' codegen writes the attribute for a text value; until it does, such a field is
+  decoded with every rule but its markers do not compose.
 
 ### VC6. Declared values on the platform entries
 
@@ -226,6 +232,7 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 | **VCD11** | The energy family is a trait package in core's repo, not part of `reventless/spec` | Only charging needs it; a package keeps it out of every other app, and it moves to an extension repo of its own when there is one |
 | **VCD12** | A meter reading that went back is refused between two readings, not by the type | One value cannot know its predecessor; the decision that holds both calls `delivered` |
 | **VCD13** | Core's seven types are made inside `Value.res`, and `Value.resi` leaves out the maker that may take core's names | ReScript has no package-private module: any maker a sibling file can call, an extension can call too. Moving seven short declarations is smaller than a token or a registry, and reversible |
+| **VCD14** | The PPX learns a declared text type from an attribute on the field's type, `@reventless.text`, that codegen writes; core's own text types stay on the PPX's list | Weighed: (a) the attribute: one file, no reading elsewhere, removed by deleting one line in the PPX and one in codegen; (b) a naming rule such as `SiteCode.text` for the type: changes every field's type and sury-ppx's schema name; (c) a registry file the PPX reads: the PPX then reads across files and a stale registry is a silent wrong; (d) only the hand list and a test: cannot list an app's own types. (a) is the smallest and reversible, so it is taken. Hand-written fields of core's types do not carry the attribute, so the list stays for them, kept by its test |
 
 ## Verification
 

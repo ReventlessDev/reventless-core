@@ -955,6 +955,8 @@ function schemaWith$6(extra) {
 
 let schema$6 = schemaWith$6([]);
 
+let textAttribute = "reventless.text";
+
 function Make(funarg) {
   let name = funarg.name;
   let base = funarg.base;
@@ -1293,6 +1295,7 @@ export {
   readNumber,
   defId,
   defOf,
+  textAttribute,
   Make,
   MakePersonal,
   Core,

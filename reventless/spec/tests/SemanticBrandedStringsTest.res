@@ -103,6 +103,13 @@ describe("Semantic.brandedStrings", () => {
     expect(computedFromPpx())->toEqual(computedFromSources())
   })
 
+  // A declared value is not on the list: its field says it is text, by the
+  // attribute codegen writes and the ppx reads.
+  testSync("the ppx reads the attribute a declared text value's field carries", () => {
+    let source = readFile(ppxUtil)
+    expect(source->String.includes(`let declared_text_attr = "${Value.textAttribute}"`))->toBe(true)
+  })
+
   testSync("every entry carries an id, and CalendarDate's is not derived from its name", () => {
     expect(Semantic.brandedStrings->Array.every(b => b.id != ""))->toBe(true)
     expect(

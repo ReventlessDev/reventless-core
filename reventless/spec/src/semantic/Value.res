@@ -284,6 +284,11 @@ let rec defOf = (schema: S.t<unknown>): option<def> =>
   | None => schema->Semantic.unwrapOptional->Option.flatMap(defOf)
   }
 
+/** The attribute on a field's type that says it is a declared value whose base
+    is text: `@s.matches(SiteCode.schema) @reventless.text SiteCode.t`. The PPX
+    reads one file and cannot see the base in another, so codegen writes it. */
+let textAttribute = "reventless.text"
+
 // ── The maker ────────────────────────────────────────────────────────────────
 
 /** What a declaration says: the type the base holds (`string`, `float` or
