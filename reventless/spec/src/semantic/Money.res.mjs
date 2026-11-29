@@ -89,7 +89,7 @@ let schema = Semantic$Reventless.mark(S.to(saidSchema, countedSchema, {
       currency: m.currency
     })
   }
-}), Semantic$Reventless.Id.money, undefined, undefined);
+}), Semantic$Reventless.Id.money, undefined, undefined, undefined);
 
 function make(amount, currency) {
   let scaled = amount * Math.pow(10.0, Currency$Reventless.exponent(currency));

@@ -40,8 +40,8 @@ describe("Name", () => {
       Some("name.empty"),
       Some("name.oneLine"),
       Some("name.control"),
-      Some("name.spaces"),
-      Some("name.spaces"),
+      Some("name.normalized"),
+      Some("name.normalized"),
       Some("name.tooLong"),
     ])
   )
@@ -126,7 +126,7 @@ describe("Count", () => {
   testSync("zero or more", () =>
     expect((Count.fromInt(0)->valueOf, Count.fromInt(-1)->ruleOf))->toEqual((
       Some(0),
-      Some("count.negative"),
+      Some("count.atLeast"),
     ))
   )
   testSync("a field may ask for more", () =>
@@ -142,7 +142,7 @@ describe("Count", () => {
     )->toEqual([true, true, false, false])
   )
   testSync("cannot be taken below zero", () =>
-    expect((Count.add(2, 3), Count.subtract(2, 3)->ruleOf))->toEqual((5, Some("count.negative")))
+    expect((Count.add(2, 3), Count.subtract(2, 3)->ruleOf))->toEqual((5, Some("count.atLeast")))
   )
 })
 
@@ -153,8 +153,8 @@ describe("Probability", () => {
     )->toEqual([
       None,
       None,
-      Some("probability.range"),
-      Some("probability.range"),
+      Some("probability.atMost"),
+      Some("probability.atLeast"),
       Some("probability.finite"),
     ])
   )
@@ -171,7 +171,12 @@ describe("YearMonth", () => {
       ["2026-03", "2026-13", "2026-3", "2026-03-01"]->Array.map(
         raw => YearMonth.fromString(raw)->ruleOf,
       ),
-    )->toEqual([None, Some("yearMonth.form"), Some("yearMonth.form"), Some("yearMonth.form")])
+    )->toEqual([
+      None,
+      Some("yearMonth.pattern"),
+      Some("yearMonth.pattern"),
+      Some("yearMonth.pattern"),
+    ])
   )
   testSync("a typed month", () =>
     expect(

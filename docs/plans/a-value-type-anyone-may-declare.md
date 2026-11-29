@@ -2,8 +2,8 @@
 
 **Date:** 2026-11-29<br/>
 **Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) built 2026-11-29, not yet
-released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) built;
-[VC5 and VC6](#steps) (the maker) not started;
+released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) and
+[VC5](#vc5-valuemake) (the maker, but for the PPX's list) built; [VC6](#steps) not started;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
 run.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
@@ -111,11 +111,43 @@ to decode is rebuilt from the events; a view's stored row is not covered by this
 
 ### VC5. `Value.Make`
 
-Not started. A functor in the pattern of `Quantity.Make`: a name, a base (text or number), rules
-as data (`Pattern`, `Length`, `Range`, `Whole`, `Codes`, `Normalize`, `Check`), a sample; the rules
-emitted into the JSON Schema. Core's own types of [VC1](#vc1-the-generic-types) move onto it. The
-PPX stops keeping its list: the passes that need to know a field is text read the functor's base
-from the sidecar.
+A functor in the pattern of `Quantity.Make`, in
+[`Value.res`](../../reventless/spec/src/semantic/Value.res), with the rules as data in
+[`ValueRule.res`](../../reventless/spec/src/semantic/ValueRule.res).
+
+- [x] `ValueRule`: the base (`Text`, `Number`, `Whole`; a whole number is a base, not a rule) and
+  the rules `Pattern`, `Length`, `Range`, `Codes`, `Normalize` (`Trim`, `CollapseSpaces`, `Upper`,
+  `Lower`, `LineEnds`, `Compose`) and `Check` (`Mod97`, `Luhn`, `GtinDigit`), each with its JSON
+  Schema keyword (`toJsonSchema`), and the three checksums.
+- [x] `Value.Make` (an extension's or an app's type, its rules all data), `Value.MakePersonal` (the
+  same, personal by nature) and `Value.MakeCore` (core's own, which may add a rule that cannot be
+  data and say its nature). Each gives `def`, `fromValue`, `fromValueWith`, `fromInput`,
+  `schema`, `schemaWith` (a field's own bound) and `sample`.
+- [x] `Value.declare` checks a declaration: a name in lower camel case and none of core's
+  (`Value.coreIds`) unless it is core's, rules that fit the base, each kind once, each rule's own
+  sense, and a sample of the base that the rules accept. A refused declaration fails where the
+  module is made.
+- [x] A refusal's rule id is the type's name and the rule: `siteCode.pattern`, `.normalized`,
+  `.empty`, `.tooShort`, `.tooLong`, `.codes`, `.check`, `.finite`, `.whole`, `.atLeast`,
+  `.atMost`. The reason names the type by its English words, never the value.
+- [x] The marker (`Semantic.t`) gains `rules?`, the type's and the field's; the JSON Schema states
+  them (`pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `enum`,
+  `x-reventless-normalize`, `x-reventless-check`), the tightest bound winning.
+  `Value.defOf(schema)` reads the declaration a field is of.
+- [x] Core's types of [VC1](#vc1-the-generic-types) are made with `Value.MakeCore`. Their rule ids
+  changed where a data rule took over: `name.spaces` is `name.normalized`, `count.negative` is
+  `count.atLeast`, `probability.range` is `.atLeast` or `.atMost`, `yearMonth.form` is
+  `yearMonth.pattern`. A stored `LongText` is now in its normal form too (`\n` line ends, trimmed).
+- [x] Tests: `ValueMakeTest` (each rule, the declaration's checks, the checksums, the keywords,
+  core's types and their registry words agree), `GenericValueTypesTest`, and
+  `SuryToJsonSchemaTest` in core for the emitted keywords.
+- [ ] The PPX stops keeping its list. **Not done, blocked:** the PPX reads one file's syntax at a
+  time, so it cannot learn a functor's base from another module, and the sidecar is what the PPX
+  writes, not what it reads. Until the PPX can read a declaration from elsewhere,
+  `branded_string_modules` stays, and `SemanticBrandedStringsTest` keeps it in step with the
+  sources. A field of a declared text type is decoded with every rule through the explicit
+  `@s.matches(SiteCode.schema)` codegen writes; only the passes that tag or own a field by its
+  type do not see it as text. Needs a decision on how the PPX learns of declared types.
 
 ### VC6. Declared values on the platform entries
 
@@ -138,6 +170,10 @@ field is written. `Email` and `Phone` first, each further type its own release.
 | **VCD4** | `PersonName` refuses only what is empty, too long or holds a control character | Any rule on letters or scripts refuses real people; a format character (a joiner) is part of some scripts and stays |
 | **VCD5** | Personal is not sensitive | A person's name is withheld from logs, but a message may greet them by it; only a contact detail is sensitive by its type, as before |
 | **VCD6** | `Language` checks the tag's form, not a list | Every well-formed BCP 47 tag is somebody's language; a list would refuse the ones it forgot |
+| **VCD7** | A recorded event is read without its value rules, by a counter around the decode | Decoding is synchronous, and every event path is in core; a second set of event schemas would double every schema an app has |
+| **VCD8** | A whole number is a base (`Whole`), not a rule | The base decides the field's type (`int`), so it cannot be one rule among others |
+| **VCD9** | A stored value in another normal form is refused, except for composed accents | The form is what the kit writes as a person types; two spellings of one accent are the same text, and refusing one refuses some keyboards |
+| **VCD10** | Only `Value.MakeCore` takes a rule that is a function | An extension's or an app's rules are all data, so the kit applies every one without new code |
 
 ## Verification
 

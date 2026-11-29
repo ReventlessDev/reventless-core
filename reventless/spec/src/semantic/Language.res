@@ -34,21 +34,35 @@ let canonical = (raw: string): option<string> =>
   | exception _ => None
   }
 
-/** Validate a tag in its stored form, saying which rule it breaks. */
-let fromString = (raw: string): result<t, Semantic.refusal> =>
-  switch canonical(raw) {
-  | Some(tag) if tag == raw => Ok(raw)
-  | Some(_) =>
-    Semantic.refuse(
-      ~rule=`${Semantic.Id.language}.case`,
-      "a language tag is written in its canonical case, as in de-AT",
-    )
-  | None =>
-    Semantic.refuse(
-      ~rule=`${Semantic.Id.language}.form`,
-      "a language is a BCP 47 tag, as in en or de-AT",
-    )
+module V = Value.MakeCore({
+  type t = t
+  let name = Semantic.Id.language
+  let base = ValueRule.Text
+  let rules = []
+  let sample = "en"
+  let words = dict{
+    "en": {Semantic.one: "language", other: "languages"},
+    "de": {one: "Sprache", other: "Sprachen"},
   }
+  let nature = None
+  // A tag's form is BCP 47's grammar, which is not one pattern.
+  let check = (raw: string): result<t, Semantic.refusal> =>
+    switch canonical(raw) {
+    | Some(tag) if tag == raw => Ok(raw)
+    | Some(_) =>
+      Semantic.refuse(
+        ~rule=`${name}.case`,
+        "a language tag is written in its canonical case, as in de-AT",
+      )
+    | None => Semantic.refuse(~rule=`${name}.form`, "a language is a BCP 47 tag, as in en or de-AT")
+    }
+})
+
+/** The declared type, as the platform publishes it. */
+let def = V.def
+
+/** Validate a tag in its stored form, saying which rule it breaks. */
+let fromString = V.fromValue
 
 /** Validate a tag as a person typed it: trimmed, `_` read as `-`, and put in
     its canonical case. */
@@ -59,8 +73,7 @@ let fromInput = (raw: string): result<t, Semantic.refusal> => {
 
 /** The sury schema for a language field. Write the field's type as
     `Reventless.Language.t` and sury-ppx resolves it. */
-let schema: S.t<t> =
-  S.string->Semantic.refinedBy(~id=Semantic.Id.language, ~check=fromString)
+let schema: S.t<t> = V.schema
 
 /** The language without its region or script: `de-AT` is `de`. */
 let base = (tag: t): t => tag->String.split("-")->Array.get(0)->Option.getOr(tag)

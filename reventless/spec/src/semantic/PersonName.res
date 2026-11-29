@@ -36,14 +36,29 @@ type t = string
 external unsafe: string => t = "%identity"
 external toString: t => string = "%identity"
 
+module V = Value.MakeCore({
+  type t = t
+  let name = Semantic.Id.personName
+  let base = ValueRule.Text
+  let rules = Name.rules
+  let sample = "Ada Example"
+  let words = dict{
+    "en": {Semantic.one: "person's name", other: "people's names"},
+    "de": {one: "Personenname", other: "Personennamen"},
+  }
+  let nature = Some(Semantic.Personal)
+  let check = Name.lineCheck(~id=name, ~what="a person's name", ...)
+})
+
+/** The declared type, as the platform publishes it. */
+let def = V.def
+
 /** Validate a person's name in its stored form, saying which rule it breaks. */
-let fromString = (raw: string): result<t, Semantic.refusal> =>
-  Name.check(~id=Semantic.Id.personName, ~what="a person's name", raw)
+let fromString = V.fromValue
 
 /** Validate a person's name as they typed it: normalized as `Name.fromInput`. */
-let fromInput = (raw: string): result<t, Semantic.refusal> => raw->Name.normalize->fromString
+let fromInput = V.fromInput
 
 /** The sury schema for a person's name. Write the field's type as
     `Reventless.PersonName.t` and sury-ppx resolves it. */
-let schema: S.t<t> =
-  S.string->Semantic.refinedBy(~id=Semantic.Id.personName, ~nature=Personal, ~check=fromString)
+let schema: S.t<t> = V.schema

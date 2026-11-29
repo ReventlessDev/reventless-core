@@ -69,9 +69,10 @@ type nature =
       (`@pii`) or the thing. */
   | Personal
 
-/** A field's semantic: the vocabulary id, plus its detail, and its nature
-    where the type has one. */
-type t = {id: string, payload: payload, nature?: nature}
+/** A field's semantic: the vocabulary id, plus its detail, its nature where
+    the type has one, and its rules where they are data (`Value.Make`): the
+    type's and the field's own, which the JSON Schema states. */
+type t = {id: string, payload: payload, nature?: nature, rules?: array<ValueRule.rule>}
 
 /** The semantic ids the framework defines. These strings are the wire vocabulary
     `x-reventless-semantic` carries, shared with the annotation path. */
@@ -157,7 +158,7 @@ module Id = {
 }
 
 /** A type's name as people say it in one language: for one value and for many. */
-type words = {one: string, other: string}
+type words = ValueRule.words = {one: string, other: string}
 
 /** One transparent-string semantic: a `semantic/` module whose `type t` is a
     bare `string`. */
@@ -441,14 +442,21 @@ let nonValueModules: array<string> = [
   "Semantic",
   "Stash",
   "Template",
+  // Make and rule types; a field's value is of a type made with them.
+  "Value",
+  "ValueRule",
 ]
 
 let semanticId: S.Metadata.Id.t<t> = S.Metadata.Id.make(~namespace="reventless", ~name="semantic")
 
 /** Mark a schema as carrying a semantic. */
-let mark = (schema: S.t<'a>, ~id: string, ~payload: payload=Plain, ~nature: option<nature>=?): S.t<
-  'a,
-> => schema->S.Metadata.set(~id=semanticId, {id, payload, ?nature})
+let mark = (
+  schema: S.t<'a>,
+  ~id: string,
+  ~payload: payload=Plain,
+  ~nature: option<nature>=?,
+  ~rules: option<array<ValueRule.rule>>=?,
+): S.t<'a> => schema->S.Metadata.set(~id=semanticId, {id, payload, ?nature, ?rules})
 
 /** Why a factory refused a value: the rule it broke, as an id a screen can
     translate (`name.empty`), and the reason in English. A reason never quotes
@@ -503,6 +511,7 @@ let refinedBy = (
   base: S.t<'a>,
   ~id: string,
   ~nature: option<nature>=?,
+  ~rules: option<array<ValueRule.rule>>=?,
   ~check: 'a => result<'a, refusal>,
 ): S.t<'a> =>
   base
@@ -513,7 +522,7 @@ let refinedBy = (
     | Error(r) => throwRefusal(r)
     }
   , ~error=`expected a valid ${id}`)
-  ->mark(~id, ~nature?)
+  ->mark(~id, ~nature?, ~rules?)
 
 /** `refinedBy` for a factory whose reason is a string: the rule is the
     semantic id. */

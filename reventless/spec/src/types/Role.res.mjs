@@ -9,7 +9,7 @@ import * as Semantic$Reventless from "../semantic/Semantic.res.mjs";
 let nameSchema = Semantic$Reventless.mark(Sury.string, Semantic$Reventless.Id.identity, {
   TAG: "IdentityOf",
   key: "role"
-}, undefined);
+}, undefined, undefined);
 
 let admin = "Admin";
 

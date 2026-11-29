@@ -25,37 +25,41 @@ type t = float
 external unsafe: float => t = "%identity"
 external toFloat: t => float = "%identity"
 
-/** Validate a number as a probability, saying which rule it breaks. */
-let fromFloat = (raw: float): result<t, Semantic.refusal> =>
-  if !Float.isFinite(raw) {
-    Semantic.refuse(~rule=`${Semantic.Id.probability}.finite`, "a probability is a finite number")
-  } else if raw < 0.0 || raw > 1.0 {
-    Semantic.refuse(
-      ~rule=`${Semantic.Id.probability}.range`,
-      "a probability runs from 0 to 1; a percentage divides by 100 first",
-    )
-  } else {
-    Ok(raw)
+module V = Value.MakeCore({
+  type t = t
+  let name = Semantic.Id.probability
+  let base = ValueRule.Number
+  let rules: array<ValueRule.rule> = [Range({min: 0.0, max: 1.0})]
+  let sample = 0.5
+  let words = dict{
+    "en": {Semantic.one: "probability", other: "probabilities"},
+    "de": {one: "Wahrscheinlichkeit", other: "Wahrscheinlichkeiten"},
   }
+  let nature = None
+  let check = v => Ok(v)
+})
+
+/** The declared type, as the platform publishes it. */
+let def = V.def
+
+/** Validate a number as a probability, saying which rule it breaks. */
+let fromFloat = V.fromValue
 
 /** Validate a probability as a person typed it: a decimal comma is a point, and
     a number with `%` is divided by 100. */
 let fromInput = (raw: string): result<t, Semantic.refusal> => {
-  let trimmed = raw->String.trim->String.replaceAll(",", ".")
-  let (number, scale) =
-    trimmed->String.endsWith("%")
-      ? (trimmed->String.slice(~start=0, ~end=String.length(trimmed) - 1)->String.trim, 100.0)
-      : (trimmed, 1.0)
-  switch /^[+-]?(\d+\.?\d*|\.\d+)$/->RegExp.test(number) ? number->Float.fromString : None {
-  | Some(n) => fromFloat(n /. scale)
-  | None => Semantic.refuse(~rule=`${Semantic.Id.probability}.number`, "a probability is a number")
-  }
+  let trimmed = raw->String.trim
+  trimmed->String.endsWith("%")
+    ? switch trimmed->String.slice(~start=0, ~end=String.length(trimmed) - 1)->Value.readNumber {
+      | Some(n) => fromFloat(n /. 100.0)
+      | None => V.fromInput(trimmed)
+      }
+    : V.fromInput(trimmed)
 }
 
 /** The sury schema for a probability field. Write the field's type as
     `Reventless.Probability.t` and sury-ppx resolves it. */
-let schema: S.t<t> =
-  S.float->Semantic.refinedBy(~id=Semantic.Id.probability, ~check=fromFloat)
+let schema: S.t<t> = V.schema
 
 /** Whether `p` is at least `threshold`. */
 let atLeast = (p: t, threshold: t): bool => p >= threshold

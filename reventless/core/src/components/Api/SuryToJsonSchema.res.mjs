@@ -9,6 +9,7 @@ import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Lifecycle$Reventless from "@reventlessdev/reventless-spec/src/types/Lifecycle.res.mjs";
 import * as Sensitive$Reventless from "@reventlessdev/reventless-spec/src/components/Sensitive.res.mjs";
+import * as ValueRule$Reventless from "@reventlessdev/reventless-spec/src/semantic/ValueRule.res.mjs";
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
 import * as ReferenceCode$Reventless from "@reventlessdev/reventless-spec/src/semantic/ReferenceCode.res.mjs";
 import * as SchemaType$ReventlessCore from "./SchemaType.res.mjs";
@@ -378,6 +379,9 @@ function withSemantic(fieldSchema, sem) {
   if (Primitive_object.equal(sem.nature, "Personal")) {
     obj["x-reventless-personal"] = true;
   }
+  ValueRule$Reventless.toJsonSchema(Stdlib_Option.getOr(sem.rules, [])).forEach(param => {
+    obj[param[0]] = param[1];
+  });
   let match = sem.payload;
   let exit = 0;
   if (typeof match === "object") {

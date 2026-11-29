@@ -338,6 +338,11 @@ and withSemantic = (fieldSchema: JSON.t, sem: Reventless.Semantic.t): JSON.t =>
     if sem.nature == Some(Personal) {
       obj->Dict.set("x-reventless-personal", JSON.Encode.bool(true))
     }
+    // Rules written as data, as JSON Schema's own keywords where it has them.
+    sem.rules
+    ->Option.getOr([])
+    ->Reventless.ValueRule.toJsonSchema
+    ->Array.forEach(((key, value)) => obj->Dict.set(key, value))
     switch sem.payload {
     | Plain => ()
     | ReferenceTo({entity, ?plugin, ?identity}) =>

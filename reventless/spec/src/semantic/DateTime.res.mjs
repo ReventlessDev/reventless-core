@@ -24,7 +24,7 @@ function fromString(raw) {
 
 let schema = Semantic$Reventless.refined(Sury.string, Semantic$Reventless.Id.dateTime, undefined, fromString);
 
-let string = Semantic$Reventless.mark(Sury.string, Semantic$Reventless.Id.dateTime, undefined, undefined);
+let string = Semantic$Reventless.mark(Sury.string, Semantic$Reventless.Id.dateTime, undefined, undefined, undefined);
 
 function isDateTime(fieldSchema) {
   return Semantic$Reventless.has(fieldSchema, Semantic$Reventless.Id.dateTime);

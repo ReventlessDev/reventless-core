@@ -35,36 +35,47 @@ external toString: t => string = "%identity"
 /** The bound of `schema`, in characters. */
 let defaultMaxLength = 4000
 
+module V = Value.MakeCore({
+  type t = t
+  let name = Semantic.Id.text
+  let base = ValueRule.Text
+  // The bound is the field's, so the type has none of its own.
+  let rules: array<ValueRule.rule> = [Normalize([LineEnds, Trim, Compose])]
+  let sample = "An example text."
+  let words = dict{
+    "en": {Semantic.one: "text", other: "texts"},
+    "de": {one: "Text", other: "Texte"},
+  }
+  let nature = None
+  let check = raw =>
+    raw->Semantic.hasControlCharacter(~allowLines=true)
+      ? Semantic.refuse(
+          ~rule=`${name}.control`,
+          "a text holds no control characters but line breaks and tabs",
+        )
+      : Ok(raw)
+})
+
+/** The declared type, as the platform publishes it. */
+let def = V.def
+
+let bound = (maxLength: int): array<ValueRule.rule> => [Length({max: maxLength})]
+
 /** Validate a text in its stored form against a bound, saying which rule it breaks. */
 let check = (~maxLength: int, raw: string): result<t, Semantic.refusal> =>
-  if raw->Semantic.hasControlCharacter(~allowLines=true) {
-    Semantic.refuse(
-      ~rule=`${Semantic.Id.text}.control`,
-      "a text holds no control characters but line breaks and tabs",
-    )
-  } else if raw->Semantic.characterCount > maxLength {
-    Semantic.refuse(
-      ~rule=`${Semantic.Id.text}.tooLong`,
-      `a text is at most ${maxLength->Int.toString} characters`,
-    )
-  } else {
-    Ok(raw)
-  }
-
-/** What a person typed, in the stored form: `\n` line ends, trimmed, accents composed. */
-let normalize = (raw: string): string =>
-  raw->String.normalize->String.replaceRegExp(/\r\n?/g, "\n")->String.trim
+  V.fromValueWith(bound(maxLength), raw)
 
 /** Validate a text in its stored form, against `schema`'s bound. */
 let fromString = (raw: string): result<t, Semantic.refusal> =>
   check(~maxLength=defaultMaxLength, raw)
 
-/** Validate a text as a person typed it, against `schema`'s bound. */
-let fromInput = (raw: string): result<t, Semantic.refusal> => raw->normalize->fromString
+/** Validate a text as a person typed it, against `schema`'s bound: `\n` line
+    ends, trimmed, accents composed. */
+let fromInput = (raw: string): result<t, Semantic.refusal> =>
+  raw->ValueRule.normalizeText([LineEnds, Trim, Compose])->fromString
 
 /** The sury schema for a text of at most `maxLength` characters. */
-let upTo = (maxLength: int): S.t<t> =>
-  S.string->Semantic.refinedBy(~id=Semantic.Id.text, ~check=raw => check(~maxLength, raw))
+let upTo = (maxLength: int): S.t<t> => V.schemaWith(bound(maxLength))
 
 /** The sury schema for a text of at most 4000 characters. Write the field's type
     as `Reventless.LongText.t` and sury-ppx resolves it. */

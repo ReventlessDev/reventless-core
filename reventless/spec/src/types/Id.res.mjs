@@ -18,7 +18,7 @@ function Make(K) {
   let schema$1 = Semantic$Reventless.mark(schema, Semantic$Reventless.Id.identity, {
     TAG: "IdentityOf",
     key: K.key
-  }, undefined);
+  }, undefined, undefined);
   return {
     schema: schema$1,
     make: prim => prim,

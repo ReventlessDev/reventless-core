@@ -446,17 +446,20 @@ let nonValueModules = [
   "Secrets",
   "Semantic",
   "Stash",
-  "Template"
+  "Template",
+  "Value",
+  "ValueRule"
 ];
 
 let semanticId = Sury.$Metadata_Id_make("reventless", "semantic");
 
-function mark(schema, id, payloadOpt, nature) {
+function mark(schema, id, payloadOpt, nature, rules) {
   let payload = payloadOpt !== undefined ? payloadOpt : "Plain";
   return Sury.$Metadata_set(schema, semanticId, {
     id: id,
     payload: payload,
-    nature: nature
+    nature: nature,
+    rules: rules
   });
 }
 
@@ -497,7 +500,7 @@ function readingRecorded(read) {
   return value;
 }
 
-function refinedBy(base, id, nature, check) {
+function refinedBy(base, id, nature, rules, check) {
   return mark(S.refine(base, value => {
     if (recordedReadings.contents > 0) {
       return true;
@@ -508,11 +511,11 @@ function refinedBy(base, id, nature, check) {
     } else {
       return throwRefusal(r._0);
     }
-  }, `expected a valid ` + id, undefined), id, undefined, nature);
+  }, `expected a valid ` + id, undefined), id, undefined, nature, rules);
 }
 
 function refined(base, id, nature, check) {
-  return refinedBy(base, id, nature, value => {
+  return refinedBy(base, id, nature, undefined, value => {
     let ok = check(value);
     if (ok.TAG === "Ok") {
       return ok;

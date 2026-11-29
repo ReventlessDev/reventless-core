@@ -63,7 +63,7 @@ let schema = Sury.$schema(s => ({
   lng: s.m(lngSchema)
 }));
 
-let schema$1 = Semantic$Reventless.mark(schema, Semantic$Reventless.Id.geoPoint, undefined, undefined);
+let schema$1 = Semantic$Reventless.mark(schema, Semantic$Reventless.Id.geoPoint, undefined, undefined, undefined);
 
 function make(lat, lng) {
   let match = validateLat(lat);

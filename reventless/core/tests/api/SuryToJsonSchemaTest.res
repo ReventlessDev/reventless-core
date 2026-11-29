@@ -207,6 +207,53 @@ describe("SuryToJsonSchema:", () => {
     )
   })
 
+  // A value type's rules are data, so the JSON Schema states them: the type's
+  // and a field's own bound, the tightest winning.
+  describe("deriveObjectSchema with a value type's rules:", () => {
+    let keyOf = (json, name, key) =>
+      getPropertyOf(json, name)->Option.flatMap(s => getProperty(s, key))
+    let json = SuryToJsonSchema.deriveObjectSchema(
+      S.schema(
+        s =>
+          {
+            "siteName": s.matches(Reventless.Name.schema),
+            "description": s.matches(S.option(Reventless.LongText.upTo(500))),
+            "seats": s.matches(Reventless.Count.between(1, 9)),
+            "month": s.matches(Reventless.YearMonth.schema),
+          },
+      )->S.castToUnknown,
+    )
+
+    testSync(
+      "a text's length, normal form and pattern",
+      () =>
+        expect((
+          keyOf(json, "siteName", "minLength"),
+          keyOf(json, "siteName", "maxLength"),
+          keyOf(json, "siteName", "x-reventless-normalize"),
+          keyOf(json, "description", "maxLength"),
+          keyOf(json, "month", "pattern"),
+        ))->toEqual((
+          Some(JSON.Encode.int(1)),
+          Some(JSON.Encode.int(200)),
+          Some(
+            JSON.Encode.array(["trim", "collapseSpaces", "compose"]->Array.map(JSON.Encode.string)),
+          ),
+          Some(JSON.Encode.int(500)),
+          Some(JSON.Encode.string("^\\d{4}-(0[1-9]|1[0-2])$")),
+        )),
+    )
+
+    testSync(
+      "a count's range, the field's bound tightening the type's",
+      () =>
+        expect((keyOf(json, "seats", "minimum"), keyOf(json, "seats", "maximum")))->toEqual((
+          Some(JSON.Encode.int(1)),
+          Some(JSON.Encode.int(9)),
+        )),
+    )
+  })
+
   describe("deriveObjectSchema with a sensitive field:", () => {
     let sensitiveOf = (json, name) =>
       getPropertyOf(json, name)->Option.flatMap(s => getProperty(s, "x-reventless-sensitive"))

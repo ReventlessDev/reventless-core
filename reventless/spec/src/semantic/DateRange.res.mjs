@@ -9,7 +9,7 @@ let schema = Sury.$schema(s => ({
   end: s.m(DateTime$Reventless.schema)
 }));
 
-let schema$1 = Semantic$Reventless.mark(schema, Semantic$Reventless.Id.dateRange, undefined, undefined);
+let schema$1 = Semantic$Reventless.mark(schema, Semantic$Reventless.Id.dateRange, undefined, undefined, undefined);
 
 function validate(range) {
   if (DateTime$Reventless.millis(range.start) > DateTime$Reventless.millis(range.end)) {

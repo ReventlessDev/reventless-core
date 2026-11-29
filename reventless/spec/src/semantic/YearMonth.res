@@ -23,16 +23,25 @@ type t = string
 external unsafe: string => t = "%identity"
 external toString: t => string = "%identity"
 
-let grammar = /^\d{4}-(0[1-9]|1[0-2])$/
+module V = Value.MakeCore({
+  type t = t
+  let name = Semantic.Id.yearMonth
+  let base = ValueRule.Text
+  let rules: array<ValueRule.rule> = [Pattern("^\\d{4}-(0[1-9]|1[0-2])$")]
+  let sample = "2024-01"
+  let words = dict{
+    "en": {Semantic.one: "month", other: "months"},
+    "de": {one: "Monat", other: "Monate"},
+  }
+  let nature = None
+  let check = v => Ok(v)
+})
+
+/** The declared type, as the platform publishes it. */
+let def = V.def
 
 /** Validate a month in its stored form, saying which rule it breaks. */
-let fromString = (raw: string): result<t, Semantic.refusal> =>
-  grammar->RegExp.test(raw)
-    ? Ok(raw)
-    : Semantic.refuse(
-        ~rule=`${Semantic.Id.yearMonth}.form`,
-        "a month is written YYYY-MM, as in 2026-03",
-      )
+let fromString = V.fromValue
 
 /** Validate a month as a person typed it: `/` between year and month,
     and a month of one digit. */
@@ -45,8 +54,7 @@ let fromInput = (raw: string): result<t, Semantic.refusal> =>
 
 /** The sury schema for a month field. Write the field's type as
     `Reventless.YearMonth.t` and sury-ppx resolves it. */
-let schema: S.t<t> =
-  S.string->Semantic.refinedBy(~id=Semantic.Id.yearMonth, ~check=fromString)
+let schema: S.t<t> = V.schema
 
 let parts = (m: t): (int, int) =>
   switch m->String.split("-")->Array.map(p => p->Int.fromString->Option.getOr(0)) {
