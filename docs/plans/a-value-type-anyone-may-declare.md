@@ -94,6 +94,15 @@ make that history unreadable.
   `CommandGeneratorRefusedResultTest` in `reventless/aws`, `AppSync_Resolver_FunctionsTest` in
   `rescript/pulumi-aws`. A client reads `extensions.field` locally and `errorInfo.field` on
   AppSync.
+- [x] The refusal comes from the aggregate the command is for. An aggregate Lambda may host
+  several aggregates, and its AppSync route tried each handler in turn and answered with the
+  first refusal, so with two aggregates sharing a command name the refusal could be the wrong
+  one's. The route now picks the aggregate from the mutation field
+  (`<plugin>_<aggregate>_<command>`, `CommandGeneratorEntryPoint_Ops.aggregateOfField`), as the
+  queue route picks it by its queue; only without such a field does it try each in turn.
+  `refusedResult` also takes the plain JS error a shell catches: before, it read only a
+  ReScript exception, so neither shell turned a refusal into the result. Test:
+  `AggregateAppSyncRoutingTest` in `reventless/aws`.
 - [x] Decision tests send a command through its schema ([VCD16](#decisions)): `whenCmdSent(c)`
   in `Decision_GWT` (both the slice and the aggregate form) encodes `c` without the rules, then
   decodes it as the platform decodes a caller's command, every value type's rule applied; a

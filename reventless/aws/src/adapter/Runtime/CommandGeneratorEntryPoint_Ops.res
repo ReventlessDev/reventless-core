@@ -43,8 +43,10 @@ let refusedResultKey = "__reventlessRefused"
     command: the message, `BAD_USER_INPUT`, the field and the rule, for the
     resolver to make the field error. A Lambda error carries only a message and
     a type, so the refusal is a result. `None` for any other failure, which
-    the shell throws as before. */
-let refusedResult = (e: exn): option<dict<JSON.t>> =>
+    the shell throws as before. `thrown` is what a shell caught: a JS error
+    there, an `exn` in ReScript. */
+let refusedResult = (thrown: 'a): option<dict<JSON.t>> => {
+  let e = thrown->JsExn.anyToExnInternal
   if ReventlessCore.Plugin_ResolverError.isCallerFault(e) {
     ReventlessCore.Plugin_ResolverError.refusedOf(e)->Option.map(({field, rule}) => {
       let message =
@@ -60,3 +62,28 @@ let refusedResult = (e: exn): option<dict<JSON.t>> =>
   } else {
     None
   }
+}
+
+/** The aggregate an AppSync command is for, among those a Lambda hosts, read
+    from its mutation field (`<plugin>_<aggregate>_<command>`, or
+    `<aggregate>_<command>`). Two aggregates may have a command of the same
+    name, so the field, not the first handler that decodes the command, says
+    which one runs it. The longest name wins when one ends another. `None` when
+    no field is given or none matches. */
+let aggregateOfField = (
+  ~aggregates: array<string>,
+  ~field: option<string>,
+  ~command: string,
+): option<string> =>
+  field->Option.flatMap(field =>
+    aggregates
+    ->Array.filter(name =>
+      field == `${name}_${command}` || field->String.endsWith(`_${name}_${command}`)
+    )
+    ->Array.reduce(None, (best, name) =>
+      switch best {
+      | Some(b) if String.length(b) >= String.length(name) => best
+      | _ => Some(name)
+      }
+    )
+  )

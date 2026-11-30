@@ -17,7 +17,7 @@ import {
 import { Make as eventLogOperationsMake } from "@reventlessdev/reventless-core/src/components/EventLog/EventLog_Operations.res.mjs";
 import { Make as aggregateCallbackMake } from "@reventlessdev/reventless-core/src/components/Aggregate/Aggregate_Callback.res.mjs";
 import { Make as commandTopicCallbackMake } from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic_Callback.res.mjs";
-import { makeCommandGenerator, refusedResult } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
+import { makeCommandGenerator, refusedResult, aggregateOfField } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
 import { commandOutcomeToJson, runInlineAndCollect } from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic_Helpers.res.mjs";
 import { handleQueueEvent, publishJsons as sqsPublishJsons } from "@reventlessdev/reventless-aws/src/adapter/CommandTopic/CommandTopicChannel_SQS_Runtime.res.mjs";
 // Typed cold-start core — EventLog storage-ops selection/wiring, compiler-checked
@@ -282,6 +282,57 @@ export async function buildHandlersForConfig(config, opts = {}) {
   return [cmdTopicHandlers, cmdGenHandlers];
 }
 
+// Route 1's dispatch. The mutation field names the aggregate
+// (`<plugin>_<aggregate>_<command>`), as a queue names it on Route 2, so only
+// that aggregate's handler runs the command: two aggregates in one Lambda may
+// have a command of the same name, and the first to decode it is not
+// necessarily the one it is for. Without a field that names a hosted
+// aggregate, each handler is tried in turn as before. A value type's refusal
+// is the answer either way. Exported for tests.
+export async function dispatchAppSyncCommand(cmdGenHandlers, event, context) {
+  const named = aggregateOfField(Object.keys(cmdGenHandlers), extractFieldName(event) ?? undefined, event.command);
+  const entries = named !== undefined
+    ? [[named, cmdGenHandlers[named]]]
+    : Object.entries(cmdGenHandlers);
+  const len = entries.length;
+  let i = 0;
+  let result = null;
+  let found = false;
+  while (i < len && !found) {
+    const [name, { handler: cmdGenHandler, comp, plugin }] = entries[i];
+    try {
+      // Route 1 carries its envelope on `event.meta` (AppSync direct invoke),
+      // not in an SQS record — and there is no send time or receive count on
+      // this path, so latency/retry fields stay absent rather than faked.
+      const r = await runEffect(cmdGenHandler(event, context), {
+        correlationId: event.meta?.correlationId,
+        causationId: event.meta?.causationId,
+        comp,
+        plugin,
+      });
+      log.debug("processed command via " + name, { comp: "CommandGenerator" });
+      result = r;
+      found = true;
+    } catch (e) {
+      // A value type refused a field of a command this handler decodes: the
+      // answer, not a reason to try the next handler.
+      const refused = refusedResult(e);
+      if (refused !== undefined) return refused;
+      if (named !== undefined) throw e;
+      log.debug("handler '" + name + "' threw, trying next", { comp: "CommandGenerator", detail: e && e.message ? e.message : String(e) });
+      i = i + 1;
+    }
+  }
+  if (!found) {
+    log.warn("no handler matched command", { comp: "CommandGenerator" });
+    return null;
+  }
+  // generateCommand returns a ReScript commandOutcome variant
+  // (Accepted/Rejected/Pending) compiled to a `{TAG, ...}` JS object. AppSync
+  // resolves the CommandResult union by `__typename` — convert to that shape.
+  return commandOutcomeToJson(result);
+}
+
 async function buildAllHandlers() {
   // Runtime extension seam: any registered out-of-tree extension gets its
   // onColdStart before a single handler is built, which is what makes the
@@ -308,43 +359,7 @@ export async function handler(event, context) {
       log.warn("plugin status gate rejected: " + rejection.errorCode, { comp: "CommandGenerator" });
       return rejection;
     }
-    const entries = Object.entries(cmdGenHandlers);
-    const len = entries.length;
-    let i = 0;
-    let result = null;
-    let found = false;
-    while (i < len && !found) {
-      const [name, { handler: cmdGenHandler, comp, plugin }] = entries[i];
-      try {
-        // Route 1 carries its envelope on `event.meta` (AppSync direct invoke),
-        // not in an SQS record — and there is no send time or receive count on
-        // this path, so latency/retry fields stay absent rather than faked.
-        const r = await runEffect(cmdGenHandler(event, context), {
-          correlationId: event.meta?.correlationId,
-          causationId: event.meta?.causationId,
-          comp,
-          plugin,
-        });
-        log.debug("processed command via " + name, { comp: "CommandGenerator" });
-        result = r;
-        found = true;
-      } catch (e) {
-        // A value type refused a field of a command this handler decodes: the
-        // answer, not a reason to try the next handler.
-        const refused = refusedResult(e);
-        if (refused !== undefined) return refused;
-        log.debug("handler '" + name + "' threw, trying next", { comp: "CommandGenerator", detail: e && e.message ? e.message : String(e) });
-        i = i + 1;
-      }
-    }
-    if (!found) {
-      log.warn("no handler matched command", { comp: "CommandGenerator" });
-      return null;
-    }
-    // generateCommand returns a ReScript commandOutcome variant
-    // (Accepted/Rejected/Pending) compiled to a `{TAG, ...}` JS object. AppSync
-    // resolves the CommandResult union by `__typename` — convert to that shape.
-    return commandOutcomeToJson(result);
+    return dispatchAppSyncCommand(cmdGenHandlers, event, context);
   }
 
   // Route 2: SQS CommandTopic events
