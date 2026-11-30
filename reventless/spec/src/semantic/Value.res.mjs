@@ -386,20 +386,16 @@ let name = Semantic$Reventless.Id.name;
 
 let sample = "Example";
 
+function toJson(v) {
+  return v;
+}
+
 let words = {
   en: {
     one: "name",
     other: "names"
-  },
-  de: {
-    one: "Name",
-    other: "Namen"
   }
 };
-
-function toJson(v) {
-  return v;
-}
 
 let what = whatOf(name, words);
 
@@ -460,22 +456,18 @@ let name$1 = Semantic$Reventless.Id.personName;
 
 let sample$1 = "Ada Example";
 
-let words$1 = {
-  en: {
-    one: "person's name",
-    other: "people's names"
-  },
-  de: {
-    one: "Personenname",
-    other: "Personennamen"
-  }
-};
-
 let nature = "Personal";
 
 function toJson$1(v) {
   return v;
 }
+
+let words$1 = {
+  en: {
+    one: "person's name",
+    other: "people's names"
+  }
+};
 
 let what$1 = whatOf(name$1, words$1);
 
@@ -545,20 +537,16 @@ let rules = [{
 
 let sample$2 = "An example text.";
 
+function toJson$2(v) {
+  return v;
+}
+
 let words$2 = {
   en: {
     one: "text",
     other: "texts"
-  },
-  de: {
-    one: "Text",
-    other: "Texte"
   }
 };
-
-function toJson$2(v) {
-  return v;
-}
 
 let what$2 = whatOf(name$2, words$2);
 
@@ -631,20 +619,16 @@ let rules$1 = [{
     min: 0.0
   }];
 
+function toJson$3(v) {
+  return v;
+}
+
 let words$3 = {
   en: {
     one: "count",
     other: "counts"
-  },
-  de: {
-    one: "Anzahl",
-    other: "Anzahlen"
   }
 };
-
-function toJson$3(v) {
-  return v;
-}
 
 let what$3 = whatOf(name$3, words$3);
 
@@ -713,20 +697,16 @@ let rules$2 = [{
     max: 1.0
   }];
 
+function toJson$4(v) {
+  return v;
+}
+
 let words$4 = {
   en: {
     one: "probability",
     other: "probabilities"
-  },
-  de: {
-    one: "Wahrscheinlichkeit",
-    other: "Wahrscheinlichkeiten"
   }
 };
-
-function toJson$4(v) {
-  return v;
-}
 
 let what$4 = whatOf(name$4, words$4);
 
@@ -792,20 +772,16 @@ let rules$3 = [{
 
 let sample$3 = "2024-01";
 
+function toJson$5(v) {
+  return v;
+}
+
 let words$5 = {
   en: {
     one: "month",
     other: "months"
-  },
-  de: {
-    one: "Monat",
-    other: "Monate"
   }
 };
-
-function toJson$5(v) {
-  return v;
-}
 
 let what$5 = whatOf(name$5, words$5);
 
@@ -871,20 +847,16 @@ let rules$4 = [];
 
 let sample$4 = "en";
 
+function toJson$6(v) {
+  return v;
+}
+
 let words$6 = {
   en: {
     one: "language",
     other: "languages"
-  },
-  de: {
-    one: "Sprache",
-    other: "Sprachen"
   }
 };
-
-function toJson$6(v) {
-  return v;
-}
 
 let what$6 = whatOf(name$6, words$6);
 
@@ -955,6 +927,16 @@ function schemaWith$6(extra) {
 
 let schema$6 = schemaWith$6([]);
 
+let all = [
+  def$1,
+  def$3,
+  def$5,
+  def$7,
+  def$9,
+  def$11,
+  def$13
+];
+
 let textAttribute = "reventless.text";
 
 function Make(funarg) {
@@ -962,7 +944,6 @@ function Make(funarg) {
   let base = funarg.base;
   let rules = funarg.rules;
   let sample = funarg.sample;
-  let words = funarg.words;
   let toJson = v => {
     switch (base) {
       case "Text" :
@@ -971,6 +952,9 @@ function Make(funarg) {
       case "Whole" :
         return v;
     }
+  };
+  let words = {
+    en: funarg.words
   };
   let what = whatOf(name, words);
   let sampleText;
@@ -1080,7 +1064,6 @@ function MakePersonal(funarg) {
   let base = funarg.base;
   let rules = funarg.rules;
   let sample = funarg.sample;
-  let words = funarg.words;
   let nature = "Personal";
   let toJson = v => {
     switch (base) {
@@ -1090,6 +1073,9 @@ function MakePersonal(funarg) {
       case "Whole" :
         return v;
     }
+  };
+  let words = {
+    en: funarg.words
   };
   let what = whatOf(name, words);
   let sampleText;
@@ -1282,7 +1268,8 @@ let Core = {
   Count: Core_Count,
   Probability: Core_Probability,
   YearMonth: Core_YearMonth,
-  Language: Core_Language
+  Language: Core_Language,
+  all: all
 };
 
 export {

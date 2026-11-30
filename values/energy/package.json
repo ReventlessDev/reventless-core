@@ -1,12 +1,13 @@
 {
   "name": "@reventlessdev/values-energy",
   "version": "1.0.0-alpha.1",
-  "description": "Energy and charging value types: the EVSE id, the charge point id and the meter reading, with their rules as data and their words",
+  "description": "Energy and charging value types: the EVSE id, the charge point id and the meter reading, with their rules as data, their English words in code and their other languages as catalogues",
   "license": "Apache-2.0",
   "files": [
     "src/**/*.res",
     "src/**/*.resi",
     "src/**/*.res.mjs",
+    "i18n/*.json",
     "rescript.json",
     "README.md"
   ],

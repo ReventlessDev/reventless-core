@@ -232,7 +232,9 @@ describe("the generic types' words", () => {
       Semantic.valueTypes->Array.find(v => v.moduleName == name)->Option.flatMap(v => v.words)
     }
   }
-  testSync("each has its words in English and German", () =>
+  // The registry holds the English; another language is core's catalogue's
+  // (`i18n/<lang>.json`), which `check:server-catalogues` keeps to it.
+  testSync("each has its words in English, and in English only", () =>
     expect(
       [
         "Name",
@@ -245,8 +247,7 @@ describe("the generic types' words", () => {
       ]->Array.filter(
         name =>
           switch wordsOf(name) {
-          | Some(words) =>
-            words->Dict.get("en")->Option.isNone || words->Dict.get("de")->Option.isNone
+          | Some(words) => words->Dict.keysToArray != ["en"]
           | None => true
           },
       ),

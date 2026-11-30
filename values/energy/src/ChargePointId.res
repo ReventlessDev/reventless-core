@@ -17,8 +17,5 @@ include Reventless.Value.Make({
     Pattern("^[A-Za-z0-9*_=:+|@.-]+$"),
   ]
   let sample = "VIE-NORTH-01"
-  let words = dict{
-    "en": {Reventless.Semantic.one: "charge point id", other: "charge point ids"},
-    "de": {one: "Ladestations-ID", other: "Ladestations-IDs"},
-  }
+  let words = {Reventless.Semantic.one: "charge point id", other: "charge point ids"}
 })

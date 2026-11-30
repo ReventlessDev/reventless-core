@@ -19,8 +19,5 @@ include Reventless.Value.Make({
     Pattern("^[A-Z]{2}\\*?[A-Z0-9]{3}\\*?E[A-Z0-9*]{1,30}$"),
   ]
   let sample = "AT*ABC*E1234*1"
-  let words = dict{
-    "en": {Reventless.Semantic.one: "EVSE id", other: "EVSE ids"},
-    "de": {one: "EVSE-ID", other: "EVSE-IDs"},
-  }
+  let words = {Reventless.Semantic.one: "EVSE id", other: "EVSE ids"}
 })

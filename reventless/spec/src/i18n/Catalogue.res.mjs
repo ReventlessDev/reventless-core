@@ -499,8 +499,8 @@ function pluginNameOf(structure) {
 
 let sourceLanguage = "en";
 
-function valueTypeKey(plugin, name) {
-  return plugin + `.valueType.` + name;
+function valueTypeKey(name) {
+  return `valueType.` + name;
 }
 
 function wordsText(w) {
@@ -511,38 +511,11 @@ function declaredValues(structure) {
   return Stdlib_Option.getOr(structure.values, []).filter(v => !Value$Reventless.coreIds.includes(v.name));
 }
 
-function wordsIn(plugin, structure, language) {
-  return Stdlib_Array.filterMap(declaredValues(structure), v => Stdlib_Option.map(Stdlib_Option.flatMap(v.words, w => w[language]), w => ({
-    key: valueTypeKey(plugin, v.name),
-    text: wordsText(w),
-    element: {
-      plugin: plugin,
-      identifier: v.name,
-      kind: "ValueTypeText"
-    }
-  })));
-}
-
-function wordLanguages(structure) {
-  return Array.from(new Set(declaredValues(structure).flatMap(v => Stdlib_Option.mapOr(v.words, [], prim => Object.keys(prim))).filter(l => l !== sourceLanguage)).values()).toSorted(Primitive_string.compare);
-}
-
-function fillBelow(existing, declared) {
-  let catalogue = Object.assign({}, existing);
-  let added = Stdlib_Array.filterMap(declared, param => {
-    let key = param.key;
-    let match = catalogue[key];
-    if (match !== undefined) {
-      return;
-    } else {
-      catalogue[key] = param.text;
-      return key;
-    }
-  });
-  return [
-    catalogue,
-    added
-  ];
+function valueTypeCatalogue(defs) {
+  return Object.fromEntries(defs.map(v => [
+    valueTypeKey(v.name),
+    Stdlib_Option.mapOr(Stdlib_Option.flatMap(v.words, w => w[sourceLanguage]), humanizeKey(undefined, v.name), wordsText)
+  ]));
 }
 
 function entries(plugin, structure) {
@@ -646,10 +619,11 @@ function entries(plugin, structure) {
       });
     });
   });
+  let words = valueTypeCatalogue(declaredValues(structure));
   declaredValues(structure).forEach(v => {
     out.push({
-      key: valueTypeKey(plugin, v.name),
-      text: Stdlib_Option.mapOr(Stdlib_Option.flatMap(v.words, w => w[sourceLanguage]), humanizeKey(undefined, v.name), wordsText),
+      key: valueTypeKey(v.name),
+      text: words[valueTypeKey(v.name)],
       element: {
         plugin: plugin,
         identifier: v.name,
@@ -847,9 +821,7 @@ export {
   valueTypeKey,
   wordsText,
   declaredValues,
-  wordsIn,
-  wordLanguages,
-  fillBelow,
+  valueTypeCatalogue,
   entries,
   merge,
   sortedObject,

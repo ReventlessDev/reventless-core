@@ -272,40 +272,53 @@ describe("a declared value type's words", () => {
     base: Text,
     rules: [Pattern("^[A-Z]{2}-[0-9]{3}$")],
     sample: JSON.Encode.string("AT-001"),
-    words: dict{
-      "en": {Semantic.one: "site code", other: "site codes"},
-      "de": {one: "Standortcode", other: "Standortcodes"},
-    },
+    words: dict{"en": {Semantic.one: "site code", other: "site codes"}},
   }
   let withValues = {...structure, values: [Name.def, siteCode]}
 
   testSync("a declared type gets a key in its English words; core's own get none", () =>
     expect(
       Catalogue.entries(~plugin="Ordering", withValues)
-      ->Array.filter(e => e.key->String.includes(".valueType."))
+      ->Array.filter(e => e.key->String.startsWith("valueType."))
       ->Array.map(e => (e.key, e.text)),
-    )->toEqual([
-      ("Ordering.valueType.siteCode", "{count, plural, one {site code} other {site codes}}"),
-    ])
+    )->toEqual([("valueType.siteCode", "{count, plural, one {site code} other {site codes}}")])
   )
 
-  testSync("its words in another language fill that catalogue below the app's own", () => {
-    expect(Catalogue.wordLanguages(withValues))->toEqual(["de"])
-    let declared = Catalogue.wordsIn(~plugin="Ordering", withValues, ~language="de")
-    let (fresh, added) = Catalogue.fillBelow(~existing=Dict.make(), declared)
-    let (kept, none) = Catalogue.fillBelow(
-      ~existing=dict{"Ordering.valueType.siteCode": "Standortkennung"},
-      declared,
-    )
-    expect((fresh, added, kept, none))->toEqual((
+  testSync("a package's English catalogue of its types is keyed by the type alone", () =>
+    expect(Catalogue.valueTypeCatalogue([siteCode, Name.def]))->toEqual(
       dict{
-        "Ordering.valueType.siteCode": "{count, plural, one {Standortcode} other {Standortcodes}}",
+        "valueType.siteCode": "{count, plural, one {site code} other {site codes}}",
+        "valueType.name": "{count, plural, one {name} other {names}}",
       },
-      ["Ordering.valueType.siteCode"],
-      dict{"Ordering.valueType.siteCode": "Standortkennung"},
-      [],
-    ))
-  })
+    )
+  )
+
+  testSync("each type's words parse, an apostrophe kept", () =>
+    expect(
+      Catalogue.valueTypeCatalogue(Value.Core.all)
+      ->Dict.valuesToArray
+      ->Array.map(
+        text =>
+          MessageFormat.parse(text)->Result.map(
+            m =>
+              m->MessageFormat.format(
+                ~locale="en",
+                ~values=dict{"count": MessageFormat.Number(2.0)},
+              ),
+          ),
+      ),
+    )->toEqual(
+      [
+        "names",
+        "people's names",
+        "texts",
+        "counts",
+        "probabilities",
+        "months",
+        "languages",
+      ]->Array.map(t => Ok(t)),
+    )
+  )
 
   testSync("the key's kind reads back from a lock", () =>
     expect(Catalogue.elementKindOfText("valueType"))->toEqual(Catalogue.ValueTypeText)

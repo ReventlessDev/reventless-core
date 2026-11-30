@@ -16,23 +16,15 @@ let rules = [
   }
 ];
 
-let words = {
-  en: {
-    one: "EVSE id",
-    other: "EVSE ids"
-  },
-  de: {
-    one: "EVSE-ID",
-    other: "EVSE-IDs"
-  }
-};
-
 let include = Value$Reventless.Make({
   name: "evseId",
   base: "Text",
   rules: rules,
   sample: "AT*ABC*E1234*1",
-  words: words
+  words: {
+    one: "EVSE id",
+    other: "EVSE ids"
+  }
 });
 
 let toJson = include.toJson;

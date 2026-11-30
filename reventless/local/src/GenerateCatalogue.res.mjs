@@ -368,43 +368,18 @@ async function runGenerate(param) {
   let catalogueAfter = Catalogue$Reventless.catalogueText(merged.catalogue);
   let lockAfter = Catalogue$Reventless.lockText(merged.locks);
   let changed = catalogueAfter !== catalogueBefore || lockAfter !== lockBefore;
-  let translations = Stdlib_Option.mapOr(named, [], param => {
-    let structure = param[1];
-    let plugin = param[0];
-    return Stdlib_Array.filterMap(Catalogue$Reventless.wordLanguages(structure), language => {
-      let path = Nodepath.join(i18nDir, language + `.json`);
-      let before = readOr(path, "{}");
-      let match = Catalogue$Reventless.fillBelow(Catalogue$Reventless.readCatalogue(before), Catalogue$Reventless.wordsIn(plugin, structure, language));
-      let added = match[1];
-      if (added.length === 0) {
-        return;
-      } else {
-        return [
-          path,
-          Catalogue$Reventless.catalogueText(match[0]),
-          added
-        ];
-      }
-    });
-  });
   report(merged).forEach(line => {
     console.log(line);
   });
-  translations.forEach(param => {
-    console.log(param[0] + `: the declared value types' words for ` + param[2].length.toString() + ` key(s), to be reviewed`);
-  });
   if (param.check) {
-    if (changed || translations.length !== 0) {
+    if (changed) {
       console.error(cataloguePath + ` is not current — run generate-catalogue.`);
       process.exit(1);
     }
     console.log(cataloguePath + ` is current.`);
-  } else if (changed || translations.length !== 0) {
+  } else if (changed) {
     Nodefs.mkdirSync(i18nDir, {
       recursive: true
-    });
-    translations.forEach(param => {
-      Nodefs.writeFileSync(param[0], param[1], "utf8");
     });
     Nodefs.writeFileSync(cataloguePath, catalogueAfter, "utf8");
     Nodefs.writeFileSync(lockPath, lockAfter, "utf8");

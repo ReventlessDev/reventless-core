@@ -444,6 +444,17 @@ switch await capabilities.text->Reventless.Text.compose(
 - **A package that sends** ships its English as `i18n/en.json`, for a deployment to
   list among its catalogue sources and a translator to work from;
   `pnpm run check:server-catalogues` keeps it the same as the code.
+- **A package that declares value types** does the same with their words. A
+  declaration gives its English only (`let words = {one: "meter reading", other:
+  "meter readings"}`); the package ships it as `i18n/en.json` under one key per
+  type, `valueType.<name>`, whose text is an ICU plural (`{count, plural, one
+  {meter reading} other {meter readings}}`). Another language is `i18n/<lang>.json`
+  beside it, and `i18n/<lang>.review.json` lists, sorted, the keys of it no person
+  has reviewed yet. Core's own types are in `@reventlessdev/reventless-spec`'s
+  `i18n/`. A deployment lists core's `i18n/` first, then each extension's, then
+  its plugins' and its own overrides, so an app rewords a type by giving the same
+  key; the check also keeps each other language to its English (no unknown key,
+  the same placeholders, a review list naming only keys its catalogue holds).
 
 ## Configuration
 

@@ -15,10 +15,7 @@ include Reventless.Value.Make({
   let base = Reventless.ValueRule.Number
   let rules: array<Reventless.ValueRule.rule> = [Range({min: 0.0})]
   let sample = 1228.3
-  let words = dict{
-    "en": {Reventless.Semantic.one: "meter reading", other: "meter readings"},
-    "de": {one: "Zählerstand", other: "Zählerstände"},
-  }
+  let words = {Reventless.Semantic.one: "meter reading", other: "meter readings"}
 })
 
 /** The energy between two readings of one register, in their unit. A later

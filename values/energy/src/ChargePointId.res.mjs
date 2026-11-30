@@ -18,23 +18,15 @@ let rules = [
   }
 ];
 
-let words = {
-  en: {
-    one: "charge point id",
-    other: "charge point ids"
-  },
-  de: {
-    one: "Ladestations-ID",
-    other: "Ladestations-IDs"
-  }
-};
-
 let include = Value$Reventless.Make({
   name: "chargePointId",
   base: "Text",
   rules: rules,
   sample: "VIE-NORTH-01",
-  words: words
+  words: {
+    one: "charge point id",
+    other: "charge point ids"
+  }
 });
 
 let toJson = include.toJson;

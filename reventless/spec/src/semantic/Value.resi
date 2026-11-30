@@ -6,7 +6,8 @@ a rule that is a function. Core's own types are made in `Core`; an extension or
 an app declares with `Make` or `MakePersonal`, whose rules are all data.
 */
 /** A declared value as the platform publishes it. The sample is in the base's
-    JSON form. `personal` is said only where it is true. */
+    JSON form. `words` holds the English only, under `en`; the other languages
+    are the catalogues'. `personal` is said only where it is true. */
 type def = {
   name: string,
   base: ValueRule.base,
@@ -62,14 +63,16 @@ let defOf: S.t<unknown> => option<def>
 let textAttribute: string
 
 /** What a declaration says: the type the base holds (`string`, `float` or
-    `int`), the name, the base, the rules, a sample and the words by language. */
+    `int`), the name, the base, the rules, a sample and its English words: one
+    value and many. Another language is a catalogue's, `valueType.<name>` in the
+    declaring package's `i18n/<lang>.json`, never code. */
 module type Def = {
   type t
   let name: string
   let base: ValueRule.base
   let rules: array<ValueRule.rule>
   let sample: t
-  let words: dict<ValueRule.words>
+  let words: ValueRule.words
 }
 
 /** What a maker gives. */
@@ -109,4 +112,6 @@ module Core: {
   module Probability: Made with type t = float
   module YearMonth: Made with type t = string
   module Language: Made with type t = string
+  /** The seven, as declared. */
+  let all: array<def>
 }

@@ -12,10 +12,7 @@ module SiteCode = Reventless.Value.Make({
   let base = Reventless.ValueRule.Text
   let rules: array<Reventless.ValueRule.rule> = [Pattern("^[A-Z]{2}-[0-9]{3}$")]
   let sample = "AT-001"
-  let words = dict{
-    "en": {Reventless.Semantic.one: "site code", other: "site codes"},
-    "de": {one: "Standortcode", other: "Standortcodes"},
-  }
+  let words = {Reventless.Semantic.one: "site code", other: "site codes"}
 })
 
 type state = bool

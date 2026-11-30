@@ -1,0 +1,9 @@
+[
+  "valueType.count",
+  "valueType.language",
+  "valueType.name",
+  "valueType.personName",
+  "valueType.probability",
+  "valueType.text",
+  "valueType.yearMonth"
+]

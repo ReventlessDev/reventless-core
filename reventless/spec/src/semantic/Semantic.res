@@ -179,8 +179,9 @@ type brandedString = {
       because a new scenario starts from it. For the modules without a derivable
       schema it is a value their schema accepts for any store or collection. */
   sample: string,
-  /** The type's name in words, by language (`en`, `de`). The German ones are
-      proposals until a reviewer of the catalogue has read them. */
+  /** The type's name in words, keyed by language and holding English only
+      (`en`): the text a reader sees with no catalogue. Another language is a
+      catalogue's, `valueType.<id>` in `reventless-spec`'s `i18n/<lang>.json`. */
   words?: dict<words>,
 }
 
@@ -257,50 +258,35 @@ let brandedStrings: array<brandedString> = [
     id: Id.name,
     hasDerivableSchema: true,
     sample: "Example",
-    words: dict{
-      "en": {one: "name", other: "names"},
-      "de": {one: "Name", other: "Namen"},
-    },
+    words: dict{"en": {one: "name", other: "names"}},
   },
   {
     moduleName: "PersonName",
     id: Id.personName,
     hasDerivableSchema: true,
     sample: "Ada Example",
-    words: dict{
-      "en": {one: "person's name", other: "people's names"},
-      "de": {one: "Personenname", other: "Personennamen"},
-    },
+    words: dict{"en": {one: "person's name", other: "people's names"}},
   },
   {
     moduleName: "LongText",
     id: Id.text,
     hasDerivableSchema: true,
     sample: "An example text.",
-    words: dict{
-      "en": {one: "text", other: "texts"},
-      "de": {one: "Text", other: "Texte"},
-    },
+    words: dict{"en": {one: "text", other: "texts"}},
   },
   {
     moduleName: "YearMonth",
     id: Id.yearMonth,
     hasDerivableSchema: true,
     sample: "2024-01",
-    words: dict{
-      "en": {one: "month", other: "months"},
-      "de": {one: "Monat", other: "Monate"},
-    },
+    words: dict{"en": {one: "month", other: "months"}},
   },
   {
     moduleName: "Language",
     id: Id.language,
     hasDerivableSchema: true,
     sample: "en",
-    words: dict{
-      "en": {one: "language", other: "languages"},
-      "de": {one: "Sprache", other: "Sprachen"},
-    },
+    words: dict{"en": {one: "language", other: "languages"}},
   },
 ]
 
@@ -389,20 +375,14 @@ let valueTypes: array<valueType> = [
     shape: Number({integer: true}),
     sample: "3",
     writer: "$value",
-    words: dict{
-      "en": {one: "count", other: "counts"},
-      "de": {one: "Anzahl", other: "Anzahlen"},
-    },
+    words: dict{"en": {one: "count", other: "counts"}},
   },
   {
     moduleName: "Probability",
     shape: Number({integer: false}),
     sample: "0.5",
     writer: "$value",
-    words: dict{
-      "en": {one: "probability", other: "probabilities"},
-      "de": {one: "Wahrscheinlichkeit", other: "Wahrscheinlichkeiten"},
-    },
+    words: dict{"en": {one: "probability", other: "probabilities"}},
   },
   // A number in the field's unit, whichever unit of the quantity it declares.
   {moduleName: "Energy", shape: Number({integer: false}), sample: "1.0", writer: "$value"},

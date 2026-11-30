@@ -1,7 +1,7 @@
 open JestGlobals
 
 // The energy and charging types: each rule refused by its id, what a person
-// types, the words in both languages, and the layer rule.
+// types, their English words, and the layer rule.
 
 module Semantic = Reventless.Semantic
 module Value = Reventless.Value
@@ -127,19 +127,21 @@ describe("MeterReading", () => {
 })
 
 describe("the family", () => {
-  testSync("each has its words in English and German", () =>
+  // The German is the package's `i18n/de.json`, which `check:server-catalogues`
+  // keeps to this English.
+  testSync("each has its words in English, and in English only", () =>
     expect(
       EnergyValues.all->Array.map(
         d => (
           d.name,
+          d.words->Option.mapOr([], Dict.keysToArray),
           d.words->Option.flatMap(w => w->Dict.get("en"))->Option.map(w => w.one),
-          d.words->Option.flatMap(w => w->Dict.get("de"))->Option.map(w => w.one),
         ),
       ),
     )->toEqual([
-      ("evseId", Some("EVSE id"), Some("EVSE-ID")),
-      ("chargePointId", Some("charge point id"), Some("Ladestations-ID")),
-      ("meterReading", Some("meter reading"), Some("Zählerstand")),
+      ("evseId", ["en"], Some("EVSE id")),
+      ("chargePointId", ["en"], Some("charge point id")),
+      ("meterReading", ["en"], Some("meter reading")),
     ])
   )
   testSync("none is personal, and none takes a name core ships", () =>

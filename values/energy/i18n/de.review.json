@@ -1,0 +1,5 @@
+[
+  "valueType.chargePointId",
+  "valueType.evseId",
+  "valueType.meterReading"
+]

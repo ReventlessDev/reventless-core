@@ -167,10 +167,6 @@ let brandedStrings = [
       en: {
         one: "name",
         other: "names"
-      },
-      de: {
-        one: "Name",
-        other: "Namen"
       }
     }
   },
@@ -183,10 +179,6 @@ let brandedStrings = [
       en: {
         one: "person's name",
         other: "people's names"
-      },
-      de: {
-        one: "Personenname",
-        other: "Personennamen"
       }
     }
   },
@@ -199,10 +191,6 @@ let brandedStrings = [
       en: {
         one: "text",
         other: "texts"
-      },
-      de: {
-        one: "Text",
-        other: "Texte"
       }
     }
   },
@@ -215,10 +203,6 @@ let brandedStrings = [
       en: {
         one: "month",
         other: "months"
-      },
-      de: {
-        one: "Monat",
-        other: "Monate"
       }
     }
   },
@@ -231,10 +215,6 @@ let brandedStrings = [
       en: {
         one: "language",
         other: "languages"
-      },
-      de: {
-        one: "Sprache",
-        other: "Sprachen"
       }
     }
   }
@@ -365,10 +345,6 @@ let valueTypes = [
       en: {
         one: "count",
         other: "counts"
-      },
-      de: {
-        one: "Anzahl",
-        other: "Anzahlen"
       }
     }
   },
@@ -384,10 +360,6 @@ let valueTypes = [
       en: {
         one: "probability",
         other: "probabilities"
-      },
-      de: {
-        one: "Wahrscheinlichkeit",
-        other: "Wahrscheinlichkeiten"
       }
     }
   },

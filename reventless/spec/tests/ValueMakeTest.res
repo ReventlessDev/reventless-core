@@ -24,7 +24,7 @@ module SiteCode = Value.Make({
     Normalize([Trim, Upper]),
   ]
   let sample = "AT-VIE-001"
-  let words = dict{"en": {Semantic.one: "site code", other: "site codes"}}
+  let words = {Semantic.one: "site code", other: "site codes"}
 })
 
 module Iban = Value.MakePersonal({
@@ -37,7 +37,7 @@ module Iban = Value.MakePersonal({
     Check(Mod97),
   ]
   let sample = "DE89370400440532013000"
-  let words = dict{"en": {Semantic.one: "IBAN", other: "IBANs"}}
+  let words = {Semantic.one: "IBAN", other: "IBANs"}
 })
 
 module Tariff = Value.Make({
@@ -46,7 +46,7 @@ module Tariff = Value.Make({
   let base = ValueRule.Text
   let rules: array<ValueRule.rule> = [Codes(["day", "night"])]
   let sample = "day"
-  let words = dict{"en": {Semantic.one: "tariff", other: "tariffs"}}
+  let words = {Semantic.one: "tariff", other: "tariffs"}
 })
 
 module Seats = Value.Make({
@@ -55,7 +55,7 @@ module Seats = Value.Make({
   let base = ValueRule.Whole
   let rules: array<ValueRule.rule> = [Range({min: 1.0, max: 9.0})]
   let sample = 4
-  let words = dict{"en": {Semantic.one: "seat count", other: "seat counts"}}
+  let words = {Semantic.one: "seat count", other: "seat counts"}
 })
 
 describe("Value.Make", () => {
@@ -211,6 +211,11 @@ describe("core's generic types are made in Value.Core", () => {
       ]->Array.filter(((moduleName, def)) => registered(moduleName) != def.words),
     )->toEqual([])
   )
+  testSync("each gives its words in English only; other languages are catalogues", () =>
+    expect(
+      Value.Core.all->Array.map(d => d.words->Option.mapOr([], Dict.keysToArray))->Array.flat,
+    )->toEqual(Array.make(~length=7, "en"))
+  )
   testSync("a person's name is personal by its declaration", () =>
     expect((PersonName.def.personal, Name.def.personal))->toEqual((Some(true), None))
   )
@@ -248,7 +253,7 @@ describe("only core makes a type with core's names", () => {
         let base = ValueRule.Whole
         let rules: array<ValueRule.rule> = []
         let sample = -1
-        let words = dict{"en": {Semantic.one: "count", other: "counts"}}
+        let words = {Semantic.one: "count", other: "counts"}
       })
       Some(Count.def.name)
     } catch {

@@ -160,9 +160,10 @@ type bakedManifestSelection = {
     acting as. */
 /** The languages a deployment offers its viewers and where its catalogues come from.
 
-    `sources` are directories holding one `<lang>.json` per language: each plugin's `i18n/`,
-    then the app's own overrides, a later source winning a key over an earlier one. A language
-    a source has no file for is skipped in that source. */
+    `sources` are directories holding one `<lang>.json` per language: core's `i18n/` (the
+    `reventless-spec` package's, its value types' words), each extension's, each plugin's, then
+    the app's own overrides, a later source winning a key over an earlier one. A language a
+    source has no file for is skipped in that source. */
 type i18n = {
   /** The language a viewer reads when nothing of theirs matches; joins `offered` if missing. */
   default: string,

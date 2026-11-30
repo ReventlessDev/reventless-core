@@ -1,7 +1,13 @@
 /**
 A value type anyone may declare: a name, a base, rules written as data, a
-sample and its words. Core's generic types are made with it, and so is an
-extension's or an app's own.
+sample and its English words. Core's generic types are made with it, and so is
+an extension's or an app's own.
+
+The words in code are English only, the text a deployment with no catalogue
+still shows. Every other language is a catalogue's: the package that declares
+the types ships `i18n/<lang>.json` under the key `valueType.<name>`
+(`Catalogue.valueTypeKey`), and a deployment lists it among its catalogue
+sources.
 
 The rules (`ValueRule.rule`) are data, so the JSON Schema states them and a form
 applies them as a person types. A refusal names the rule it broke
@@ -18,7 +24,7 @@ module SiteCode = Reventless.Value.Make({
   let base = Reventless.ValueRule.Text
   let rules = [Reventless.ValueRule.Pattern("^[A-Z]{2}-[A-Z]{3}-[0-9]{3}$"), Normalize([Trim, Upper])]
   let sample = "AT-VIE-001"
-  let words = dict{"en": {Reventless.Semantic.one: "site code", other: "site codes"}}
+  let words = {Reventless.Semantic.one: "site code", other: "site codes"}
 })
 // SiteCode.fromValue, SiteCode.fromInput, SiteCode.schema, SiteCode.def
 ```
@@ -26,7 +32,8 @@ module SiteCode = Reventless.Value.Make({
 open ValueRule
 
 /** A declared value as the platform publishes it. The sample is in the base's
-    JSON form. `personal` is said only where it is true. */
+    JSON form. `words` holds the English only, under `en`; the other languages
+    are the catalogues'. `personal` is said only where it is true. */
 @schema
 type def = {
   name: string,
@@ -292,14 +299,14 @@ let textAttribute = "reventless.text"
 // ── The maker ────────────────────────────────────────────────────────────────
 
 /** What a declaration says: the type the base holds (`string`, `float` or
-    `int`), the name, the base, the rules, a sample and the words by language. */
+    `int`), the name, the base, the rules, a sample and its English words. */
 module type Def = {
   type t
   let name: string
   let base: base
   let rules: array<rule>
   let sample: t
-  let words: dict<words>
+  let words: words
 }
 
 /** A declaration with what only core's own types say: a rule that cannot be
@@ -339,7 +346,9 @@ module Build = (D: Built) => {
     | Number | Whole => JSON.Number(v->Obj.magic)
     }
 
-  let what = whatOf(~name=D.name, ~words=Some(D.words))
+  // Published by language, as before; code gives the English only.
+  let words = dict{"en": D.words}
+  let what = whatOf(~name=D.name, ~words=Some(words))
   let sampleText = switch D.base {
   | Text => D.sample->Obj.magic
   | Number | Whole => D.sample->toJson->JSON.stringify
@@ -362,7 +371,7 @@ module Build = (D: Built) => {
       base: D.base,
       rules: D.rules,
       sample: toJson(D.sample),
-      words: D.words,
+      words,
       personal: ?(D.nature == Some(Semantic.Personal) ? Some(true) : None),
     }
     switch declareAs(~core=D.core, declared, ~check=_ =>
@@ -484,10 +493,7 @@ module Core = {
     let base = Text
     let rules = nameRules
     let sample = "Example"
-    let words = dict{
-      "en": {Semantic.one: "name", other: "names"},
-      "de": {one: "Name", other: "Namen"},
-    }
+    let words = {Semantic.one: "name", other: "names"}
     let nature = None
     let check = lineCheck(~id=name, ~what="a name", ...)
     let core = true
@@ -499,10 +505,7 @@ module Core = {
     let base = Text
     let rules = nameRules
     let sample = "Ada Example"
-    let words = dict{
-      "en": {Semantic.one: "person's name", other: "people's names"},
-      "de": {one: "Personenname", other: "Personennamen"},
-    }
+    let words = {Semantic.one: "person's name", other: "people's names"}
     let nature = Some(Semantic.Personal)
     let check = lineCheck(~id=name, ~what="a person's name", ...)
     let core = true
@@ -515,10 +518,7 @@ module Core = {
     // The bound is the field's, so the type has none of its own.
     let rules: array<rule> = [Normalize([LineEnds, Trim, Compose])]
     let sample = "An example text."
-    let words = dict{
-      "en": {Semantic.one: "text", other: "texts"},
-      "de": {one: "Text", other: "Texte"},
-    }
+    let words = {Semantic.one: "text", other: "texts"}
     let nature = None
     let check = raw =>
       raw->Semantic.hasControlCharacter(~allowLines=true)
@@ -536,10 +536,7 @@ module Core = {
     let base = Whole
     let rules: array<rule> = [Range({min: 0.0})]
     let sample = 3
-    let words = dict{
-      "en": {Semantic.one: "count", other: "counts"},
-      "de": {one: "Anzahl", other: "Anzahlen"},
-    }
+    let words = {Semantic.one: "count", other: "counts"}
     let nature = None
     let check = v => Ok(v)
     let core = true
@@ -551,10 +548,7 @@ module Core = {
     let base = Number
     let rules: array<rule> = [Range({min: 0.0, max: 1.0})]
     let sample = 0.5
-    let words = dict{
-      "en": {Semantic.one: "probability", other: "probabilities"},
-      "de": {one: "Wahrscheinlichkeit", other: "Wahrscheinlichkeiten"},
-    }
+    let words = {Semantic.one: "probability", other: "probabilities"}
     let nature = None
     let check = v => Ok(v)
     let core = true
@@ -566,10 +560,7 @@ module Core = {
     let base = Text
     let rules: array<rule> = [Pattern("^\\d{4}-(0[1-9]|1[0-2])$")]
     let sample = "2024-01"
-    let words = dict{
-      "en": {Semantic.one: "month", other: "months"},
-      "de": {one: "Monat", other: "Monate"},
-    }
+    let words = {Semantic.one: "month", other: "months"}
     let nature = None
     let check = v => Ok(v)
     let core = true
@@ -581,10 +572,7 @@ module Core = {
     let base = Text
     let rules = []
     let sample = "en"
-    let words = dict{
-      "en": {Semantic.one: "language", other: "languages"},
-      "de": {one: "Sprache", other: "Sprachen"},
-    }
+    let words = {Semantic.one: "language", other: "languages"}
     let nature = None
     // A tag's form is BCP 47's grammar, which is not one pattern.
     let check = (raw: string): result<t, Semantic.refusal> =>
@@ -600,4 +588,15 @@ module Core = {
       }
     let core = true
   })
+
+  /** The seven, as declared: what core's catalogue `i18n/en.json` is made from. */
+  let all: array<def> = [
+    Name.def,
+    PersonName.def,
+    LongText.def,
+    Count.def,
+    Probability.def,
+    YearMonth.def,
+    Language.def,
+  ]
 }

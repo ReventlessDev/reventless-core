@@ -10,23 +10,15 @@ let rules = [{
     min: 0.0
   }];
 
-let words = {
-  en: {
-    one: "meter reading",
-    other: "meter readings"
-  },
-  de: {
-    one: "Zählerstand",
-    other: "Zählerstände"
-  }
-};
-
 let include = Value$Reventless.Make({
   name: "meterReading",
   base: "Number",
   rules: rules,
   sample: 1228.3,
-  words: words
+  words: {
+    one: "meter reading",
+    other: "meter readings"
+  }
 });
 
 let fromValue = include.fromValue;

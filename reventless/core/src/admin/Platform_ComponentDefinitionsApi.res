@@ -55,8 +55,9 @@ let sdlTypes: array<string> = [
   `type Platform_QuantityOverTimeDef {\n  quantity: String!\n  seconds: Float!\n}`,
   `type Platform_QuantityDef {\n  name: String!\n  adds: Boolean!\n  units: [Platform_QuantityUnitDef!]!\n  overTime: Platform_QuantityOverTimeDef\n}`,
   // A value type the plugin's fields are of: its base, its rules as data and its
-  // words, so a page applies the rules and names the type. One rule per entry;
-  // `kind` says which of the other fields it fills.
+  // English words, so a page applies the rules and names the type; another
+  // language is the deployment's catalogue's, `valueType.<name>`. One rule per
+  // entry; `kind` says which of the other fields it fills.
   `type Platform_ValueRuleDef {\n  kind: String!\n  pattern: String\n  min: Float\n  max: Float\n  codes: [String!]\n  normalize: [String!]\n  check: String\n}`,
   `type Platform_ValueWordsDef {\n  language: String!\n  one: String!\n  other: String!\n}`,
   `type Platform_ValueDef {\n  name: String!\n  base: String!\n  rules: [Platform_ValueRuleDef!]!\n  sample: String!\n  words: [Platform_ValueWordsDef!]!\n  personal: Boolean!\n}`,

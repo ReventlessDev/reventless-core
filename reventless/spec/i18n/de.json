@@ -1,0 +1,9 @@
+{
+  "valueType.count": "{count, plural, one {Anzahl} other {Anzahlen}}",
+  "valueType.language": "{count, plural, one {Sprache} other {Sprachen}}",
+  "valueType.name": "{count, plural, one {Name} other {Namen}}",
+  "valueType.personName": "{count, plural, one {Personenname} other {Personennamen}}",
+  "valueType.probability": "{count, plural, one {Wahrscheinlichkeit} other {Wahrscheinlichkeiten}}",
+  "valueType.text": "{count, plural, one {Text} other {Texte}}",
+  "valueType.yearMonth": "{count, plural, one {Monat} other {Monate}}"
+}

@@ -1,0 +1,5 @@
+{
+  "valueType.chargePointId": "{count, plural, one {charge point id} other {charge point ids}}",
+  "valueType.evseId": "{count, plural, one {EVSE id} other {EVSE ids}}",
+  "valueType.meterReading": "{count, plural, one {meter reading} other {meter readings}}"
+}
