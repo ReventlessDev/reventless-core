@@ -1,6 +1,6 @@
 {
   "name": "@reventlessdev/values-energy",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0-alpha.1",
   "description": "Energy and charging value types: the EVSE id, the charge point id and the meter reading, with their rules as data and their words",
   "license": "Apache-2.0",
   "files": [
