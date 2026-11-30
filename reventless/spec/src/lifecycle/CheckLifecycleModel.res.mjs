@@ -264,14 +264,49 @@ function packagedSuiteDirs(pluginDir) {
   }
 }
 
+function readableInFull(s) {
+  return ![
+    s.given,
+    s.whenElements,
+    s.thenElements
+  ].flat().some(isOpaque);
+}
+
 function withoutRecordedTwice(corpora) {
-  let written = corpora.filter(c => Primitive_object.notequal(c.recorded, true)).map(c => c.component);
-  return corpora.filter(c => {
-    if (Primitive_object.notequal(c.recorded, true)) {
-      return true;
+  let isRecorded = c => Primitive_object.equal(c.recorded, true);
+  let recordings = corpora.filter(isRecorded);
+  let written = corpora.filter(c => !Primitive_object.equal(c.recorded, true));
+  let recordedInFull = (component, title) => recordings.filter(r => r.component === component).flatMap(r => r.scenarios).find(s => {
+    if (s.title === title) {
+      return readableInFull(s);
     } else {
-      return !written.includes(c.component);
+      return false;
     }
+  });
+  let writtenSays = (component, title) => written.some(w => {
+    if (w.component === component) {
+      return w.scenarios.some(s => s.title === title);
+    } else {
+      return false;
+    }
+  });
+  return Stdlib_Array.filterMap(corpora, c => {
+    if (Primitive_object.equal(c.recorded, true)) {
+      let rest = c.scenarios.filter(s => !writtenSays(c.component, s.title));
+      if (rest.length === 0) {
+        return;
+      }
+      let newrecord = {...c};
+      return newrecord.scenarios = rest, newrecord;
+    }
+    let newrecord$1 = {...c};
+    return newrecord$1.scenarios = c.scenarios.map(s => {
+      if (readableInFull(s)) {
+        return s;
+      } else {
+        return Stdlib_Option.getOr(recordedInFull(c.component, s.title), s);
+      }
+    }), newrecord$1;
   });
 }
 
@@ -1498,6 +1533,7 @@ export {
   readCorpus,
   filesUnder,
   packagedSuiteDirs,
+  readableInFull,
   withoutRecordedTwice,
   corpusDirs,
   gwtSources,

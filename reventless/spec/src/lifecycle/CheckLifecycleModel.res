@@ -360,11 +360,47 @@ let packagedSuiteDirs = (~pluginDir: string): array<string> =>
   | exception _ => []
   }
 
+/** Every step of the scenario named, none read as opaque. */
+let readableInFull = (s: scenario) =>
+  !([s.given, s.whenElements, s.thenElements]->Array.flat->Array.some(isOpaque))
+
 /** A run records the scenarios of a suite it includes beside the including file; where the PPX
-    already wrote that component's scenarios (a package's suite), the recording says them twice. */
+    already wrote that component's scenarios (a package's suite), the recording says them twice.
+    Each is said once, by whichever copy reads it better. The PPX's keeps the example values, but
+    reads a step that calls a helper (`register(~role=unknownRole(App.table))`) as opaque; the
+    recording names every command and event the run saw, without values. So a scenario the PPX
+    could not read in full is taken from the recording under the same title when that one reads
+    in full, and a recording keeps only the scenarios no written copy of its component says. */
 let withoutRecordedTwice = (corpora: array<corpus>): array<corpus> => {
-  let written = corpora->Array.filter(c => c.recorded != Some(true))->Array.map(c => c.component)
-  corpora->Array.filter(c => c.recorded != Some(true) || !(written->Array.includes(c.component)))
+  let isRecorded = (c: corpus) => c.recorded == Some(true)
+  let recordings = corpora->Array.filter(isRecorded)
+  let written = corpora->Array.filter(c => !isRecorded(c))
+  let recordedInFull = (~component, ~title) =>
+    recordings
+    ->Array.filter(r => r.component == component)
+    ->Array.flatMap(r => r.scenarios)
+    ->Array.find(s => s.title == title && readableInFull(s))
+  let writtenSays = (~component, ~title) =>
+    written->Array.some(w =>
+      w.component == component && w.scenarios->Array.some(s => s.title == title)
+    )
+  corpora->Array.filterMap(c =>
+    if isRecorded(c) {
+      switch c.scenarios->Array.filter(s => !writtenSays(~component=c.component, ~title=s.title)) {
+      | [] => None
+      | rest => Some({...c, scenarios: rest})
+      }
+    } else {
+      Some({
+        ...c,
+        scenarios: c.scenarios->Array.map(s =>
+          readableInFull(s)
+            ? s
+            : recordedInFull(~component=c.component, ~title=s.title)->Option.getOr(s)
+        ),
+      })
+    }
+  )
 }
 
 /** Where a plugin's scenarios are: its own `tests/`, and its listed packages' suites. */

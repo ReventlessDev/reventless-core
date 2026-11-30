@@ -605,30 +605,110 @@ describe("a recorded scenario sidecar", () => {
 })
 
 describe("a package's suite and the corpora a plugin reads", () => {
-  let corpus = (~component, ~recorded=?, path): Check.corpus => {
+  let corpus = (~component, ~recorded=?, ~scenarios=[], path): Check.corpus => {
     component,
     path,
-    scenarios: [],
+    scenarios,
     ?recorded,
   }
+  let step = (~opaque=false, ~values=[], name): Check.element =>
+    opaque ? {name, values, opaque: true} : {name, values}
+  let scenario = (~when_, ~then_, title): Check.scenario => {
+    title,
+    given: [],
+    whenElements: [when_],
+    thenElements: [then_],
+    thenValues: [],
+  }
+  let packaged = (~scenarios) =>
+    corpus(
+      ~component="Registrations",
+      ~scenarios,
+      "conformance/Registrations_Conformance_GWT.gwt.json",
+    )
+  let recording = (~scenarios) =>
+    corpus(
+      ~component="Registrations",
+      ~recorded=true,
+      ~scenarios,
+      "tests/Registration_Conformance_GWT.gwt.json",
+    )
+  let titlesByPath = corpora =>
+    corpora->Array.map((c: Check.corpus) => (c.path, c.scenarios->Array.map(s => s.title)))
 
-  testSync("a recording of a component the PPX wrote is dropped", () =>
+  testSync("a recording that says only what the PPX wrote is dropped", () =>
     expect(
       Check.withoutRecordedTwice([
-        corpus(~component="Registrations", "conformance/Registrations_Conformance_GWT.gwt.json"),
-        corpus(
-          ~component="Registrations",
-          ~recorded=true,
-          "tests/Registration_Conformance_GWT.gwt.json",
+        packaged(~scenarios=[scenario(~when_=step("Register"), ~then_=step("Requested"), "asks")]),
+        recording(~scenarios=[scenario(~when_=step("Register"), ~then_=step("Requested"), "asks")]),
+      ])->titlesByPath,
+    )->toEqual([("conformance/Registrations_Conformance_GWT.gwt.json", ["asks"])])
+  )
+
+  testSync("a scenario the PPX read as opaque is taken from the recording", () => {
+    let kept = Check.withoutRecordedTwice([
+      packaged(
+        ~scenarios=[
+          scenario(
+            ~when_=step(~opaque=true, "register(~role=unknownRole(App.table))"),
+            ~then_=step("NoEvent"),
+            "a role nobody knows records nothing",
+          ),
+          scenario(
+            ~when_=step(~values=[("email", JSON.Encode.string("a@b"))], "Register"),
+            ~then_=step("Requested"),
+            "asks",
+          ),
+        ],
+      ),
+      recording(
+        ~scenarios=[
+          scenario(
+            ~when_=step("Register"),
+            ~then_=step("NoEvent"),
+            "a role nobody knows records nothing",
+          ),
+          scenario(~when_=step("Register"), ~then_=step("Requested"), "asks"),
+        ],
+      ),
+    ])
+    expect(kept->Array.length)->toBe(1)
+    let scenarios = (kept->Array.getUnsafe(0)).scenarios
+    // The opaque one comes from the recording; the readable one keeps the PPX's values.
+    expect(scenarios->Array.map(s => (s.whenElements->Array.getUnsafe(0)).name))->toEqual([
+      "Register",
+      "Register",
+    ])
+    let readable = (scenarios->Array.getUnsafe(1)).whenElements->Array.getUnsafe(0)
+    expect(readable.values)->toEqual([("email", JSON.Encode.string("a@b"))])
+  })
+
+  testSync("a scenario only the recording says is kept in it", () =>
+    expect(
+      Check.withoutRecordedTwice([
+        packaged(~scenarios=[scenario(~when_=step("Register"), ~then_=step("Requested"), "asks")]),
+        recording(
+          ~scenarios=[
+            scenario(~when_=step("Register"), ~then_=step("Requested"), "asks"),
+            scenario(~when_=step("Withdraw"), ~then_=step("Withdrawn"), "the app's own"),
+          ],
         ),
-      ])->Array.map(c => c.path),
-    )->toEqual(["conformance/Registrations_Conformance_GWT.gwt.json"])
+      ])->titlesByPath,
+    )->toEqual([
+      ("conformance/Registrations_Conformance_GWT.gwt.json", ["asks"]),
+      ("tests/Registration_Conformance_GWT.gwt.json", ["the app's own"]),
+    ])
   )
 
   testSync("a recording with nothing else saying it is kept", () =>
     expect(
       Check.withoutRecordedTwice([
-        corpus(~component="Customer", ~recorded=true, "tests/Conformance_GWT.gwt.json"),
+        corpus(
+          ~component="Customer",
+          ~recorded=true,
+          ~scenarios=[scenario(~when_=step("Register"), ~then_=step("Registered"), "registers")],
+          "tests/Conformance_GWT.gwt.json",
+        ),
       ])->Array.length,
     )->toBe(1)
   )
