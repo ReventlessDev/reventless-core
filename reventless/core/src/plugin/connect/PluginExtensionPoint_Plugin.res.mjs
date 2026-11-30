@@ -6,6 +6,7 @@ import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
 import * as Id$Reventless from "@reventlessdev/reventless-spec/src/types/Id.res.mjs";
 import * as Primitive_int from "@rescript/runtime/lib/es6/Primitive_int.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Plugin$ReventlessCore from "../component/Plugin.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -50,7 +51,7 @@ function Make(Spec) {
     let exit = 0;
     let plugin$1;
     try {
-      plugin$1 = Message$ReventlessCore.decode(plugin, PluginsReadModelSpec$ReventlessCore.stateSchema);
+      plugin$1 = Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.decode(plugin, PluginsReadModelSpec$ReventlessCore.stateSchema));
       exit = 1;
     } catch (raw_err) {
       let err = Primitive_exceptions.internalToException(raw_err);

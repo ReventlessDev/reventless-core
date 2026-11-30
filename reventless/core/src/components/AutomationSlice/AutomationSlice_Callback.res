@@ -266,7 +266,9 @@ module Make = (
   /** A row's item and the key it was collected under, opened. */
   let openRow = async (~id, row: todoRow): opened => {
     let decode = (json, ~key) =>
-      switch json->Reventless.Util_Sury.fromJson(Spec.todoItemSchema) {
+      switch Reventless.Semantic.readingRecorded(() =>
+        json->Reventless.Util_Sury.fromJson(Spec.todoItemSchema)
+      ) {
       | item => Open({key, item})
       | exception exn =>
         Unopened(exn->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("unknown"))

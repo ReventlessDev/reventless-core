@@ -26,7 +26,7 @@ module Make = (
 
   // Each row the events change is logged, and handed to whoever listens.
   let onChange = ViewChange.reporter(~comp, ~view=Spec.name, ~stateToJson=state =>
-    state->Reventless.Util_Sury.toJson(Spec.stateSchema)
+    Reventless.Semantic.readingRecorded(() => state->Reventless.Util_Sury.toJson(Spec.stateSchema))
   )
 
   let eventsHandler = async (

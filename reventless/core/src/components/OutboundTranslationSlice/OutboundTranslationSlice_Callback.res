@@ -225,7 +225,9 @@ module Make = (
     ~row: todoRow,
     ~publishJsons: ReventlessInfra.CommandTopic.publishJsons,
   ) =>
-    switch row.item->Reventless.Util_Sury.fromJson(Spec.outboundItemSchema) {
+    switch Reventless.Semantic.readingRecorded(() =>
+      row.item->Reventless.Util_Sury.fromJson(Spec.outboundItemSchema)
+    ) {
     | item =>
       switch Translation.onExhausted(id, item, ~lastError=row.lastError) {
       | None => ()
@@ -440,7 +442,9 @@ module Make = (
           }
           None
         | Ok(itemJson) =>
-          try itemJson->Reventless.Util_Sury.fromJson(Spec.outboundItemSchema)->Some catch {
+          try Reventless.Semantic.readingRecorded(() =>
+            itemJson->Reventless.Util_Sury.fromJson(Spec.outboundItemSchema)
+          )->Some catch {
           | exn =>
             let errMsg =
               exn->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("unknown")

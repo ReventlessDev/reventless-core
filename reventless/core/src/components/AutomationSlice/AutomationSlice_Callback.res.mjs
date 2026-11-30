@@ -12,6 +12,7 @@ import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/P
 import * as Clock$Reventless from "@reventlessdev/reventless-spec/src/components/Clock.res.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -150,7 +151,7 @@ function Make(Spec) {
       let decode = (json, key) => {
         let item;
         try {
-          item = Util_Sury$Reventless.fromJson(json, Spec.todoItemSchema);
+          item = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, Spec.todoItemSchema));
         } catch (raw_exn) {
           let exn = Primitive_exceptions.internalToException(raw_exn);
           return {

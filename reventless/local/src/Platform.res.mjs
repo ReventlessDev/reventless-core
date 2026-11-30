@@ -17,6 +17,7 @@ import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.js";
 import * as Role$Reventless from "@reventlessdev/reventless-spec/src/types/Role.res.mjs";
 import * as Text$Reventless from "@reventlessdev/reventless-spec/src/i18n/Text.res.mjs";
 import * as Plugin$Reventless from "@reventlessdev/reventless-spec/src/components/Plugin.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as AnsiStyle$Reventless from "@reventlessdev/reventless-spec/src/AnsiStyle.res.mjs";
 import * as I18n$ReventlessLocal from "./I18n.res.mjs";
 import * as ReadModel$Reventless from "@reventlessdev/reventless-spec/src/components/ReadModel.res.mjs";
@@ -1531,7 +1532,7 @@ function MakeWithConfig(Config) {
         scanAll().forEach(json => {
           let state;
           try {
-            state = Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -1593,7 +1594,7 @@ function MakeWithConfig(Config) {
         scanAll().forEach(json => {
           let state;
           try {
-            state = Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -1642,7 +1643,7 @@ function MakeWithConfig(Config) {
       items.forEach(item => {
         let state;
         try {
-          state = Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema);
+          state = Semantic$Reventless.readingRecorded(() => Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema));
         } catch (exn) {
           return;
         }
@@ -1672,7 +1673,7 @@ function MakeWithConfig(Config) {
         return Stdlib_Array.findMap(scanAll(), json => {
           let state;
           try {
-            state = Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -1970,7 +1971,7 @@ function MakeWithConfig(Config) {
         return Stdlib_Array.filterMap(items, item => {
           let state;
           try {
-            state = Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -3416,7 +3417,7 @@ function Make($star) {
         scanAll().forEach(json => {
           let state;
           try {
-            state = Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -3478,7 +3479,7 @@ function Make($star) {
         scanAll().forEach(json => {
           let state;
           try {
-            state = Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -3527,7 +3528,7 @@ function Make($star) {
       items.forEach(item => {
         let state;
         try {
-          state = Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema);
+          state = Semantic$Reventless.readingRecorded(() => Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema));
         } catch (exn) {
           return;
         }
@@ -3557,7 +3558,7 @@ function Make($star) {
         return Stdlib_Array.findMap(scanAll(), json => {
           let state;
           try {
-            state = Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, PluginsReadModelSpec$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }
@@ -3842,7 +3843,7 @@ function Make($star) {
         return Stdlib_Array.filterMap(items, item => {
           let state;
           try {
-            state = Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema);
+            state = Semantic$Reventless.readingRecorded(() => Sury.parseOrThrow(item, UiFragments$ReventlessCore.stateSchema));
           } catch (exn) {
             return;
           }

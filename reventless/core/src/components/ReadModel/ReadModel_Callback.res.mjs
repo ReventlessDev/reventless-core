@@ -5,6 +5,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Effect$1 from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
@@ -22,7 +23,7 @@ function Make(ReadModelSpec) {
       subIdConfig: ReadModelSpec.subIdConfig
     })(Mappings);
     let comp = `ReadModel(` + ReadModelSpec.name + `)`;
-    let onChange = ViewChange$ReventlessCore.reporter(comp, ReadModelSpec.name, state => Util_Sury$Reventless.toJson(state, ReadModelSpec.stateSchema));
+    let onChange = ViewChange$ReventlessCore.reporter(comp, ReadModelSpec.name, state => Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, ReadModelSpec.stateSchema)));
     let handleJsonEvents = stream => Effect$1.flatMap(Stream.runCollect(stream), events => {
       let total = events.length.toString();
       return Stdlib_Array.reduce(events.map((json, idx) => {

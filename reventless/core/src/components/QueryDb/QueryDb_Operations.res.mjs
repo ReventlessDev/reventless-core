@@ -6,6 +6,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Effect from "effect/Effect";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Lifecycle$Reventless from "@reventlessdev/reventless-spec/src/types/Lifecycle.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
@@ -20,7 +21,7 @@ function Make(ReadModelSpec) {
     let decode = (id, stateJson) => {
       let state;
       try {
-        state = Message$ReventlessCore.decode(stateJson, ReadModelSpec.stateSchema);
+        state = Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.decode(stateJson, ReadModelSpec.stateSchema));
       } catch (raw_err) {
         let err = Primitive_exceptions.internalToException(raw_err);
         let errStr = Stdlib_Option.getOr(JSON.stringify(err), "unknown error");
@@ -101,8 +102,9 @@ function Make(ReadModelSpec) {
       TaggedUnion$Reventless.stampInto(ReadModelSpec.stateSchema, dict);
       reportUnstamped(dict);
     };
+    let encode = state => Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(state, ReadModelSpec.stateSchema));
     let save = async (id, state, saveMode, ttl) => {
-      let dict = Stdlib_JSON.Decode.object(Message$ReventlessCore.encode(state, ReadModelSpec.stateSchema));
+      let dict = Stdlib_JSON.Decode.object(Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(state, ReadModelSpec.stateSchema)));
       if (dict !== undefined) {
         dict["id"] = Message$ReventlessCore.encode(id, ReadModelSpec.Id.schema);
         injectSubId(dict, state);
@@ -130,7 +132,7 @@ function Make(ReadModelSpec) {
         let state = param[1];
         let id = param[0];
         return Stdlib_Result.flatMap(acc, batch => {
-          let dict = Stdlib_JSON.Decode.object(Message$ReventlessCore.encode(state, ReadModelSpec.stateSchema));
+          let dict = Stdlib_JSON.Decode.object(Semantic$Reventless.readingRecorded(() => Message$ReventlessCore.encode(state, ReadModelSpec.stateSchema)));
           if (dict !== undefined) {
             dict["id"] = Message$ReventlessCore.encode(id, ReadModelSpec.Id.schema);
             injectSubId(dict, state);
@@ -186,6 +188,7 @@ function Make(ReadModelSpec) {
       trailField: trailField,
       injectTrailDates: injectTrailDates,
       stampUnionMembers: stampUnionMembers,
+      encode: encode,
       save: save,
       saveBatch: saveBatch,
       count: count,

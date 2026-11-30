@@ -275,7 +275,9 @@ module Make = (
   let encodeState = (state: Decision.state): option<JSON.t> =>
     switch snapshotConfig {
     | Some({stateSchema}) =>
-      switch state->Reventless.Util_Sury.toJson(stateSchema) {
+      switch Reventless.Semantic.readingRecorded(() =>
+        state->Reventless.Util_Sury.toJson(stateSchema)
+      ) {
       | json => Some(json)
       | exception _ => None
       }
@@ -285,7 +287,9 @@ module Make = (
   let decodeState = (json: JSON.t): option<Decision.state> =>
     switch snapshotConfig {
     | Some({stateSchema}) =>
-      switch json->Reventless.Util_Sury.fromJson(stateSchema) {
+      switch Reventless.Semantic.readingRecorded(() =>
+        json->Reventless.Util_Sury.fromJson(stateSchema)
+      ) {
       | state => Some(state)
       | exception _ => None
       }

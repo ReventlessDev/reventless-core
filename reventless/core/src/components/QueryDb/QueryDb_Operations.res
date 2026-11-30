@@ -6,8 +6,12 @@ module type Ops = {
 
 module Make = (ReadModelSpec: Reventless.ReadModel.Spec, Ops: Ops) => {
   // Returns result<state, storageError> — decode errors are surfaced rather than silently dropped.
+  // A stored row is read by its shape, not its value rules, so a rule tightened
+  // after it was written still reads it.
   let decode = (id, stateJson) =>
-    switch stateJson->Message.decode(ReadModelSpec.stateSchema) {
+    switch Reventless.Semantic.readingRecorded(() =>
+      stateJson->Message.decode(ReadModelSpec.stateSchema)
+    ) {
     | state => Ok(state)
     | exception err =>
       let errStr = err->JSON.stringifyAny->Option.getOr("unknown error")
@@ -128,8 +132,12 @@ module Make = (ReadModelSpec: Reventless.ReadModel.Spec, Ops: Ops) => {
     reportUnstamped(dict)
   }
 
+  // A row is derived from recorded events, so it is written by its shape too.
+  let encode = state =>
+    Reventless.Semantic.readingRecorded(() => state->Message.encode(ReadModelSpec.stateSchema))
+
   let save = async (id, state, saveMode, ttl) =>
-    switch state->Message.encode(ReadModelSpec.stateSchema)->JSON.Decode.object {
+    switch encode(state)->JSON.Decode.object {
     | Some(dict) =>
       dict->Dict.set("id", id->Message.encode(ReadModelSpec.Id.schema))
       injectSubId(dict, state)
@@ -146,7 +154,7 @@ module Make = (ReadModelSpec: Reventless.ReadModel.Spec, Ops: Ops) => {
   let saveBatch = async states => {
     let batchResult = states->Array.reduce(Ok([]), (acc, (id, state, ttl)) =>
       acc->Result.flatMap(batch =>
-        switch state->Message.encode(ReadModelSpec.stateSchema)->JSON.Decode.object {
+        switch encode(state)->JSON.Decode.object {
         | Some(dict) =>
           dict->Dict.set("id", id->Message.encode(ReadModelSpec.Id.schema))
           injectSubId(dict, state)

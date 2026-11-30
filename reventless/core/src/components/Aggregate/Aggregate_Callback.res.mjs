@@ -12,6 +12,7 @@ import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.js";
 import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components/Owner.res.mjs";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Lru$ReventlessCore from "../../util/Lru.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -152,9 +153,10 @@ function Make(Spec) {
       if (snapshotConfig === undefined) {
         return;
       }
+      let stateSchema = snapshotConfig.stateSchema;
       let json;
       try {
-        json = Util_Sury$Reventless.toJson(state, snapshotConfig.stateSchema);
+        json = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, stateSchema));
       } catch (exn) {
         return;
       }
@@ -164,9 +166,10 @@ function Make(Spec) {
       if (snapshotConfig === undefined) {
         return;
       }
+      let stateSchema = snapshotConfig.stateSchema;
       let state;
       try {
-        state = Util_Sury$Reventless.fromJson(json, snapshotConfig.stateSchema);
+        state = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(json, stateSchema));
       } catch (exn) {
         return;
       }

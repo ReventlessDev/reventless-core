@@ -14,7 +14,9 @@ module Make = (
 
   // Each row the events change is logged, and handed to whoever listens.
   let onChange = ViewChange.reporter(~comp, ~view=ReadModelSpec.name, ~stateToJson=state =>
-    state->Reventless.Util_Sury.toJson(ReadModelSpec.stateSchema)
+    Reventless.Semantic.readingRecorded(() =>
+      state->Reventless.Util_Sury.toJson(ReadModelSpec.stateSchema)
+    )
   )
 
   let handleJsonEvents: EventCollector.jsonEventsHandler = stream =>

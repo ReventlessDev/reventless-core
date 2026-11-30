@@ -133,8 +133,15 @@ refuse what was recorded.
   holds 0: the command path refuses it, every event path reads it, a wrong shape is still
   refused, and the rules apply again after a reading that failed.
 
-Stored state is not an event and is still read with its rules. An aggregate's snapshot that fails
-to decode is rebuilt from the events; a view's stored row is not covered by this step.
+- [x] Stored state is read and written by its shape too, since it is derived from recorded events:
+  a view's row (`QueryDb_Operations` decodes and encodes it for the local and Postgres stores;
+  the deployed Lambdas handle rows as JSON and decode none), the state an update hands to
+  `Projection.rewriteAction` and back, the row a change report encodes, a projection target's
+  state, an aggregate's snapshot, an automation's or outbound translation's stored item, and
+  the platform's own plugin and UI fragment rows. The GraphQL read side passes rows through
+  without decoding them. Test: `StoredRowReadTest`, a view field tightened to
+  `Count.atLeast(1)` whose stored row holds 0: the row loads, an update reads it, rewrites
+  its trail and stores it, and the rule still refuses the value as input.
 
 ### VC5. `Value.Make`
 

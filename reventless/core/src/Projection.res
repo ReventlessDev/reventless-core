@@ -128,9 +128,14 @@ let rewriteAction = (action: action<'id, 'state>, ~at: string, stateSchema: S.t<
     action->rewriteActionWith(
       ~overlays,
       ~at,
-      ~toDict=state => state->Reventless.Util_Sury.toJson(stateSchema)->JSON.Decode.object,
+      ~toDict=state =>
+        Reventless.Semantic.readingRecorded(() =>
+          state->Reventless.Util_Sury.toJson(stateSchema)
+        )->JSON.Decode.object,
       ~fromDict=stateDict =>
-        stateDict->JSON.Encode.object->Reventless.Util_Sury.fromJson(stateSchema),
+        Reventless.Semantic.readingRecorded(() =>
+          stateDict->JSON.Encode.object->Reventless.Util_Sury.fromJson(stateSchema)
+        ),
     )
   }
 
@@ -156,9 +161,14 @@ let rewriteTrail = (action: action<'id, 'state>, ~at: string, stateSchema: S.t<'
     action->rewriteActionWith(
       ~overlays,
       ~at,
-      ~toDict=state => state->Reventless.Util_Sury.toJson(stateSchema)->JSON.Decode.object,
+      ~toDict=state =>
+        Reventless.Semantic.readingRecorded(() =>
+          state->Reventless.Util_Sury.toJson(stateSchema)
+        )->JSON.Decode.object,
       ~fromDict=stateDict =>
-        stateDict->JSON.Encode.object->Reventless.Util_Sury.fromJson(stateSchema),
+        Reventless.Semantic.readingRecorded(() =>
+          stateDict->JSON.Encode.object->Reventless.Util_Sury.fromJson(stateSchema)
+        ),
     )
   }
 

@@ -11,6 +11,7 @@ import * as Effect$1 from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/Pii.res.mjs";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
@@ -82,7 +83,7 @@ function Make(RuntimeEnvironment) {
             name: Spec.name
           }, opts);
           let comp = `StateViewSlice(` + Spec.name + `)`;
-          let onChange = ViewChange$ReventlessCore.reporter(comp, Spec.name, state => Util_Sury$Reventless.toJson(state, Spec.stateSchema));
+          let onChange = ViewChange$ReventlessCore.reporter(comp, Spec.name, state => Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, Spec.stateSchema)));
           let jsonEventsHandler = stream => Effect$1.flatMap(Effect$1.tap(Stream.runCollect(stream), events => {
             if (Pii$Reventless.needsPrepare(events)) {
               return Effect$1.promise(() => Pii$Reventless.prepareOrThrow(events));

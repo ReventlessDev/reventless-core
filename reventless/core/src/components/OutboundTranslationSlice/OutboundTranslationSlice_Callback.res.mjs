@@ -10,6 +10,7 @@ import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/Pii.res.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -98,7 +99,7 @@ function Make(Spec) {
     let announceAbandonment = async (id, row, publishJsons) => {
       let item;
       try {
-        item = Util_Sury$Reventless.fromJson(row.item, Spec.outboundItemSchema);
+        item = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(row.item, Spec.outboundItemSchema));
       } catch (exn) {
         return Effect.runSync(EffectLogger$ReventlessCore.logError(`OutboundTranslationSlice(` + Spec.name + `)`, undefined, Stdlib_Option.map(row.source, EffectLogger$ReventlessCore.idsOfSource), `retries exhausted for ` + id + `, and its item could not be decoded to announce it`));
       }
@@ -251,8 +252,9 @@ function Make(Spec) {
           }
           let item;
           if (opened.TAG === "Ok") {
+            let itemJson = opened._0;
             try {
-              item = Primitive_option.some(Util_Sury$Reventless.fromJson(opened._0, Spec.outboundItemSchema));
+              item = Primitive_option.some(Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(itemJson, Spec.outboundItemSchema)));
             } catch (raw_exn) {
               let exn = Primitive_exceptions.internalToException(raw_exn);
               let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), "unknown");

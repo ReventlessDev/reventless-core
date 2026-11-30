@@ -2097,8 +2097,11 @@ module MakeWithConfig = (
         switch Bus.getQueryDbScan(pluginQueryDbName) {
         | Some(scanAll) =>
           scanAll()->Array.forEach(json =>
-            switch json->Reventless.Util_Sury.fromJson(
-              ReventlessCore.PluginsReadModelSpec.stateSchema,
+            switch Reventless.Semantic.readingRecorded(
+              () =>
+                json->Reventless.Util_Sury.fromJson(
+                  ReventlessCore.PluginsReadModelSpec.stateSchema,
+                ),
             ) {
             | state => statusByName->Dict.set(state.name, state.status)
             | exception _ => ()
@@ -2186,8 +2189,8 @@ module MakeWithConfig = (
         switch Bus.getQueryDbScan(pluginQueryDbName) {
         | Some(scanAll) =>
           scanAll()->Array.forEach(json =>
-            switch json->Reventless.Util_Sury.fromJson(
-              ReventlessCore.PluginsReadModelSpec.stateSchema,
+            switch Reventless.Semantic.readingRecorded(() =>
+              json->Reventless.Util_Sury.fromJson(ReventlessCore.PluginsReadModelSpec.stateSchema)
             ) {
             | state =>
               let id = state.name ++ "@" ++ state.version
@@ -2263,7 +2266,9 @@ module MakeWithConfig = (
       // mixed store never surfaces duplicates (mirrors Platform_UIFragments_Lambda.res).
       let latestByName = Dict.make()
       items->Array.forEach(item =>
-        switch item->S.parseOrThrow(~to=ReventlessCore.UiFragments.stateSchema) {
+        switch Reventless.Semantic.readingRecorded(
+          () => item->S.parseOrThrow(~to=ReventlessCore.UiFragments.stateSchema),
+        ) {
         | state =>
           let name = ReventlessCore.Plugin.name(state.pluginId)
           let version = ReventlessCore.Plugin.version(state.pluginId)
@@ -2313,8 +2318,8 @@ module MakeWithConfig = (
       switch Bus.getQueryDbScan(pluginQueryDbName) {
       | Some(scanAll) =>
         scanAll()->Array.findMap(json =>
-          switch json->Reventless.Util_Sury.fromJson(
-            ReventlessCore.PluginsReadModelSpec.stateSchema,
+          switch Reventless.Semantic.readingRecorded(() =>
+            json->Reventless.Util_Sury.fromJson(ReventlessCore.PluginsReadModelSpec.stateSchema)
           ) {
           | state if state.name == pluginName => Some(state.version)
           | _ => None
@@ -2808,7 +2813,9 @@ module MakeWithConfig = (
         }
         items
         ->Array.filterMap(item =>
-          switch item->S.parseOrThrow(~to=ReventlessCore.UiFragments.stateSchema) {
+          switch Reventless.Semantic.readingRecorded(
+            () => item->S.parseOrThrow(~to=ReventlessCore.UiFragments.stateSchema),
+          ) {
           | state => Some(ReventlessCore.Platform_UIFragmentsApi.encodeUIFragmentEntry(state))
           | exception _ => None
           }

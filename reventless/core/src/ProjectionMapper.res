@@ -12,8 +12,11 @@ module MakeGenericTargetFromStateTarget = (StateTarget: StateTarget): (
 ) => {
   let name = StateTarget.name
   type t = StateTarget.state
-  let decode = json => json->Message.decode(StateTarget.stateSchema)
-  let encode = value => value->Message.encode(StateTarget.stateSchema)
+  // A stored state, read by its shape.
+  let decode = json =>
+    Reventless.Semantic.readingRecorded(() => json->Message.decode(StateTarget.stateSchema))
+  let encode = value =>
+    Reventless.Semantic.readingRecorded(() => value->Message.encode(StateTarget.stateSchema))
 }
 
 module Make = (

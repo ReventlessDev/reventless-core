@@ -11,6 +11,7 @@ import * as Belt_SetString from "@rescript/runtime/lib/es6/Belt_SetString.js";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Lifecycle$Reventless from "@reventlessdev/reventless-spec/src/types/Lifecycle.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
@@ -173,7 +174,7 @@ function rewriteActionWith(action, overlays, toDict, fromDict, at) {
 function rewriteAction(action, at, stateSchema) {
   let overlays = overlaysFor(stateSchema);
   if (overlays !== undefined) {
-    return rewriteActionWith(action, overlays, state => Stdlib_JSON.Decode.object(Util_Sury$Reventless.toJson(state, stateSchema)), stateDict => Util_Sury$Reventless.fromJson(stateDict, stateSchema), at);
+    return rewriteActionWith(action, overlays, state => Stdlib_JSON.Decode.object(Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, stateSchema))), stateDict => Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(stateDict, stateSchema)), at);
   } else {
     return action;
   }
@@ -194,7 +195,7 @@ function trailOverlays(stateSchema) {
 function rewriteTrail(action, at, stateSchema) {
   let overlays = trailOverlays(stateSchema);
   if (overlays !== undefined) {
-    return rewriteActionWith(action, overlays, state => Stdlib_JSON.Decode.object(Util_Sury$Reventless.toJson(state, stateSchema)), stateDict => Util_Sury$Reventless.fromJson(stateDict, stateSchema), at);
+    return rewriteActionWith(action, overlays, state => Stdlib_JSON.Decode.object(Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, stateSchema))), stateDict => Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(stateDict, stateSchema)), at);
   } else {
     return action;
   }
