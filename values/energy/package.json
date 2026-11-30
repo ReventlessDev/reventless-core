@@ -1,6 +1,6 @@
 {
-  "name": "@reventlessdev/trait-energy",
-  "version": "1.0.0-alpha.1",
+  "name": "@reventlessdev/values-energy",
+  "version": "1.0.0-alpha.0",
   "description": "Energy and charging value types: the EVSE id, the charge point id and the meter reading, with their rules as data and their words",
   "license": "Apache-2.0",
   "files": [
@@ -15,7 +15,7 @@
     "start": "rescript watch",
     "clean": "rescript clean",
     "rebuild": "pnpm run clean && pnpm run build",
-    "test": "cd ../.. && pnpm run test:file traits/energy"
+    "test": "cd ../.. && pnpm run test:file values/energy"
   },
   "dependencies": {
     "@reventlessdev/reventless-spec": "workspace:*",
@@ -35,6 +35,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ReventlessDev/reventless-core.git",
-    "directory": "traits/energy"
+    "directory": "values/energy"
   }
 }

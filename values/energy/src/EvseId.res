@@ -6,8 +6,8 @@ trimmed and put in capitals first.
 
 @example
 ```rescript
-@schema type charger = {evseId: @s.matches(TraitEnergy.EvseId.schema) string}
-TraitEnergy.EvseId.fromInput(" at*abc*e1234*1 ") // Ok("AT*ABC*E1234*1")
+@schema type charger = {evseId: @s.matches(ValuesEnergy.EvseId.schema) string}
+ValuesEnergy.EvseId.fromInput(" at*abc*e1234*1 ") // Ok("AT*ABC*E1234*1")
 ```
 */
 include Reventless.Value.Make({

@@ -6,8 +6,9 @@ released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) an
 [VC5](#vc5-valuemake) (the maker, the PPX's reading of declared text types) and
 [VC6](#vc6-declared-values-on-the-platform-entries) (published values) built, not yet released;
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
-run; [VC8](#vc8-the-energy-and-charging-types) (the energy trait) built, not yet released, its
-German words awaiting review.<br/>
+run; [VC8](#vc8-the-energy-and-charging-types) (the energy types) built, released as
+`@reventlessdev/trait-energy` and moved 2026-11-30 to `values/energy` as
+`@reventlessdev/values-energy`, not yet released under that name, its German words awaiting review.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
 holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
 **Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.
@@ -36,7 +37,7 @@ The steps are **VC1 to VC8**. **VC** stands for *value types, core*. **VCD** are
 | VC5 | `Value.Make`, with rules as data, emitted into the JSON Schema; the PPX stops keeping its own list | M |
 | VC6 | Each declared value in a `values` list on the platform entries, beside `quantities` | S–M |
 | VC7 | `Email` and `Phone` become abstract, then the other text types one at a time | M |
-| VC8 | A trait package of energy and charging types, `EvseId`, `ChargePointId`, `MeterReading`, made with `Value.Make` | S–M |
+| VC8 | A package of energy and charging types, a type family in `values/`, `EvseId`, `ChargePointId`, `MeterReading`, made with `Value.Make` | S–M |
 
 [VC1 to VC3](#steps) are released together as one alpha; [VC4 to VC6](#steps) as another. The two
 groups are independent. [VC4](#vc4-a-recorded-event-is-read-by-its-shape) comes first in its group:
@@ -210,13 +211,20 @@ field is written. `Email` and `Phone` first, each further type its own release.
 ### VC8. The energy and charging types
 
 The first family made outside core's own types, with the maker of
-[VC5](#vc5-valuemake): a package in [`traits/`](../../traits) beside the address-geocoding trait,
-since its rules are industry standards with no customer in them. It adds types and words and
-cannot change core's: `Value.Make` refuses a name core ships, and its rules are all data.
+[VC5](#vc5-valuemake): a package in [`values/`](../../values), since its rules are industry
+standards with no customer in them. It adds types and words and cannot change core's:
+`Value.Make` refuses a name core ships, and its rules are all data.
 
-- [x] `traits/energy` (`@reventlessdev/trait-energy`, namespace `TraitEnergy`), wired into the
-  workspace as the other traits are; its tests are a jest project of their own (`trait-energy`),
-  built by the root `pnpm run build` and selected in CI when the package changes.
+It is a semantic type family, the first level of reuse, and not a domain trait
+([VCD11](#decisions)). A trait in [`traits/`](../../traits) brings rules a host must keep, a
+contract the host binds, a conformance suite and a scaffold to graft; this package brings value
+types and one function on two readings, nothing a host binds or grafts.
+
+- [x] `values/energy` (`@reventlessdev/values-energy`, namespace `ValuesEnergy`), wired into the
+  workspace, the build and the release as the traits are, and left out of `check:traits`; its
+  tests are a jest project of their own (`values-energy`), built by the root `pnpm run build`
+  and selected in CI when the package changes. First released as `@reventlessdev/trait-energy`
+  from `traits/energy` (namespace `TraitEnergy`); moved 2026-11-30.
 
   | Type | Base | Rules | Words (en / de) |
   |---|---|---|---|
@@ -249,7 +257,7 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
 | **VCD8** | A whole number is a base (`Whole`), not a rule | The base decides the field's type (`int`), so it cannot be one rule among others |
 | **VCD9** | A stored value in another normal form is refused, except for composed accents | The form is what a screen writes as a person types; two spellings of one accent are the same text, and refusing one refuses some keyboards |
 | **VCD10** | Only core's own maker takes a rule that is a function | An extension's or an app's rules are all data, so any client applies every one without new code |
-| **VCD11** | The energy family is a trait package in core's repo, not part of `reventless/spec` | Only charging needs it; a package keeps it out of every other app, and it moves to an extension repo of its own when there is one |
+| **VCD11** | The energy family is a type family on the first level of reuse, a package in `values/` of core's repo, not part of `reventless/spec` and not a trait | Only charging needs it; a package keeps it out of every other app, and it moves to an extension repo of its own when there is one. It holds value types and their words only: no rules a host keeps, no contract a host binds, no conformance suite, nothing grafted, so it is not a trait. First placed in `traits/` as `trait-energy`; moved 2026-11-30 |
 | **VCD12** | A meter reading that went back is refused between two readings, not by the type | One value cannot know its predecessor; the decision that holds both calls `delivered` |
 | **VCD13** | Core's seven types are made inside `Value.res`, and `Value.resi` leaves out the maker that may take core's names | ReScript has no package-private module: any maker a sibling file can call, an extension can call too. Moving seven short declarations is smaller than a token or a registry, and reversible |
 | **VCD14** | The PPX learns a declared text type from an attribute on the field's type, `@reventless.text`, that codegen writes; core's own text types stay on the PPX's list | Some PPX passes write code onto a field that works only when its value is a string at runtime. A DCB tag (`@partitionTag`, `@crossPartition`, auto-tagging in a slice folder) is an index key, `@displayName` joins the values, and `@owner` compares the value to the caller's id. So the PPX asks of each field whether it is text, and it must answer no for `Count.t` or a record, where a tag is refused. It knows `Email.t` from its list. `SiteCode.t` is made in another file, which the PPX does not read, so without help it answers no: `@partitionTag` fails to compile and auto-tagging skips the field, so the slice reads the wrong events. The pass must also compose onto `SiteCode.schema`, not swap in a plain string schema, or the type's rules are lost. Weighed: (a) the attribute: one file, no reading elsewhere, removed by deleting one line in the PPX and one in codegen; (b) a naming rule such as `SiteCode.text` for the type: changes every field's type and sury-ppx's schema name; (c) a registry file the PPX reads: the PPX then reads across files and a stale registry is a silent wrong; (d) only the hand list and a test: cannot list an app's own types. (a) is the smallest and reversible, so it is taken. Hand-written fields of core's types do not carry the attribute, so the list stays for them, kept by its test |
@@ -267,7 +275,7 @@ cannot change core's: `Value.Make` refuses a name core ships, and its rules are 
   (`values`), `Platform_ComponentDefinitionsApiTest`, `Platform_PluginStructuresApiTest`,
   `AdminApiSchemaDriftTest`, `PluginDefinitionRequiredScalarsTest`.
 - `pnpm run check:graphql` is clean with the updated goldens.
-- `traits/energy`: `EnergyValuesTest`.
+- `values/energy`: `EnergyValuesTest`.
 
 ## Out of scope
 

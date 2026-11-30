@@ -5,6 +5,7 @@ packages:
   - 'reventless/standin/fixture'
   - 'examples/**'
   - 'traits/*'
+  - 'values/*'
 
 # pnpm 10 blocks postinstall scripts by default; allowlist the ones we need.
 # Keep this list in sync with the set of deps that ship native binaries or

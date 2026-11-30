@@ -1,10 +1,10 @@
 {
-  "name": "@reventlessdev/trait-energy",
+  "name": "@reventlessdev/values-energy",
   "package-specs": {
     "module": "esmodule",
     "in-source": true
   },
-  "namespace": "TraitEnergy",
+  "namespace": "ValuesEnergy",
   "ppx-flags": [
     "sury-ppx/bin"
   ],

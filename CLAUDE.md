@@ -20,9 +20,10 @@ This is a Lerna monorepo. Packages are organized by type — **always place new 
 | `reventless/` | Reventless framework + extension packages | `reventless-spec`, `reventless-local` |
 | `examples/` | Example applications | `examples/online-shop-aggregates/`, `examples/online-shop-dcb/`. |
 | `traits/` | Domain traits — host contract + scaffold templates + conformance suite, grafted onto an example's aggregate | `traits/address-geocoding` |
+| `values/` | Value-type families — types made with `Reventless.Value.Make`, their rules as data and their words; no host contract, nothing grafted | `values/energy` |
 | `packages/` | Build tooling and documentation only | `doc` |
 
-All five folders are Lerna workspaces (`lerna.json` packages) and pnpm workspaces (declared in `pnpm-workspace.yaml`).
+All six folders are Lerna workspaces (`lerna.json` packages) and pnpm workspaces (declared in `pnpm-workspace.yaml`).
 
 ## Build Commands
 
@@ -258,6 +259,9 @@ From the codebase documentation:
 - `trait-address-geocoding` — host contract, emitter and conformance suite for grafting address geocoding onto an aggregate; specimen host is `examples/online-shop-hybrid/ordering` (`Customer`). Exports `capabilityNeeds`, which its host names on the outbound slice's spec so the deploy gate can check it.
 - `trait-attachments` — the same shape for an ordered attachment set with a primary and captions on a StateChangeSlice; specimen hosts are the catalog's `ProductImages` and `CategoryImages`. Named for the *set*: `FileAttachment` is reserved for the unbuilt scanning-and-retention trait every analysis uses that name for.
 - `pnpm run check:traits` packs each trait and builds its specimen host from the tarball (`scripts/check-trait-pack.mjs` lists the pairs). It does the same for `reventless-registration`, whose host it regenerates and tests from the tarball, and checks every file the package tracks is packed; `node scripts/check-trait-pack.mjs <dir>` checks one entry.
+
+**`values/` — Value-type families (not traits: no rules a host keeps, no contract, no conformance suite, no graft):**
+- `values-energy` — `EvseId`, `ChargePointId` and `MeterReading` (with `MeterReading.delivered`), namespace `ValuesEnergy`; its tests are the jest project `values-energy`. `check:traits` does not check it.
 
 **`packages/` — Build tooling and documentation:**
 - `doc` — Docusaurus documentation site

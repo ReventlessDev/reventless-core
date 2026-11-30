@@ -5,8 +5,8 @@ field names (kWh). The register only counts up, which one reading cannot know:
 
 @example
 ```rescript
-@schema type session = {startReading: @s.matches(TraitEnergy.MeterReading.schema) float}
-TraitEnergy.MeterReading.delivered(~earlier=1228.3, ~later=1240.7) // Ok(12.4)
+@schema type session = {startReading: @s.matches(ValuesEnergy.MeterReading.schema) float}
+ValuesEnergy.MeterReading.delivered(~earlier=1228.3, ~later=1240.7) // Ok(12.4)
 ```
 */
 include Reventless.Value.Make({

@@ -4,7 +4,7 @@ from letters, digits and `* - _ = : + | @ .`. Its case is kept as written.
 
 @example
 ```rescript
-@schema type charger = {chargePointId: @s.matches(TraitEnergy.ChargePointId.schema) string}
+@schema type charger = {chargePointId: @s.matches(ValuesEnergy.ChargePointId.schema) string}
 ```
 */
 include Reventless.Value.Make({

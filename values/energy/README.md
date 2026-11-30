@@ -1,4 +1,4 @@
-# @reventlessdev/trait-energy
+# @reventlessdev/values-energy
 
 The **energy and charging value types**: ids and readings whose rules are industry standards but
 which only charging needs. Each is made with `Reventless.Value.Make`, so its rules are data the
@@ -16,13 +16,13 @@ A field is typed by its schema:
 ```rescript
 @schema
 type charger = {
-  evseId: @s.matches(TraitEnergy.EvseId.schema) string,
-  chargePointId: @s.matches(TraitEnergy.ChargePointId.schema) string,
+  evseId: @s.matches(ValuesEnergy.EvseId.schema) string,
+  chargePointId: @s.matches(ValuesEnergy.ChargePointId.schema) string,
 }
 ```
 
 A meter's register only counts up, which one reading cannot know. The decision that holds two
-readings calls `TraitEnergy.MeterReading.delivered(~earlier, ~later)`, which gives the energy
+readings calls `ValuesEnergy.MeterReading.delivered(~earlier, ~later)`, which gives the energy
 between them or refuses a later reading that is lower (`meterReading.wentBack`).
 
 This package adds types and words. It cannot change core's: `Value.Make` refuses a name core
@@ -31,4 +31,8 @@ other rules.
 
 The German words are proposals until a German reviewer has read them.
 
-The tests run from the repo root: `pnpm run test:file traits/energy`.
+It is a family of value types, not a domain trait: it has no rules a host must keep, no contract a
+host binds, no conformance suite and nothing to graft. It was published before as
+`@reventlessdev/trait-energy`, namespace `TraitEnergy`; the modules are now `ValuesEnergy.*`.
+
+The tests run from the repo root: `pnpm run test:file values/energy`.
