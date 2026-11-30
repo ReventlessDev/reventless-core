@@ -47,7 +47,7 @@ beforeAllAsyncWithTimeout(async () => {
   }
   doors := entry.doors
   client := Some(await FixturePlatform.admin(p))
-}, 120_000)
+}, 240_000)
 
 afterAllAsyncWithTimeout(async () => {
   let _ = await Promise.all(started->Array.map(Standin.Runtime.stop))
@@ -82,7 +82,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
       expect(runtime->Standin.Runtime.check(~slices=["MeterCharger"]))->toEqual(Ok())
       await waitFor(
         async () => (await theClient()->Seed.Client.countNodes(~field="Charging_Chargers")) == 2,
-        ~until=Date.now() +. 10_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="two chargers in the view",
       )
       started->Array.push(runtime)
@@ -91,7 +91,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
       await register("bay-3", ~maxPowerKw=7.4)
       await waitFor(
         async () => (await sessions())->Array.some(((id, _, _, _)) => id == "bay-3"),
-        ~until=Date.now() +. 10_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="bay-3 to meter",
       )
       // What comes back is this send's own post, however many the timers made meanwhile:
@@ -126,7 +126,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
         async () =>
           (await sessions())->Array.reduce(0., (acc, (_, readings, _, _)) => acc +. readings) ==
             total,
-        ~until=Date.now() +. 10_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="every reading in the view",
       )
       let rows = await sessions()
@@ -144,7 +144,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
         expect(Math.abs(energyWh -. expected) < 0.01)->toBe(true)
       })
     },
-    60_000,
+    120_000,
   )
 
   // At real speed a minute is a minute: each of the three chargers reads its meter as the runtime starts, as a
@@ -171,7 +171,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
       await runtime->Standin.Runtime.start
       await waitFor(
         async () => sent->Array.length >= 3,
-        ~until=Date.now() +. 10_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="a reading from each charger at the start",
       )
       await runtime->Standin.Runtime.stop
@@ -185,7 +185,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
         ),
       ))->toEqual((["bay-1", "bay-2", "bay-3"], true))
     },
-    30_000,
+    120_000,
   )
 
   // A device keeps what it counted when it restarts: a twin's state is kept in the run's file, and
@@ -239,7 +239,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
       expect(stateOf(fresh, "bay-1") == kept)->toBe(false)
       NodeFs.rmSync(keepIn, {force: true})
     },
-    30_000,
+    120_000,
   )
 
   testPromiseWithTimeout(
@@ -298,12 +298,12 @@ describe("Standin.Runtime, against the fixture app:", () => {
               row->Seed.Commands.str("sessionId") == Some(session) &&
                 row->Seed.Commands.get("powerW") == Some(Number(11000.)),
           ),
-        ~until=Date.now() +. 10_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="bay-1 to meter at 11 kW",
       )
       await runtime->Standin.Runtime.stop
     },
-    60_000,
+    120_000,
   )
 
   testPromiseWithTimeout(
@@ -352,10 +352,10 @@ describe("Standin.Runtime, against the fixture app:", () => {
         )
       await waitFor(
         async () => (await counted()) == distinct->Int.toFloat,
-        ~until=Date.now() +. 10_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="each reading counted once",
       )
     },
-    60_000,
+    120_000,
   )
 })

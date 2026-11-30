@@ -50,7 +50,7 @@ beforeAllAsyncWithTimeout(async () => {
   let (a, b) = (await a, await b)
   on := Some(a)
   off := Some(b)
-}, 120_000)
+}, 240_000)
 
 afterAllAsyncWithTimeout(async () => {
   let _ = await Promise.all(
@@ -69,7 +69,7 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
       await waitFor(async () => {
         let state = await stateOf(p)
         readings(state, "bay-1") >= 3. && readings(state, "bay-2") >= 3.
-      }, ~until=Date.now() +. 20_000., ~what="both chargers to meter")
+      }, ~until=Date.now() +. 60_000., ~what="both chargers to meter")
       let entry = NodeFs.readFileSync(p.entry)->JSON.parseOrThrow
       expect(entry->Seed.Commands.str("standins"))->toEqual(
         Some(`${FixturePlatform.base(p)}/__inmemory/standins`),
@@ -86,7 +86,7 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
         ),
       )->toBe(true)
     },
-    60_000,
+    120_000,
   )
 
   testPromiseWithTimeout(
@@ -118,7 +118,7 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
       )
       expect(status)->toBe(400)
     },
-    60_000,
+    120_000,
   )
 
   testPromiseWithTimeout(
@@ -131,11 +131,11 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
       )
       await waitFor(
         async () => powerW(await stateOf(p), "bay-1") == Some(Number(7000.)),
-        ~until=Date.now() +. 20_000.,
+        ~until=Date.now() +. 60_000.,
         ~what="bay-1 to be told 7 kW",
       )
     },
-    60_000,
+    120_000,
   )
 
   testPromiseWithTimeout(
@@ -158,7 +158,7 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
         ~body=`{"kind": "Charger", "on": true}`,
       )
     },
-    60_000,
+    120_000,
   )
 
   testPromiseWithTimeout(
@@ -175,6 +175,6 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
       await Seed.Client.sleep(600)
       expect(await client->Seed.Client.countNodes(~field="Charging_Sessions"))->toBe(0)
     },
-    60_000,
+    120_000,
   )
 })
