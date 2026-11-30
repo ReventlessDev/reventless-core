@@ -12,8 +12,11 @@
   },
   "sources": [
     {
-      "dir": "src",
-      "subdirs": true
+      "dir": "src"
+    },
+    {
+      "dir": "src/examples",
+      "type": "dev"
     }
   ],
   "dependencies": [
