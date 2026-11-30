@@ -718,6 +718,8 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-11-30
+- feat(values): a value type's words in code are English, other languages are catalogues ([30ce800](https://github.com/ReventlessDev/reventless-core/commit/30ce800ae9d0f2fb9292f01ebd75812a6e4795c4))
 ### 2026-11-29
 - docs(gwt): name a rule id that exists in the refusal examples ([42b7b70](https://github.com/ReventlessDev/reventless-core/commit/42b7b707d2a59e656b5c794204972e901fa3d802))
 - feat(gwt): a decision test sends a command through its schema ([327e403](https://github.com/ReventlessDev/reventless-core/commit/327e403a031644623fac647ed3f8c4acdeb49d5f))
