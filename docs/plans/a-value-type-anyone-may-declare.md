@@ -8,7 +8,9 @@ released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) an
 [VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
 run; [VC8](#vc8-the-energy-and-charging-types) (the energy types) built, released as
 `@reventlessdev/trait-energy` and moved 2026-11-30 to `values/energy` as
-`@reventlessdev/values-energy`, not yet released under that name, its German words awaiting review.<br/>
+`@reventlessdev/values-energy`, not yet released under that name, its German words awaiting review;
+[VC9](#vc9-a-value-types-other-languages-are-catalogues) (other languages as catalogues) built
+2026-11-30, not yet released.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
 holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
 **Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.
@@ -26,7 +28,7 @@ This plan adds the missing generic types, carries a refusal's reason and rule id
 the value, marks the types whose value is about a person, and then gives everyone one maker for
 a type of their own, with its rules written as data.
 
-The steps are **VC1 to VC8**. **VC** stands for *value types, core*. **VCD** are the decisions.
+The steps are **VC1 to VC9**. **VC** stands for *value types, core*. **VCD** are the decisions.
 
 | Step | What | Size |
 |---|---|---|
@@ -38,6 +40,7 @@ The steps are **VC1 to VC8**. **VC** stands for *value types, core*. **VCD** are
 | VC6 | Each declared value in a `values` list on the platform entries, beside `quantities` | S–M |
 | VC7 | `Email` and `Phone` become abstract, then the other text types one at a time | M |
 | VC8 | A package of energy and charging types, a type family in `values/`, `EvseId`, `ChargePointId`, `MeterReading`, made with `Value.Make` | S–M |
+| VC9 | A type's words in code are English only; each other language is a catalogue the declaring package ships | S–M |
 
 [VC1 to VC3](#steps) are released together as one alpha; [VC4 to VC6](#steps) as another. The two
 groups are independent. [VC4](#vc4-a-recorded-event-is-read-by-its-shape) comes first in its group:
@@ -194,12 +197,10 @@ A functor in the pattern of `Quantity.Make`, in
   [Platform_ValueDef!]` (name, base, rules as `Platform_ValueRuleDef`, sample as written, words
   by language, personal), nullable as `quantities` is. The GraphQL goldens and the
   required-scalars tripwire are updated.
-- [x] The catalogue: a type an extension or the app declares gets the key
-  `<Plugin>.valueType.<name>` in its English words (core's own get none, as with quantities).
-  `Catalogue.wordsIn` gives its words in another language, and `Catalogue.fillBelow` adds them
-  to that language's catalogue only where the key has no text yet, so the app's own words win.
-  `generate-catalogue` writes them into `i18n/<lang>.json` and says they are to be reviewed;
-  the platform's merge puts each plugin's catalogue below the app's, as before.
+- [x] The catalogue: a type an extension or the app declares gets a key in its English words
+  (core's own get none, as with quantities). First `<Plugin>.valueType.<name>`, with its other
+  languages copied out of the code into the app's `i18n/<lang>.json`;
+  [VC9](#vc9-a-value-types-other-languages-are-catalogues) replaced both.
 - [x] Tests: `PluginStructureTest` (`values`), the two API tests and `AdminApiSchemaDriftTest`,
   `CatalogueTest`.
 
@@ -240,8 +241,42 @@ types and one function on two readings, nothing a host binds or grafts.
 - [x] Tests in the package (`EnergyValuesTest`), run by the root jest config: each rule refused
   by its id, the lenient forms, the samples, the words in both languages, `delivered`, and no
   name among core's.
-- [ ] The German words are proposals until a German reviewer has read them.
+- [ ] The German words are proposals until a German reviewer has read them. Since
+  [VC9](#vc9-a-value-types-other-languages-are-catalogues) they are in `values/energy/i18n/de.json`,
+  each key listed in `de.review.json` until it is reviewed.
   **Open:** a review by a person, not a step this repo can do alone.
+
+### VC9. A value type's other languages are catalogues
+
+Core's server messages already keep English in code and every other language in a catalogue
+([VCD17](#decisions)); a value type's words now do the same.
+
+- [x] A declaration gives its English words only: `let words = {Reventless.Semantic.one: "meter
+  reading", other: "meter readings"}` (`Value.Def.words: words`, no longer by language). What is
+  published keeps its shape and holds the English under `en`: `Value.def.words`, the registry's
+  `words` (`Semantic.brandedStrings`, `Semantic.valueTypes`) and `Platform_ValueDef.words`. Tests
+  (`ValueMakeTest`, `GenericValueTypesTest`, `EnergyValuesTest`) say no other language is in code.
+- [x] One key per type in every catalogue, `valueType.<name>`, its text the ICU plural the
+  catalogue already writes for a unit: `{count, plural, one {meter reading} other {meter
+  readings}}` ([VCD18](#decisions)). `Catalogue.valueTypeKey(name)`.
+- [x] Each package that declares types ships `i18n/en.json` (`Catalogue.valueTypeCatalogue` of
+  its declarations), `i18n/de.json` with the German moved out of the code, and
+  `i18n/de.review.json`, the sorted keys of `de.json` no person has reviewed yet (all of them).
+  Core's seven are in [`reventless/spec/i18n`](../../reventless/spec/i18n) (`Value.Core.all`), the
+  energy family's in [`values/energy/i18n`](../../values/energy/i18n). Both packages publish the
+  folder.
+- [x] `pnpm run check:server-catalogues` (`--update` writes `en.json`) keeps each `en.json` equal
+  to the code, and each other catalogue to its English: no key the English lacks, every text
+  parses with the English's placeholders, and each review list sorted and naming only keys its
+  catalogue holds.
+- [x] The app's own catalogue gives a declared type the same key, `valueType.<name>`, in its
+  English, so a deployment that lists core's `i18n/`, then each extension's, then the plugins'
+  and the app's overrides merges them as any catalogue: the last source with the key wins, so the
+  app's words win. `Catalogue.wordsIn`, `wordLanguages` and `fillBelow` are gone, and
+  `generate-catalogue` no longer writes `i18n/<lang>.json`. An app catalogue's old
+  `<Plugin>.valueType.<name>` keys are reported as orphans on the next run.
+- [x] A screen or a tool reads a type's name in another language from the deployment's merged
+  catalogue under `valueType.<name>`, and the English from the registry or `Platform_ValueDef`.
 
 ## Decisions
 
@@ -263,6 +298,8 @@ types and one function on two readings, nothing a host binds or grafts.
 | **VCD14** | The PPX learns a declared text type from an attribute on the field's type, `@reventless.text`, that codegen writes; core's own text types stay on the PPX's list | Some PPX passes write code onto a field that works only when its value is a string at runtime. A DCB tag (`@partitionTag`, `@crossPartition`, auto-tagging in a slice folder) is an index key, `@displayName` joins the values, and `@owner` compares the value to the caller's id. So the PPX asks of each field whether it is text, and it must answer no for `Count.t` or a record, where a tag is refused. It knows `Email.t` from its list. `SiteCode.t` is made in another file, which the PPX does not read, so without help it answers no: `@partitionTag` fails to compile and auto-tagging skips the field, so the slice reads the wrong events. The pass must also compose onto `SiteCode.schema`, not swap in a plain string schema, or the type's rules are lost. Weighed: (a) the attribute: one file, no reading elsewhere, removed by deleting one line in the PPX and one in codegen; (b) a naming rule such as `SiteCode.text` for the type: changes every field's type and sury-ppx's schema name; (c) a registry file the PPX reads: the PPX then reads across files and a stale registry is a silent wrong; (d) only the hand list and a test: cannot list an app's own types. (a) is the smallest and reversible, so it is taken. Hand-written fields of core's types do not carry the attribute, so the list stays for them, kept by its test |
 | **VCD15** | On AppSync a refused command is a result the resolver turns into the field error, its field and rule in `errorInfo` | A Lambda error reaches the resolver as a message and a type only, so the field and the rule cannot ride on it; packing them into the message would make every client parse it. `errorInfo` is where AppSync puts what `extensions` holds on the local server. A refusal is the caller's fault, so it is not counted as a Lambda error either |
 | **VCD16** | A refused scenario is `whenCmdSent(c)->thenRefusedBy(rule)`, typed like `whenCmd`; its sidecar step is the existing `InputRefused` kind | A typed command lets the tools write the scenario as they write any other, changing one field's value; `whenCmd` keeps handing the command to `decide` as written. `InputRefused` already means an input refused before the logic, with a word as its element, so readers of the sidecar need no new kind |
+| **VCD17** | A value type's words in code are English only; every other language is a catalogue the declaring package ships, with a review list per language | Translators never edit code; a language needs no code release, only a catalogue a deployment lists; one source serves the screens and the tools, which read the same merged catalogue; and a review is marked per key, so a person sees which words no one has read. English stays in code so a deployment with no catalogue still names every type |
+| **VCD18** | One key per type, `valueType.<name>`, holding an ICU plural, and no plugin in it | The catalogue already writes a unit's and a type's words as one plural message, and the parser and the release gate read it; two keys (`.one`, `.other`) would be a second shape for the same thing and would not serve a language with more plural forms. A type is one per app whichever package declares it, so a plugin-free key lets the package's catalogue and the app's override meet on the same key |
 
 ## Verification
 
@@ -276,6 +313,7 @@ types and one function on two readings, nothing a host binds or grafts.
   `AdminApiSchemaDriftTest`, `PluginDefinitionRequiredScalarsTest`.
 - `pnpm run check:graphql` is clean with the updated goldens.
 - `values/energy`: `EnergyValuesTest`.
+- `pnpm run check:server-catalogues` is clean: each `en.json` is the code's, each `de.json` fits it.
 
 ## Out of scope
 
