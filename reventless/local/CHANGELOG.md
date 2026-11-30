@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.354 (2026-11-30)
+
+### Features
+
+* **values:** a value type's words in code are English, other languages are catalogues ([30ce800](https://github.com/ReventlessDev/reventless-core/commit/30ce800ae9d0f2fb9292f01ebd75812a6e4795c4))
+* **views:** a stored row is read and written by its shape, not its value rules ([9fde3a6](https://github.com/ReventlessDev/reventless-core/commit/9fde3a6b8819a2b87e0624e7f24500a416aa0dbd))
+
+
 # 3.0.0-alpha.353 (2026-11-29)
 
 ### Features

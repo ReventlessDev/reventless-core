@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.221 (2026-11-30)
+
+### Bug Fixes
+
+* **lifecycle:** a scenario a package's suite says opaquely is read from the app's recording of it ([3d333c3](https://github.com/ReventlessDev/reventless-core/commit/3d333c326b89e81cf7868a8546fd245cadd425e7))
+### Features
+
+* **values:** a value type's words in code are English, other languages are catalogues ([30ce800](https://github.com/ReventlessDev/reventless-core/commit/30ce800ae9d0f2fb9292f01ebd75812a6e4795c4))
+
+
 # 3.0.0-alpha.220 (2026-11-29)
 
 ### Features

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.2 (2026-11-30)
+
+### Features
+
+* **values:** a value type's words in code are English, other languages are catalogues ([30ce800](https://github.com/ReventlessDev/reventless-core/commit/30ce800ae9d0f2fb9292f01ebd75812a6e4795c4))
+
+
 # 1.0.0-alpha.1 (2026-11-30)
 
 **Note:** Version bump only for package @reventlessdev/values-energy

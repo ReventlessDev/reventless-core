@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.453 (2026-11-30)
+
+### Bug Fixes
+
+* **aws:** a refused command on AppSync is answered by the aggregate it is for ([932b579](https://github.com/ReventlessDev/reventless-core/commit/932b5792b7021463f5105253b7e91d630fd5cf42))
+
+
 # 3.0.0-alpha.452 (2026-11-29)
 
 ### Features

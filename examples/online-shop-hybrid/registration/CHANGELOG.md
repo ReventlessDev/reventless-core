@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.59 (2026-11-30)
+
+### Bug Fixes
+
+* **lifecycle:** a scenario a package's suite says opaquely is read from the app's recording of it ([3d333c3](https://github.com/ReventlessDev/reventless-core/commit/3d333c326b89e81cf7868a8546fd245cadd425e7))
+* **lifecycle:** the registration model says what a fresh checkout can read ([a4c08d7](https://github.com/ReventlessDev/reventless-core/commit/a4c08d7c78583e71a2a7690ca7a9c73e78393f14))
+
+
 # 1.0.0-alpha.58 (2026-11-29)
 
 ### Features
