@@ -35,6 +35,19 @@ pending-expiry are shipped). This package owns the rules of the *set*:
 Unlike the geocoding trait this one writes nothing back into its host: the graft
 *is* a StateChangeSlice of the host, so the contract is over that slice.
 
+## Which framework it fits
+
+The framework is a peer of this package, not a dependency: `reventless-gwt`,
+`reventless-spec`, `sury` and `sury-ppx` are named under `peerDependencies`, each as a
+range from the oldest version the package fits upwards. Your app installs them, and
+compiles the package with them, so one framework is in the build. `npm view
+@reventlessdev/trait-attachments peerDependencies` shows the range of a version.
+
+Within the range you move the framework and this package separately. A newer framework
+keeps the version of the package you have, as long as the range admits it; a newer
+version of the package fits a framework at or above its lower end. A version outside
+the range is named by your install as an unmet peer, before anything builds.
+
 ## Grafting a host
 
 1. Run the emitter. Every `--key` is a field of its config, and it validates them, so

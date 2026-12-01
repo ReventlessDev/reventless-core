@@ -1,8 +1,11 @@
 # Plan: a reused package fits a range of the framework
 
 **Date:** 2026-12-01<br/>
-**Status:** 📋 Planned 2026-12-01, steps [PFR1 to PFR6](#steps), open questions
-[PFRQ1 to PFRQ3](#open-questions).<br/>
+**Status:** ✅ Done 2026-12-01. Steps [PFR1 to PFR6](#steps) are built; open questions
+[PFRQ1 to PFRQ3](#open-questions) were decided as recommended. The build differs from the plan in
+two places, each recorded at its step: a package names as peers only what it compiles against
+([PFR1](#pfr1-the-framework-as-a-peer)), and the lower end rolls back the framework the host reaches
+as well ([PFR3](#pfr3-the-range-is-checked-at-both-ends)).<br/>
 **Repos:** `reventless-core` only.<br/>
 **Concerns:** the packages an app takes parts from: `@reventlessdev/reventless-registration` and the
 traits under `traits/` (`trait-address-geocoding`, `trait-attachments`, `trait-notification`).
@@ -111,11 +114,23 @@ The registration package and the three traits list the framework as in
 [§2](#2-the-framework-as-a-peer-with-a-range). `sury` and `sury-ppx` stay as they are
 ([PFRQ1](#open-questions)).
 
+*Done:* each package lists as peers (`workspace:^`) and dev dependencies (`workspace:*`) the
+framework packages its `rescript.json` compiles against, plus `sury` and `sury-ppx` as `^11.1.0`
+([PFRQ1](#open-questions)): registration and the geocoding trait name spec, gwt, infra and the PPX;
+the attachments and notification traits, which use neither infra nor the PPX, name spec and gwt.
+Nothing is left under `dependencies`.
+
 ### PFR2. What publishing writes
 
 A dry run of the release (`lerna publish --dry-run`, or `pnpm pack` in the package) shows the peers
 written as `^` ranges and no framework package left under `dependencies`. Checked once, and kept
 by a test that reads a packed manifest.
+
+*Done:* `pnpm pack`, whose rewrite the release's `pnpm publish` shares, writes
+`"@reventlessdev/reventless-spec": "^3.0.0-alpha.221"` and the like. The test is part of
+[check-trait-pack.mjs](../../../scripts/check-trait-pack.mjs): it reads the tarball's manifest and
+fails when a framework package is under `dependencies`, a framework peer is not a caret range or
+does not admit the workspace's version, or a package `rescript.json` compiles against is not a peer.
 
 ### PFR3. The range is checked at both ends
 
@@ -124,22 +139,47 @@ test host's admission table) twice: against the lowest framework versions its ra
 against the workspace's. A failure at the lower end means the range claims too much; at the
 upper end, that a framework change broke the package before it is released.
 
+*Done:* in [check-trait-pack.mjs](../../../scripts/check-trait-pack.mjs), run by
+`pnpm run check:traits` in CI. The lower-end pass fetches each peer at its lower end from the
+registry, and every framework package those pin. A framework package the host builds with that
+depends on one of them (`reventless-local` for the registration host) is taken at its newest
+published version that fits, since the workspace's would not compile against the older spec. Lower
+ends that name no one framework fail before any build. The pass is skipped while the lower end is
+the workspace's version, which is every package today ([PFRQ2](#open-questions)). Tried once with
+the registration package's lower ends set to what `1.0.0-alpha.50` pinned (spec `3.0.0-alpha.220`,
+gwt `1.0.0-alpha.307`): the current package built from its tarball against that framework, and the
+host's 192 scenarios passed. Tried again with lower ends it does not fit (spec `3.0.0-alpha.200`,
+gwt `1.0.0-alpha.287`, infra `3.0.0-alpha.231`): the lower-end pass failed at the first build, on
+the package's own `RegistrationPolicy.res`, which uses `Reventless.Admission.Policy` that spec
+does not have.
+
 ### PFR4. The lower end moves with what the package uses
 
 The lower end is written in the manifest when it is older than the workspace's version, and
 raised in the same commit that makes the package use something newer. The check of
 [PFR3](#pfr3-the-range-is-checked-at-both-ends) is what tells a raise is due.
 
+*Done:* the rule is in [CLAUDE.md](../../../CLAUDE.md): a lower end older than the workspace's is
+written as a plain `^<version>` peer, which publishing leaves as written and lerna does not rewrite.
+
 ### PFR5. The package's README says the range
 
 Each package's README says which framework versions it fits, and that an app moves the framework
 and the package separately within it.
+
+*Done:* a section *Which framework it fits* in each of the four READMEs, naming the package's peers.
 
 ### PFR6. An app on the package installs as before
 
 An example app that lists the registration package (the hybrid shop's registration plugin)
 installs and builds with the peers, and its pins can move the framework within the range without
 moving the package.
+
+*Done:* `pnpm install` resolves the peers to the workspace's framework with no unmet peer, and
+`check:traits` builds and runs each host (the hybrid shop's registration, ordering and catalog
+plugins) with the packages installed from their tarballs. Moving within the range was shown from
+the other side by the lower-end trial of [PFR3](#pfr3-the-range-is-checked-at-both-ends): a package
+newer than the framework it runs on.
 
 ## Open questions
 

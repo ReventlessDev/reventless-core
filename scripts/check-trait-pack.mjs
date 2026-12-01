@@ -10,14 +10,21 @@
 // generator composes the host from the installed package and the host's
 // scenarios pass against it.
 //
+// A package names the framework as peers with a range, so the chain runs at
+// both of its ends: against the workspace's framework, and against the
+// published framework the range's lower end names. The second pass is skipped
+// while the lower end is the workspace's own version.
+//
 // Usage: node scripts/check-trait-pack.mjs [dir...]   (exit 1 on failure)
 
 import { execFileSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
+const semver = createRequire(import.meta.url)("semver")
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 // trait dir → the host that binds it, and — for a trait that ships a scaffold —
@@ -182,17 +189,153 @@ const linkNodeModules = (from, into) => {
   }
 }
 
-let failed = false
-for (const [traitDir, spec] of Object.entries(specimens)) {
-  if (only.length > 0 && !only.includes(traitDir)) continue
-  const hostDir = spec.host
-  const traitPkg = JSON.parse(readFileSync(join(root, traitDir, "package.json"), "utf8"))
-  const scratch = mkdtempSync(join(tmpdir(), "trait-pack-"))
-  console.log(`\n[check-trait-pack] ${traitPkg.name} → ${hostDir}  (${scratch})`)
-  try {
-    run("pnpm", ["pack", "--pack-destination", scratch], join(root, traitDir))
-    const tarball = readdirSync(scratch).find((f) => f.endsWith(".tgz"))
+// The framework: what this repo publishes from `reventless/`, `rescript/` and
+// `packages/`. A reused package names it as peers, and the app supplies it.
+const isFramework = (name) => {
+  const link = join(root, "node_modules", ...name.split("/"))
+  if (!existsSync(link)) return false
+  const real = realpathSync(link)
+  return ["reventless", "rescript", "packages"].some((d) => real.startsWith(join(root, d) + "/"))
+}
+const workspaceManifest = (name) =>
+  JSON.parse(readFileSync(join(root, "node_modules", ...name.split("/"), "package.json"), "utf8"))
+const inRange = (version, range) => semver.satisfies(version, range, { includePrerelease: true })
 
+// What publishing writes, read from the tarball: the framework only as peers,
+// each a caret range that admits the workspace's version, and every package the
+// sources compile against (rescript.json's dependencies and PPXs) a peer. Returns
+// each framework peer's lower end.
+const frameworkRange = (tarball) => {
+  const packed = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/package.json"], { encoding: "utf8" }))
+  const config = JSON.parse(execFileSync("tar", ["-xzOf", tarball, "package/rescript.json"], { encoding: "utf8" }))
+  const leaked = Object.keys(packed.dependencies ?? {}).filter((n) => n.startsWith("@reventlessdev/") || n.startsWith("sury"))
+  if (leaked.length > 0) throw new Error(`the packed manifest lists under dependencies what the app supplies: ${leaked.join(", ")}`)
+  const peers = packed.peerDependencies ?? {}
+  const compiledWith = [
+    ...(config.dependencies ?? []),
+    ...(config["ppx-flags"] ?? []).map((f) => f.split("/").slice(0, f.startsWith("@") ? 2 : 1).join("/")),
+  ]
+  const undeclared = compiledWith.filter((n) => !(n in peers))
+  if (undeclared.length > 0) throw new Error(`compiled against, but not a peer: ${undeclared.join(", ")}`)
+  const lower = new Map()
+  for (const [name, range] of Object.entries(peers)) {
+    if (!isFramework(name)) continue
+    if (!/^\^\d/.test(range)) throw new Error(`peer ${name} is written as "${range}", not a caret range`)
+    const workspace = workspaceManifest(name).version
+    if (!inRange(workspace, range)) throw new Error(`peer ${name}@${range} does not admit the workspace's ${workspace}`)
+    lower.set(name, semver.minVersion(range).version)
+  }
+  return lower
+}
+
+const packuments = new Map()
+const packument = async (name) => {
+  if (!packuments.has(name)) {
+    const res = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}`)
+    if (!res.ok) throw new Error(`registry answered ${res.status} for ${name}`)
+    packuments.set(name, await res.json())
+  }
+  return packuments.get(name)
+}
+
+// The framework as an app at the range's lower end has it, all published: each
+// peer at its lower end, every framework package those pin at the version they
+// pin, and each framework package the host builds with that depends on one of
+// them at its newest version that fits. A framework package that depends on none
+// of them stays the workspace's.
+const frameworkAt = async (lower, hostPkg, self) => {
+  const chosen = new Map(lower)
+  const pending = [...lower.keys()]
+  const pinsOf = async (name, version) => {
+    const meta = (await packument(name)).versions?.[version]
+    if (!meta) throw new Error(`${name}@${version} is not published`)
+    const pins = { ...meta.dependencies }
+    for (const [d, r] of Object.entries(meta.optionalDependencies ?? {})) {
+      if (d.endsWith(`-${process.platform}-${process.arch}`)) pins[d] = r
+    }
+    return Object.entries(pins).filter(([d]) => d.startsWith("@reventlessdev/"))
+  }
+  const settle = async () => {
+    while (pending.length > 0) {
+      const name = pending.shift()
+      for (const [dep, range] of await pinsOf(name, chosen.get(name))) {
+        if (chosen.has(dep)) {
+          if (!inRange(chosen.get(dep), range)) {
+            throw new Error(`the lower ends name no one framework: ${name}@${chosen.get(name)} needs ${dep}@${range}, not ${chosen.get(dep)}`)
+          }
+          continue
+        }
+        const version = semver.maxSatisfying(Object.keys((await packument(dep)).versions), range, { includePrerelease: true })
+        if (!version) throw new Error(`${name}@${chosen.get(name)} needs ${dep}@${range}, which is not published`)
+        chosen.set(dep, version)
+        pending.push(dep)
+      }
+    }
+  }
+  await settle()
+  // The host's framework, dependencies first, so a package is matched against
+  // versions already chosen for what it depends on.
+  const order = []
+  const visit = (name, seen = new Set()) => {
+    if (seen.has(name) || order.includes(name) || !isFramework(name)) return
+    seen.add(name)
+    const m = workspaceManifest(name)
+    for (const d of Object.keys({ ...m.dependencies, ...m.peerDependencies })) visit(d, seen)
+    order.push(name)
+  }
+  for (const name of Object.keys({ ...hostPkg.dependencies, ...hostPkg.devDependencies })) visit(name)
+  for (const name of order) {
+    if (name === self || chosen.has(name) || workspaceManifest(name).private) continue
+    const m = workspaceManifest(name)
+    if (!Object.keys({ ...m.dependencies, ...m.peerDependencies }).some((d) => chosen.has(d))) continue
+    const versions = (await packument(name)).versions
+    const fitting = Object.keys(versions).filter((v) =>
+      Object.entries({ ...versions[v].dependencies, ...versions[v].peerDependencies })
+        .every(([d, r]) => !chosen.has(d) || inRange(chosen.get(d), r)))
+    const version = semver.rsort(fitting)[0]
+    if (!version) throw new Error(`no published ${name} fits the lower ends`)
+    chosen.set(name, version)
+    pending.push(name)
+    await settle()
+  }
+  return chosen
+}
+
+// Replaces the scratch's links to the workspace framework with the published
+// packages, and points their commands at them.
+const installFramework = (at, modules, fetchDir) => {
+  const bin = join(modules, ".bin")
+  rmSync(bin, { recursive: true, force: true })
+  mkdirSync(bin)
+  for (const from of [join(root, "node_modules", ".bin")]) {
+    for (const entry of readdirSync(from)) symlinkSync(join(from, entry), join(bin, entry))
+  }
+  for (const [name, version] of at) {
+    const file = execFileSync("npm", ["pack", `${name}@${version}`, "--pack-destination", fetchDir, "--silent"], {
+      encoding: "utf8",
+    }).trim().split("\n").pop()
+    const dir = join(modules, ...name.split("/"))
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    execFileSync("tar", ["-xzf", join(fetchDir, file), "--strip-components=1", "-C", dir])
+    const bins = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).bin ?? {}
+    for (const [cmd, path] of Object.entries(typeof bins === "string" ? { [name.split("/").pop()]: bins } : bins)) {
+      rmSync(join(bin, cmd), { force: true })
+      writeFileSync(join(bin, cmd), `#!/bin/sh\nexec "${join(dir, path)}" "$@"\n`, { mode: 0o755 })
+    }
+  }
+}
+
+// One pass: the tarball installed beside a copy of the host, built, composed and
+// its scenarios or emitted grafts run. `at` is null for the workspace's
+// framework, else the published framework the range's lower end names.
+const checkAt = (traitDir, spec, traitPkg, tarball, at) => {
+  const end = at ? "lower end" : "workspace"
+  const say = (msg) => console.log(`[check-trait-pack] ok (${end}): ${msg}`)
+  const hostDir = spec.host
+  const scratch = mkdtempSync(join(tmpdir(), "trait-pack-"))
+  console.log(`\n[check-trait-pack] ${traitPkg.name} → ${hostDir}, framework: ${end}  (${scratch})`)
+  try {
     const modules = join(scratch, "node_modules")
     mkdirSync(modules, { recursive: true })
     linkNodeModules(join(root, "node_modules"), modules)
@@ -200,12 +343,17 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
     // The trait's own dependencies resolve from the extracted dir upward, so a
     // link the trait needs but the host does not must be present too.
     if (existsSync(join(root, traitDir, "node_modules"))) linkNodeModules(join(root, traitDir, "node_modules"), modules)
+    if (at) {
+      const fetchDir = join(scratch, "fetched")
+      mkdirSync(fetchDir)
+      installFramework(at, modules, fetchDir)
+    }
 
     // The host's workspace link to the trait is replaced by the tarball's contents.
     const installed = join(modules, ...traitPkg.name.split("/"))
     rmSync(installed, { recursive: true, force: true })
     mkdirSync(installed, { recursive: true })
-    run("tar", ["-xzf", join(scratch, tarball), "--strip-components=1", "-C", installed])
+    run("tar", ["-xzf", tarball, "--strip-components=1", "-C", installed])
 
     const host = join(scratch, "host")
     cpSync(join(root, hostDir), host, {
@@ -234,7 +382,7 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
     // No `lib/` is shipped: the consumer compiles the trait from its sources.
     if (existsSync(join(installed, "lib"))) throw new Error("tarball ships lib/")
     run("pnpm", ["exec", "rescript", "build"], host)
-    console.log(`[check-trait-pack] ok: ${traitPkg.name} builds from its tarball`)
+    say(`${traitPkg.name} builds from its tarball`)
 
     if (spec.slices) {
       // A file only a deployment reads (a mail catalogue under `i18n/`) fails no
@@ -247,21 +395,23 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
       if (missing.length > 0) throw new Error(`the tarball lacks tracked files: ${missing.join(", ")}`)
 
       // The generator reads the package's `src/` from `node_modules`, so a slice
-      // the tarball dropped is a slice missing from the composition root.
+      // the tarball dropped is a slice missing from the composition root. An
+      // older generator may write it otherwise, so the lower end composes
+      // without comparing.
       const pluginRes = join(host, "src", "Plugin.res")
       const before = readFileSync(pluginRes, "utf8")
       run("pnpm", ["run", "generate"], host)
-      if (readFileSync(pluginRes, "utf8") !== before) {
+      if (!at && readFileSync(pluginRes, "utf8") !== before) {
         throw new Error("Plugin.res generated from the tarball differs from the committed one")
       }
       run("pnpm", ["exec", "rescript", "build"], host)
-      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s slices compose from its tarball`)
+      say(`${traitPkg.name}'s slices compose from its tarball`)
       run("node", ["--experimental-vm-modules", join(root, "node_modules", "jest", "bin", "jest.js"),
         "--rootDir", host, "--roots", join(host, spec.slices.tests),
         "--testMatch", "**/*_GWT.res.mjs", "--testPathIgnorePatterns", "/lib/",
         "--testEnvironment", "node"], host)
-      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s host scenarios pass from its tarball`)
-      continue
+      say(`${traitPkg.name}'s host scenarios pass from its tarball`)
+      return
     }
 
     // The listing metadata, derived from the installed trait rather than written
@@ -280,7 +430,7 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
     if (!manifest.scaffolded || manifest.config.length === 0) {
       throw new Error(`manifest reports no config surface: ${JSON.stringify(manifest)}`)
     }
-    console.log(`[check-trait-pack] ok: ${traitPkg.name}'s manifest derives from the package`)
+    say(`${traitPkg.name}'s manifest derives from the package`)
 
     // One trait may have several specimens — see the attachments entry for why.
     // Each runs the full emit → build → conform → certify chain in the same
@@ -306,7 +456,7 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
       const generate = JSON.parse(readFileSync(join(host, "package.json"), "utf8")).scripts?.generate
       if (generate) run("pnpm", ["run", "generate"], host)
       run("pnpm", ["exec", "rescript", "build"], host)
-      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s emitted graft compiles`)
+      say(`${traitPkg.name}'s emitted graft compiles`)
 
       // The graft records itself. This is the one signal a graft leaves that
       // survives into a deployed plugin — the dependency, the spread, the rules
@@ -328,7 +478,7 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
           `record itself is invisible to a deployed plugin — see Reventless.Trait.`,
         )
       }
-      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s graft records itself`)
+      say(`${traitPkg.name}'s graft records itself`)
 
       // …and satisfies the trait's own rules. The binding was emitted whole, so
       // nothing between the trait's assertions and the emitted code was written
@@ -342,7 +492,7 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
         "--rootDir", host, "--testMatch", `**/${graft.conformance.split("/").pop()}`,
         "--testPathIgnorePatterns", "/lib/", "--testEnvironment", "node",
         "--json", "--outputFile", report], host)
-      console.log(`[check-trait-pack] ok: ${traitPkg.name}'s emitted graft passes its conformance suite`)
+      say(`${traitPkg.name}'s emitted graft passes its conformance suite`)
 
       // …and says so in a form something other than a person can read. The
       // certificate is what a listing carries and what a gate downstream checks,
@@ -360,10 +510,42 @@ for (const [traitDir, spec] of Object.entries(specimens)) {
       }
     }
   } catch (err) {
+    err.message = `${end}: ${err.message}`
+    throw err
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+let failed = false
+for (const [traitDir, spec] of Object.entries(specimens)) {
+  if (only.length > 0 && !only.includes(traitDir)) continue
+  const traitPkg = JSON.parse(readFileSync(join(root, traitDir, "package.json"), "utf8"))
+  const packDir = mkdtempSync(join(tmpdir(), "trait-pack-tgz-"))
+  try {
+    run("pnpm", ["pack", "--pack-destination", packDir], join(root, traitDir))
+    const tarball = join(packDir, readdirSync(packDir).find((f) => f.endsWith(".tgz")))
+    const lower = frameworkRange(tarball)
+    console.log(`[check-trait-pack] ok: ${traitPkg.name} names the framework as peers: ` +
+      [...lower].map(([n, v]) => `${n.split("/").pop()} ≥ ${v}`).join(", "))
+
+    // Both ends of the range. The upper is the workspace's framework, so a
+    // framework change that breaks the package fails here before it is released.
+    checkAt(traitDir, spec, traitPkg, tarball, null)
+    if ([...lower].every(([n, v]) => v === workspaceManifest(n).version)) {
+      console.log(`[check-trait-pack] ${traitPkg.name}'s lower end is the workspace's framework: one pass checked both ends`)
+    } else {
+      const hostPkg = JSON.parse(readFileSync(join(root, spec.host, "package.json"), "utf8"))
+      const at = await frameworkAt(lower, hostPkg, traitPkg.name)
+      console.log(`[check-trait-pack] ${traitPkg.name} at its lower end: ` +
+        [...at].map(([n, v]) => `${n.split("/").pop()}@${v}`).join(", "))
+      checkAt(traitDir, spec, traitPkg, tarball, at)
+    }
+  } catch (err) {
     failed = true
     console.error(`[check-trait-pack] FAILED: ${traitPkg.name} — ${err.message}`)
   } finally {
-    rmSync(scratch, { recursive: true, force: true })
+    rmSync(packDir, { recursive: true, force: true })
   }
 }
 process.exit(failed ? 1 : 0)

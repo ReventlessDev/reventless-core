@@ -17,19 +17,23 @@
     "rebuild": "pnpm run clean && pnpm run build",
     "test": "echo \"The conformance suite runs in its hosts; see README.md.\""
   },
-  "dependencies": {
+  "devDependencies": {
     "@reventlessdev/reventless-gwt": "workspace:*",
     "@reventlessdev/reventless-infra": "workspace:*",
-    "@reventlessdev/reventless-ppx": "workspace:^",
+    "@reventlessdev/reventless-ppx": "workspace:*",
     "@reventlessdev/reventless-spec": "workspace:*",
+    "rescript": "12.3.1",
     "sury": "11.1.0",
     "sury-ppx": "11.1.0"
   },
-  "devDependencies": {
-    "rescript": "12.3.1"
-  },
   "peerDependencies": {
-    "rescript": "^12.3.1"
+    "@reventlessdev/reventless-gwt": "workspace:^",
+    "@reventlessdev/reventless-infra": "workspace:^",
+    "@reventlessdev/reventless-ppx": "workspace:^",
+    "@reventlessdev/reventless-spec": "workspace:^",
+    "rescript": "^12.3.1",
+    "sury": "^11.1.0",
+    "sury-ppx": "^11.1.0"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"

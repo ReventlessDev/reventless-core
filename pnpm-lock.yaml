@@ -101,6 +101,9 @@ importers:
       rescript:
         specifier: 12.3.1
         version: 12.3.1
+      semver:
+        specifier: ^7.7.4
+        version: 7.7.4
       yaml:
         specifier: ^2.8.3
         version: 2.8.3
@@ -1729,7 +1732,7 @@ importers:
         version: 11.1.0(sury@11.1.0(rescript@12.3.1))
 
   reventless/registration:
-    dependencies:
+    devDependencies:
       '@reventlessdev/reventless-gwt':
         specifier: workspace:*
         version: link:../gwt
@@ -1737,21 +1740,20 @@ importers:
         specifier: workspace:*
         version: link:../infra
       '@reventlessdev/reventless-ppx':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../../packages/reventless-ppx
       '@reventlessdev/reventless-spec':
         specifier: workspace:*
         version: link:../spec
+      rescript:
+        specifier: 12.3.1
+        version: 12.3.1
       sury:
         specifier: 11.1.0
         version: 11.1.0(rescript@12.3.1)
       sury-ppx:
         specifier: 11.1.0
         version: 11.1.0(sury@11.1.0(rescript@12.3.1))
-    devDependencies:
-      rescript:
-        specifier: 12.3.1
-        version: 12.3.1
 
   reventless/seed:
     dependencies:
@@ -1870,7 +1872,7 @@ importers:
         version: 11.1.0(sury@11.1.0(rescript@12.3.1))
 
   traits/address-geocoding:
-    dependencies:
+    devDependencies:
       '@reventlessdev/reventless-gwt':
         specifier: workspace:*
         version: link:../../reventless/gwt
@@ -1878,59 +1880,56 @@ importers:
         specifier: workspace:*
         version: link:../../reventless/infra
       '@reventlessdev/reventless-ppx':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../../packages/reventless-ppx
       '@reventlessdev/reventless-spec':
         specifier: workspace:*
         version: link:../../reventless/spec
+      rescript:
+        specifier: 12.3.1
+        version: 12.3.1
       sury:
         specifier: 11.1.0
         version: 11.1.0(rescript@12.3.1)
       sury-ppx:
         specifier: 11.1.0
         version: 11.1.0(sury@11.1.0(rescript@12.3.1))
-    devDependencies:
-      rescript:
-        specifier: 12.3.1
-        version: 12.3.1
 
   traits/attachments:
-    dependencies:
+    devDependencies:
       '@reventlessdev/reventless-gwt':
         specifier: workspace:*
         version: link:../../reventless/gwt
       '@reventlessdev/reventless-spec':
         specifier: workspace:*
         version: link:../../reventless/spec
+      rescript:
+        specifier: 12.3.1
+        version: 12.3.1
       sury:
         specifier: 11.1.0
         version: 11.1.0(rescript@12.3.1)
       sury-ppx:
         specifier: 11.1.0
         version: 11.1.0(sury@11.1.0(rescript@12.3.1))
-    devDependencies:
-      rescript:
-        specifier: 12.3.1
-        version: 12.3.1
 
   traits/notification:
-    dependencies:
+    devDependencies:
       '@reventlessdev/reventless-gwt':
         specifier: workspace:*
         version: link:../../reventless/gwt
       '@reventlessdev/reventless-spec':
         specifier: workspace:*
         version: link:../../reventless/spec
+      rescript:
+        specifier: 12.3.1
+        version: 12.3.1
       sury:
         specifier: 11.1.0
         version: 11.1.0(rescript@12.3.1)
       sury-ppx:
         specifier: 11.1.0
         version: 11.1.0(sury@11.1.0(rescript@12.3.1))
-    devDependencies:
-      rescript:
-        specifier: 12.3.1
-        version: 12.3.1
 
   values/energy:
     dependencies:
