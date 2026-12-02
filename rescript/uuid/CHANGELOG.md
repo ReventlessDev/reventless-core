@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 2.0.0-alpha.2 (2026-12-02)
+
+### Bug Fixes
+
+* **build:** examples and gwt's tests are dev sources, so a package that uses them does not compile them ([9d55eec](https://github.com/ReventlessDev/reventless-core/commit/9d55eec9a509b68d7d443a81dfaf0a7972d8acb0))
+
+
 # 2.0.0-alpha.1 (2026-09-21)
 
 ### Bug Fixes

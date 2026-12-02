@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.309 (2026-12-02)
+
+### Bug Fixes
+
+* **build:** examples and gwt's tests are dev sources, so a package that uses them does not compile them ([9d55eec](https://github.com/ReventlessDev/reventless-core/commit/9d55eec9a509b68d7d443a81dfaf0a7972d8acb0))
+
+
 # 1.0.0-alpha.308 (2026-11-30)
 
 **Note:** Version bump only for package @reventlessdev/reventless-gwt

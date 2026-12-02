@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.111 (2026-12-02)
+
+### Features
+
+* **packages:** a reused package names the framework as a peer with a range, so an app moves them apart ([26e4ac1](https://github.com/ReventlessDev/reventless-core/commit/26e4ac1472072d69f294251c56768da58194c97a))
+
+
 # 1.0.0-alpha.110 (2026-11-30)
 
 **Note:** Version bump only for package @reventlessdev/trait-notification

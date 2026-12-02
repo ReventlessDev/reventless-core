@@ -1,7 +1,7 @@
 {
   "name": "@reventlessdev/online-shop-hybrid-platform-aws",
   "private": true,
-  "version": "1.0.0-alpha.414",
+  "version": "1.0.0-alpha.415",
   "description": "Online Shop Hybrid — AWS platform deployment",
   "license": "Apache-2.0",
   "scripts": {
