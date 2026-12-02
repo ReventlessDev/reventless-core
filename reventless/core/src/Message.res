@@ -463,6 +463,24 @@ let splitMessage = json =>
     }
   }
 
+/** The moment a command's `RequestOrigin.sentAt` field holds, if it has one: what the
+    events it produces record as `meta.time`, so the moment its decision read and the
+    moment its events record are one. */
+let sentAtOf = (~commandSchema: S.t<'command>, command: 'command): option<string> => {
+  let (variant, data) = command->Reventless.Util_Sury.toJson(commandSchema)->splitMessage
+  Reventless.RequestOrigin.sentAtOf(commandSchema->S.castToUnknown, ~variant, data)
+}
+
+/** The meta of an event a command produced: `deriveMeta`'s, at the command's `sentAt`
+    where it has one. */
+let eventMetaOf = (~parent: meta, ~sentAt: option<string>): meta => {
+  let derived = deriveMeta(~parent)
+  switch sentAt {
+  | Some(time) => {...derived, time}
+  | None => derived
+  }
+}
+
 let combineMessage = (typ, data) => {
   if Dict.toArray(data)->Array.length == 0 {
     // Payload-less variant: sury expects a bare JSON string

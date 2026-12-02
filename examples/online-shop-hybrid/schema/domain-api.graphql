@@ -513,7 +513,7 @@ type Mutation {
   Ordering_Customer_UpdateAddress(address: String!, id: ID!): CommandResult!
   Ordering_Customer_UpdateEmail(email: String!, id: ID!): CommandResult!
   Ordering_EmailVerificationChallenges(customerId: ID!, email: String!, issuedAt: String!, proofHash: String!, purpose: String!): CommandResult!
-  Ordering_PlaceOrder(customerId: ID!, deliveryWindow: DateRangeInput, lineItems: [Ordering_PlaceOrderLineItems!]!, orderId: ID!, placedFrom: String, placedWith: String, reference: String, shippingMethod: Ordering_PlaceOrderShippingMethod!): CommandResult!
+  Ordering_PlaceOrder(customerId: ID!, deliveryWindow: DateRangeInput, lineItems: [Ordering_PlaceOrderLineItems!]!, orderId: ID!, placedAt: String, placedFrom: String, placedIn: String, placedWith: String, reference: String, shippingMethod: Ordering_PlaceOrderShippingMethod!): CommandResult!
   Ordering_RelistSyncedProduct(productId: ID!): CommandResult!
   Ordering_SetShippingFee(fee: MoneyInput!, shippingMethod: Ordering_SetShippingFeeShippingMethod!): CommandResult!
   Ordering_ShipOrder(orderId: ID!): CommandResult!

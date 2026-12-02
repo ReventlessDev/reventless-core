@@ -2014,6 +2014,12 @@ module MakeWithConfig = (
       // catalogues of a platform that stopped declaring them.
       I18n.emit(~i18n=hostUiBundle->Option.flatMap(cfg => cfg.i18n), ~dir=?hostUiDir)
     }
+    // A command's `pageLanguage` falls back to the app's first language.
+    hostUiBundle
+    ->Option.flatMap(cfg => cfg.i18n)
+    ->Option.forEach(i18n =>
+      ReventlessCore.CommandGenerator_Callback.setDefaultLanguage(i18n.default)
+    )
     // The same catalogues are what the server's own messages are written from.
     LocalCapabilities.registerText(
       hostUiBundle

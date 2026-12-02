@@ -34,6 +34,7 @@ function Make(Spec) {
       Spec.Id.makeFromString(param[0]),
       param[1]
     ]));
+    let updateMeta = command$p => Message$ReventlessCore.eventMetaOf(command$p.meta, Message$ReventlessCore.sentAtOf(Spec.commandSchema, command$p.command));
     let ownerFieldsByEventType = Owner$Reventless.fieldNamesByVariant(Spec.eventSchema);
     let actsOnOwned = Object.keys(ownerFieldsByEventType).length !== 0;
     let ownedById = Owner$Reventless.isOwnedById(Spec.Id.schema);
@@ -56,7 +57,7 @@ function Make(Spec) {
       let causes = acc.causes;
       let owners = acc.owners;
       let state = acc.state;
-      let meta = Message$ReventlessCore.deriveMeta(command$p.meta, undefined);
+      let meta = updateMeta(command$p);
       let id = Spec.Id.toString(command$p.id);
       let ids = EffectLogger$ReventlessCore.idsOf(id, Spec.name, command$p.meta);
       let cmdVariant = Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(command$p.command, Spec.commandSchema));

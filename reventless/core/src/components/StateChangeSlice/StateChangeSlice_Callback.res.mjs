@@ -406,6 +406,7 @@ function Make(Spec) {
                     _0: "ok"
                   }));
                 }
+                let eventTime = Message$ReventlessCore.sentAtOf(Spec.commandSchema, command$p.command);
                 let encoded = newEvents$1.map(e => {
                   let parentMeta = command$p.meta;
                   let json = Util_Sury$Reventless.toJson(e, Spec.eventSchema);
@@ -415,7 +416,7 @@ function Make(Spec) {
                   let keys = tagKeysByEventType[eventType];
                   let indexedTags = keys !== undefined ? baseTags.filter(t => keys.includes(t.key)) : baseTags;
                   let tags = DcbTag$Reventless.withKindTag(indexedTags, eventType, Stdlib_Option.getOr(tagKeysByEventType[eventType], []));
-                  let meta = Message$ReventlessCore.deriveMeta(parentMeta, undefined);
+                  let meta = Message$ReventlessCore.eventMetaOf(parentMeta, eventTime);
                   return {
                     eventType: eventType,
                     data: match[1],

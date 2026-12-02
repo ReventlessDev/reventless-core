@@ -11,6 +11,8 @@ type command =
       memberId: @s.matches(Reventless.DcbTag.string) string,
       givenFrom: @s.matches(Reventless.RequestOrigin.sourceAddress) string,
       givenWith?: @s.matches(Reventless.RequestOrigin.userAgent) string,
+      givenAt?: @s.matches(Reventless.RequestOrigin.sentAt) Reventless.DateTime.t,
+      shownIn?: @s.matches(Reventless.RequestOrigin.pageLanguage) Reventless.Language.t,
       wording: string,
     })
   | // The control: a command of the same union that keeps no origin.
@@ -20,12 +22,15 @@ type command =
 
 let published: ref<array<Message.commandJson>> = ref([])
 
+let clock = "2026-12-02T15:00:00.000Z"
+
 let generate = CommandGenerator_Callback.makeGenerateCommand(
   ~publishJsons=async cmds => published := published.contents->Array.concat(cmds),
   ~serviceName="Members",
   ~commandSchema=commandSchema->S.castToUnknown,
   ~componentKind=CommandGenerator_Callback.StateChangeSlice,
   ~stripIdFromParams=false,
+  ~now=() => clock,
 )
 
 external asIdentity: 'a => Reventless.Identity.t = "%identity"
@@ -191,6 +196,85 @@ describe("a caller may leave a marked field out:", () => {
       Some(str("userAgent")),
       None,
       ["wording"],
+    ))
+  })
+})
+
+let lastField = name =>
+  published.contents
+  ->Array.at(-1)
+  ->Option.flatMap(c => c.commandJson->JSON.Decode.object)
+  ->Option.flatMap(o => o->Dict.get(name))
+  ->Option.flatMap(JSON.Decode.string)
+
+describe("when, and in which language, a command was sent:", () => {
+  testPromise("the moment is the platform's clock, the one the command's meta takes", async () => {
+    let _ = await generate(
+      consent(~sent=[("givenAt", str("2000-01-01T00:00:00.000Z"))], user()),
+    )->Effect.runPromise
+    let meta = published.contents->Array.at(-1)->Option.map(c => c.meta.time)
+    expect((lastField("givenAt"), meta))->toEqual((Some(clock), Some(clock)))
+  })
+
+  testPromise("the language is the kit's, else the browser's first", async () => {
+    let _ = await generate(
+      consent(~origin={language: "de-AT", acceptLanguage: "fr-FR,fr;q=0.9"}, user()),
+    )->Effect.runPromise
+    let kit = lastField("shownIn")
+    let _ = await generate(
+      consent(~origin={acceptLanguage: "fr-FR,fr;q=0.9"}, user()),
+    )->Effect.runPromise
+    expect((kit, lastField("shownIn")))->toEqual((Some("de-AT"), Some("fr-FR")))
+  })
+
+  testPromise(
+    "a caller's language is replaced; with none to read, it is the app's first",
+    async () => {
+      let _ = await generate(consent(~sent=[("shownIn", str("ja"))], user()))->Effect.runPromise
+      let fallback = lastField("shownIn")
+      CommandGenerator_Callback.setDefaultLanguage("de")
+      let _ = await generate(consent(user()))->Effect.runPromise
+      let declared = lastField("shownIn")
+      CommandGenerator_Callback.setDefaultLanguage(Reventless.Text.sourceLanguage)
+      expect((fallback, declared))->toEqual((Some("en"), Some("de")))
+    },
+  )
+
+  // Example data replays at its own moments and in its own languages.
+  testPromise("an exempt caller keeps the moment and the language it sends", async () => {
+    let _ = await generate(
+      consent(~sent=[("givenAt", str("2025-06-01T09:30:00.000Z")), ("shownIn", str("fr"))], iam),
+    )->Effect.runPromise
+    expect((lastField("givenAt"), lastField("shownIn")))->toEqual((
+      Some("2025-06-01T09:30:00.000Z"),
+      Some("fr"),
+    ))
+  })
+
+  testSync("the JSON Schema names both facts", () => {
+    let json =
+      SuryToJsonSchema.deriveObjectSchema(
+        S.schema(
+          s =>
+            {
+              "givenAt": s.matches(Reventless.RequestOrigin.sentAt),
+              "shownIn": s.matches(Reventless.RequestOrigin.pageLanguage),
+            },
+        )->S.castToUnknown,
+      )
+      ->JSON.Decode.object
+      ->Option.getOrThrow
+    let marker = name =>
+      json
+      ->Dict.get("properties")
+      ->Option.flatMap(JSON.Decode.object)
+      ->Option.flatMap(p => p->Dict.get(name))
+      ->Option.flatMap(JSON.Decode.object)
+      ->Option.flatMap(t => t->Dict.get("x-reventless-request-origin"))
+    expect((marker("givenAt"), marker("shownIn"), json->Dict.get("required")))->toEqual((
+      Some(str("sentAt")),
+      Some(str("pageLanguage")),
+      None,
     ))
   })
 })

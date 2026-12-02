@@ -825,14 +825,20 @@ type event = Opened({@partitionTag siteCode: @s.matches(SiteCode.schema) @revent
 type error = unit
 EOF
 
-# @sourceAddress and @userAgent: command fields the platform fills from the request,
-# one required and one optional.
+# @sourceAddress, @userAgent, @sentAt and @pageLanguage: command fields the platform
+# fills from the request, required and optional.
 cat > "$DCB/src/StateChange/RequestOrigin.res" <<'EOF'
 @@reventless.spec
 
 @schema
 type command =
-  | GiveConsent({@partitionTag memberId: string, @sourceAddress givenFrom: string, @userAgent givenWith?: string})
+  | GiveConsent({
+      @partitionTag memberId: string,
+      @sourceAddress givenFrom: string,
+      @userAgent givenWith?: string,
+      @sentAt givenAt?: Reventless.DateTime.t,
+      @pageLanguage shownIn: Reventless.Language.t,
+    })
 
 @schema
 type event =
@@ -2533,12 +2539,16 @@ assert_js_contains "$JS" 'fromSite: s.m(SiteCode$TestDcb.schema)' \
   "without @reventless.text the ppx does not know the value is text"
 
 echo ""
-echo "=== Test: @sourceAddress and @userAgent ==="
+echo "=== Test: @sourceAddress, @userAgent, @sentAt and @pageLanguage ==="
 JS="$DCB/src/StateChange/RequestOrigin.res.mjs"
 assert_js_contains "$JS" 'givenFrom: s.m(RequestOrigin$Reventless.sourceAddress)' \
   "@sourceAddress: the marker on a required field"
 assert_js_contains "$JS" 'RequestOrigin$Reventless.userAgent' \
   "@userAgent: the marker on an optional field"
+assert_js_contains "$JS" 'RequestOrigin$Reventless.sentAt' \
+  "@sentAt: the marker on a DateTime.t field"
+assert_js_contains "$JS" 'shownIn: s.m(RequestOrigin$Reventless.pageLanguage)' \
+  "@pageLanguage: the marker on a Language.t field"
 
 echo ""
 echo "=== Test: @dcbTag(\"key\") payload form — scalar and array<string> ==="

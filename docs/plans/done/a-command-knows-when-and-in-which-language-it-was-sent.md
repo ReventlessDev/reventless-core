@@ -1,8 +1,32 @@
 # Plan: a command knows when, and in which language, it was sent
 
-> **Status:** 📝 Proposed, 2026-12-02: not started; [CWLQ1 to CWLQ3](#5-open-questions) to be
-> settled first. The UI kit's half is
-> [a form asks a list of choices as boxes, and a language from a list](https://github.com/ReventlessDev/reventless-ui/blob/HEAD/docs/plans/a-form-asks-a-list-of-choices-as-boxes-and-a-language-from-a-list.md).
+> **Status:** ✅ Done, 2026-12-02: core's half, [CWL1 to CWL3](#4-steps), [CWL5](#4-steps)
+> and [CWL6](#4-steps), built; [CWLQ1 to CWLQ3](#5-open-questions) settled as their
+> recommendations say. [CWL4](#4-steps), the kit sending `x-reventless-language`, is the UI
+> kit's plan,
+> [a form asks a list of choices as boxes, and a language from a list](https://github.com/ReventlessDev/reventless-ui/blob/HEAD/docs/plans/a-form-asks-a-list-of-choices-as-boxes-and-a-language-from-a-list.md);
+> its form already draws no input for these fields, since it leaves out every field
+> `x-reventless-request-origin` marks. Where the build differs from the steps:
+> - events did **not** already take the command path's time: each handler stamped its own,
+>   later moment, and AWS stamps the command again when it sends it to its queue
+>   ([CWLQ2](#5-open-questions) assumed otherwise). So the handlers give the events of a
+>   command with a `sentAt` field that field's value as `meta.time` (`Message.sentAtOf`,
+>   `Message.eventMetaOf`); every other command's events keep their time as it was. A
+>   `sentAt` an exempt caller sends is the events' time too;
+> - the clock is a `~now` argument of `makeGenerateCommand`, which a test pins; there was no
+>   clock capability on the command path. The command's own `meta.time` is that instant;
+> - the transports send the kit's header and the browser's `Accept-Language` as they are, and
+>   `RequestOrigin.languageOf` picks the first well-formed tag, so one rule serves both
+>   platforms;
+> - the app's first language is `i18n.default`, which the local platform registers at start
+>   (`CommandGenerator_Callback.setDefaultLanguage`). On AWS the command Lambdas are not given
+>   the declared languages, so a request naming none falls back to the source language, `en`;
+> - an event's moment is pinned by `DcbSentAtSliceTest` on a slice; the aggregate path
+>   shares `Message.eventMetaOf` but has no test of its own;
+> - [CWL6](#4-steps): the hybrid shop's `PlaceOrder` keeps `placedAt` (the event's own time,
+>   which the orders view already shows) and `placedIn`, recorded on `OrderPlaced`. The seed
+>   sends its own language but leaves the moment to the platform: an order placed in the past
+>   would be cancelled as unshipped.
 >
 > **Questions and short answers:**
 >
@@ -28,11 +52,11 @@
 >    as it draws none for the request's address ([CWL4](#4-steps)).
 >
 > **Relates to:** the markers this joins,
-> [done/a-command-keeps-where-its-request-came-from.md](done/a-command-keeps-where-its-request-came-from.md)
+> [done/a-command-keeps-where-its-request-came-from.md](a-command-keeps-where-its-request-came-from.md)
 > · the owner stamp they all mirror,
-> [done/owner-scoped-identity-and-reads.md](done/owner-scoped-identity-and-reads.md) · a value's
+> [done/owner-scoped-identity-and-reads.md](owner-scoped-identity-and-reads.md) · a value's
 > words in the reader's language,
-> [a-value-type-anyone-may-declare.md](a-value-type-anyone-may-declare.md).
+> [a-value-type-anyone-may-declare.md](../a-value-type-anyone-may-declare.md).
 >
 > **Ids:** `CWLD` (decision) in [§3](#3-decisions), `CWL` (step) in [§4](#4-steps), `CWLQ`
 > (question) in [§5](#5-open-questions).
@@ -55,7 +79,7 @@ the platform fills it, as it fills the request's address and browser today.
 - **The request origin.** `RequestOrigin.sourceAddress` and `RequestOrigin.userAgent` mark a
   command's `string` field that the command path fills from the request, beside the owner stamp,
   replacing a caller's value; the kit draws no input for it
-  ([done/a-command-keeps-where-its-request-came-from.md](done/a-command-keeps-where-its-request-came-from.md)).
+  ([done/a-command-keeps-where-its-request-came-from.md](a-command-keeps-where-its-request-came-from.md)).
 - **An event's moment.** The command handler stamps `meta.time` on each event it records, the
   domain-meaningful time a projection reads. `decide` does not see it: it is given the command and
   the state.
@@ -113,6 +137,8 @@ docs; the hybrid shop's `PlaceOrder`, which keeps where an order was placed from
 which language, its scenario pinning the event and its seed sending its own.
 
 ## 5. Open questions
+
+All three were settled as their recommendations say.
 
 **CWLQ1.** *Which header carries the page's language?* **Recommendation:** `x-reventless-language`,
 set by the kit on every request, beside the platform's other headers: `Accept-Language` says what

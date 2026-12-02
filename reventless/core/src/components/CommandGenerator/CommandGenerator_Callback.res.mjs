@@ -7,6 +7,7 @@ import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Effect$1 from "effect/Effect";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
+import * as Text$Reventless from "@reventlessdev/reventless-spec/src/i18n/Text.res.mjs";
 import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components/Owner.res.mjs";
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
@@ -88,7 +89,15 @@ function stampIssuedFields(obj, commandSchema, command, scope, secrets) {
   });
 }
 
-function stampOriginFields(obj, commandSchema, command, scope, origin) {
+let defaultLanguage = {
+  contents: Text$Reventless.sourceLanguage
+};
+
+function setDefaultLanguage(language) {
+  defaultLanguage.contents = language;
+}
+
+function stampOriginFields(obj, commandSchema, command, scope, origin, now) {
   let given = value => {
     if (value !== undefined && typeof value === "string" && value.trim() !== "") {
       return value;
@@ -118,9 +127,22 @@ function stampOriginFields(obj, commandSchema, command, scope, origin) {
     if (keepsSent) {
       return;
     }
-    let read;
-    read = param[1] === "SourceAddress" ? Stdlib_Option.flatMap(origin, o => given(o.sourceAddress)) : Stdlib_Option.flatMap(origin, o => given(o.userAgent));
-    let value = Stdlib_Option.getOr(Stdlib_Option.map(read, s => s.slice(0, RequestOrigin$Reventless.maxLength)), RequestOrigin$Reventless.unknown);
+    let read = value => Stdlib_Option.getOr(Stdlib_Option.map(given(value), s => s.slice(0, RequestOrigin$Reventless.maxLength)), RequestOrigin$Reventless.unknown);
+    let value;
+    switch (param[1]) {
+      case "SourceAddress" :
+        value = read(Stdlib_Option.flatMap(origin, o => o.sourceAddress));
+        break;
+      case "UserAgent" :
+        value = read(Stdlib_Option.flatMap(origin, o => o.userAgent));
+        break;
+      case "SentAt" :
+        value = now;
+        break;
+      case "PageLanguage" :
+        value = Stdlib_Option.getOr(RequestOrigin$Reventless.languageOf(Stdlib_Option.flatMap(origin, o => given(o.language)), Stdlib_Option.flatMap(origin, o => given(o.acceptLanguage))), defaultLanguage.contents);
+        break;
+    }
     obj[field] = value;
   });
 }
@@ -134,9 +156,10 @@ function dropNullArguments(obj) {
   });
 }
 
-function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, commandSchema, componentKind, stripIdFromParamsOpt, partitionTag, secretsOpt) {
+function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, commandSchema, componentKind, stripIdFromParamsOpt, partitionTag, secretsOpt, nowOpt) {
   let stripIdFromParams = stripIdFromParamsOpt !== undefined ? stripIdFromParamsOpt : true;
   let secrets = secretsOpt !== undefined ? secretsOpt : Secrets_Node_Backend$ReventlessCore.provider;
+  let now = nowOpt !== undefined ? nowOpt : Message$ReventlessCore.nowAsISOString;
   let refusedBeforeHandler = (meta, reason, access) => {
     Effect.runSync(EffectLogger$ReventlessCore.logWarn(`CommandGenerator(` + serviceName + `)`, undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, meta), `refused before its handler: ` + reason));
     if (access) {
@@ -150,13 +173,13 @@ function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, com
   };
   return payload => Effect$1.flatMap(Effect$1.tap(Effect$1.sync(() => {
     let msgId = Message$ReventlessCore.uuid();
+    let takenAt = now();
     let scope = OwnerScope$Reventless.resolve(payload.identity, undefined);
-    let meta_time = Message$ReventlessCore.nowAsISOString();
     let meta_user = payload.meta.user;
     let meta_callerClaim = OwnerScope$Reventless.toClaim(scope);
     let meta = {
       service: serviceName,
-      time: meta_time,
+      time: takenAt,
       user: meta_user,
       msgId: msgId,
       correlationId: msgId,
@@ -181,7 +204,7 @@ function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, com
         throw e;
       }
       stampIssuedFields(obj, commandSchema, payload.command, scope, secrets);
-      stampOriginFields(obj, commandSchema, payload.command, scope, payload.origin);
+      stampOriginFields(obj, commandSchema, payload.command, scope, payload.origin, takenAt);
       params = Object.entries(obj);
     } else {
       let reason = "Couldn't decode:" + Stdlib_Option.getOr(JSON.stringify(payload.arguments), "<payload.arguments>");
@@ -278,7 +301,7 @@ function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, com
 
 function Make(Spec) {
   return AggregateSpec => {
-    let generateCommand = makeGenerateCommand(Spec.publishJsons, Spec.publishJsonsAndWait, AggregateSpec.name, AggregateSpec.commandSchema, "Aggregate", undefined, undefined, undefined);
+    let generateCommand = makeGenerateCommand(Spec.publishJsons, Spec.publishJsonsAndWait, AggregateSpec.name, AggregateSpec.commandSchema, "Aggregate", undefined, undefined, undefined, undefined);
     return {
       generateCommand: generateCommand
     };
@@ -291,6 +314,8 @@ export {
   clearCommandInterceptor,
   stampOwnerFields,
   stampIssuedFields,
+  defaultLanguage,
+  setDefaultLanguage,
   stampOriginFields,
   dropNullArguments,
   makeGenerateCommand,

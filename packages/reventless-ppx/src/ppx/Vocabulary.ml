@@ -167,6 +167,12 @@ let all : entry list =
     e "userAgent" [ Field Command ]
       "The browser that sent the command's request: filled on write, never sent by a caller."
       [ "OriginInference" ];
+    e "sentAt" [ Field Command ]
+      "When the command was sent, by the platform's clock: filled on write, never sent by a caller."
+      [ "OriginInference" ];
+    e "pageLanguage" [ Field Command ]
+      "The language the command's page was shown in: filled on write, never sent by a caller."
+      [ "OriginInference" ];
     e "reventless.text" any_field
       "On a field's type: a value type declared elsewhere whose base is text, so the passes treat it as core's text types."
       [ "Util" ];

@@ -117,6 +117,7 @@ import * as LocalRuntimeEnvironment$ReventlessLocal from "./adapter/Runtime/Loca
 import * as LocalScheduledPublisher$ReventlessLocal from "./adapter/Scheduler/LocalScheduledPublisher.res.mjs";
 import * as Platform_Admin_Structure$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_Admin_Structure.res.mjs";
 import * as QueryDbBackend_Ordering$ReventlessLocal from "./adapter/QueryDb/QueryDbBackend_Ordering.res.mjs";
+import * as CommandGenerator_Callback$ReventlessCore from "@reventlessdev/reventless-core/src/components/CommandGenerator/CommandGenerator_Callback.res.mjs";
 import * as GraphQL_FragmentGenerator$ReventlessCore from "@reventlessdev/reventless-core/src/components/Api/GraphQL_FragmentGenerator.res.mjs";
 import * as LocalCommandTopicChannel$ReventlessLocal from "./adapter/CommandTopic/LocalCommandTopicChannel.res.mjs";
 import * as LocalEventTopicPublisher$ReventlessLocal from "./adapter/EventTopic/LocalEventTopicPublisher.res.mjs";
@@ -1485,6 +1486,7 @@ function MakeWithConfig(Config) {
       });
       I18n$ReventlessLocal.emit(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), hostUiDir);
     }
+    Stdlib_Option.forEach(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), i18n => CommandGenerator_Callback$ReventlessCore.setDefaultLanguage(i18n.default));
     LocalCapabilities$ReventlessLocal.registerText(Stdlib_Option.mapOr(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), Text$Reventless.sourceOnly, I18n$ReventlessLocal.text));
     if (servesShell) {
       I18n$ReventlessLocal.watch(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), hostUiDir);
@@ -3370,6 +3372,7 @@ function Make($star) {
       });
       I18n$ReventlessLocal.emit(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), hostUiDir);
     }
+    Stdlib_Option.forEach(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), i18n => CommandGenerator_Callback$ReventlessCore.setDefaultLanguage(i18n.default));
     LocalCapabilities$ReventlessLocal.registerText(Stdlib_Option.mapOr(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), Text$Reventless.sourceOnly, I18n$ReventlessLocal.text));
     if (servesShell) {
       I18n$ReventlessLocal.watch(Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.i18n), hostUiDir);

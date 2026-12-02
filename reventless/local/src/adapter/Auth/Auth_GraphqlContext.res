@@ -83,6 +83,9 @@ let buildAuthContext = async (initial: YG.initialContext): JSON.t => {
     "sourceAddress": sourceAddressOf(ctx),
     // The browser that sent the request, for a command field that keeps it.
     "userAgent": headers->Dict.get("user-agent")->Nullable.fromOption,
+    // The language the page was shown in, as the kit says, and the browser's preference.
+    "language": headers->Dict.get("x-reventless-language")->Nullable.fromOption,
+    "acceptLanguage": headers->Dict.get("accept-language")->Nullable.fromOption,
   })
 }
 

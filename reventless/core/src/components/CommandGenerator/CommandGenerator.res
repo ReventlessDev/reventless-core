@@ -16,8 +16,14 @@ type arguments = {id: string}
 // `ip` is what a resolver written before the caller's address left the envelope
 // still sends; nothing reads it, so it never reaches a message.
 type meta = {ip?: array<string>, user: string, info: string}
-// What the transport read off the request, for the fields `RequestOrigin` marks.
-type origin = {sourceAddress?: string, userAgent?: string}
+// What the transport read off the request, for the fields `RequestOrigin` marks:
+// `language` is the kit's `x-reventless-language` header, `acceptLanguage` the browser's.
+type origin = {
+  sourceAddress?: string,
+  userAgent?: string,
+  language?: string,
+  acceptLanguage?: string,
+}
 type payload = {
   command: string,
   arguments: arguments,

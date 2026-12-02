@@ -44,7 +44,9 @@ function rejectForbidden(field) {
 function originOf(ctx) {
   return {
     sourceAddress: Primitive_option.fromNullable(ctx.sourceAddress),
-    userAgent: Primitive_option.fromNullable(ctx.userAgent)
+    userAgent: Primitive_option.fromNullable(ctx.userAgent),
+    language: Primitive_option.fromNullable(ctx.language),
+    acceptLanguage: Primitive_option.fromNullable(ctx.acceptLanguage)
   };
 }
 

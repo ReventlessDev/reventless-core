@@ -114,6 +114,8 @@ module Make = (
 
   let encodeEvent = (
     ~parentMeta: Message.meta,
+    // The command's `sentAt`, which its events record as `meta.time`.
+    ~eventTime: option<string>=?,
     ~tagKeysByEventType: Dict.t<array<string>>,
     event: Spec.event,
   ): ReventlessInfra.DcbEventLog.rawEvent => {
@@ -158,7 +160,7 @@ module Make = (
     // Inherit service from the triggering command — the DcbEventLog publish path
     // overrides service to `<name>DcbEventLog` for routing so EventCollector
     // subscriptions still match.
-    let meta = Message.deriveMeta(~parent=parentMeta)
+    let meta = Message.eventMetaOf(~parent=parentMeta, ~sentAt=eventTime)
     {eventType, data: JSON.Object(data), tags, meta}
   }
 
@@ -651,9 +653,19 @@ module Make = (
                       _ => Ok("ok"),
                     )
                   | Ok(newEvents) =>
+                    let eventTime = Message.sentAtOf(
+                      ~commandSchema=Spec.commandSchema,
+                      command'.command,
+                    )
                     let encoded =
                       newEvents->Array.map(
-                        e => encodeEvent(~parentMeta=command'.meta, ~tagKeysByEventType, e),
+                        e =>
+                          encodeEvent(
+                            ~parentMeta=command'.meta,
+                            ~eventTime?,
+                            ~tagKeysByEventType,
+                            e,
+                          ),
                       )
                     Effect.promise(() => sealRawEvents(encoded))->Effect.flatMap(
                       sealResult =>

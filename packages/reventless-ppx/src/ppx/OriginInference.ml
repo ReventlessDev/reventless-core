@@ -1,26 +1,48 @@
 open Ppxlib
 
-(** @sourceAddress / @userAgent field attributes — mark a command field the
-    platform fills from the request it came in, and inject
+(** @sourceAddress / @userAgent / @sentAt / @pageLanguage field attributes — mark
+    a command field the platform fills from the request it came in, and inject
     [@s.matches(Reventless.RequestOrigin.<fact>)].
 
     Surface:
     {[
       @sourceAddress givenFrom: string
       @userAgent givenWith?: string
+      @sentAt givenAt?: Reventless.DateTime.t
+      @pageLanguage shownIn?: Reventless.Language.t
     ]}
 
     Runs after {!IssuedInference}, for the reason that pass gives: a field that
-    already resolved to a schema keeps it, wrapped in [RequestOrigin.mark]. Only
-    a [string] field may carry one ([f?: string] included): the platform fills
-    it with text, and a marker on another type would fill a field with a value
-    of the wrong kind. *)
+    already resolved to a schema keeps it, wrapped in [RequestOrigin.mark]. Each
+    fact takes the type of the value the platform fills it with (an address and
+    a browser [string], a moment [DateTime.t], a language [Language.t]), optional
+    or not: a marker on another type would fill a field with a value of the
+    wrong kind. *)
 
 (** The constructor of [RequestOrigin.fact] an attribute names. *)
 let fact_of_attr (attr : attribute) =
   if String.equal attr.attr_name.txt "sourceAddress" then Some "SourceAddress"
   else if String.equal attr.attr_name.txt "userAgent" then Some "UserAgent"
+  else if String.equal attr.attr_name.txt "sentAt" then Some "SentAt"
+  else if String.equal attr.attr_name.txt "pageLanguage" then Some "PageLanguage"
   else None
+
+(** The module whose [t] a field is typed by: [Reventless.DateTime.t] and
+    [DateTime.t] are both [DateTime]. *)
+let type_module (ct : core_type) =
+  match ct.ptyp_desc with
+  | Ptyp_constr ({ txt = Ldot (path, "t"); _ }, []) ->
+    (match path with
+     | Lident m | Ldot (_, m) -> Some m
+     | _ -> None)
+  | _ -> None
+
+(** Whether a field's type is the one its fact is filled with, and its name for an error. *)
+let fits fact (ct : core_type) =
+  match fact with
+  | "SentAt" -> (type_module ct = Some "DateTime", "Reventless.DateTime.t")
+  | "PageLanguage" -> (type_module ct = Some "Language", "Reventless.Language.t")
+  | _ -> (OwnerInference.is_string_type ct, "string")
 
 let is_fact_attr (attr : attribute) = Option.is_some (fact_of_attr attr)
 
@@ -31,16 +53,19 @@ let transform_label_decl (ld : label_declaration) : label_declaration =
   | [] -> ld
   | _ :: _ :: _ ->
     Location.raise_errorf ~loc:ld.pld_loc
-      "A field holds one fact of the request: mark it @sourceAddress or @userAgent, not both."
+      "A field holds one fact of the request: mark it with one of @sourceAddress, @userAgent, \
+       @sentAt and @pageLanguage."
   | [ attr ] ->
     let loc = ld.pld_loc in
     let name = attr.attr_name.txt in
     let ty = ld.pld_type in
-    if not (OwnerInference.is_string_type ty) then
+    let fact = Option.get (fact_of_attr attr) in
+    let ok, wanted = fits fact ty in
+    if not ok then
       Location.raise_errorf ~loc
         "@%s marks a field the platform fills from the request, so the field must be typed \
-         string (write an optional one as %s?: string)."
-        name ld.pld_name.txt
+         %s (write an optional one as %s?: %s)."
+        name wanted ld.pld_name.txt wanted
     else
       let expr =
         match OwnerInference.existing_matches_expr ty.ptyp_attributes with
@@ -50,7 +75,7 @@ let transform_label_decl (ld : label_declaration) : label_declaration =
             [ (Nolabel, inner)
             ; ( Nolabel
               , Ast_builder.Default.pexp_construct ~loc
-                  { txt = origin_lident (Option.get (fact_of_attr attr)); loc }
+                  { txt = origin_lident fact; loc }
                   None ) ]
         | None -> Ast_builder.Default.pexp_ident ~loc { txt = origin_lident name; loc }
       in

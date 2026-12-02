@@ -326,6 +326,7 @@ function decide(state, command) {
           TAG: "Value",
           _0: v
         })),
+        placedIn: command.placedIn,
         productIds: lines.map(line => line.productId),
         lines: lines,
         total: match$2._0,

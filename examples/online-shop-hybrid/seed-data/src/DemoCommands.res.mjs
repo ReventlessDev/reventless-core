@@ -478,6 +478,13 @@ function placeOrder(command) {
         TAG: "String",
         _0: b
       }
+    ]),
+    Stdlib_Option.map(command.placedIn, l => [
+      "placedIn",
+      {
+        TAG: "String",
+        _0: l
+      }
     ])
   ]);
   return Seed$ReventlessSeed.mutation(`Ordering_` + "PlaceOrder", base.concat(optional));

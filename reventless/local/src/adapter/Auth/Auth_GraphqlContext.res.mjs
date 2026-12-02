@@ -46,7 +46,9 @@ async function buildAuthContext(initial) {
     identity: identity,
     authenticated: isAuthenticated(result),
     sourceAddress: sourceAddressOf(initial),
-    userAgent: Stdlib_Nullable.fromOption(headers["user-agent"])
+    userAgent: Stdlib_Nullable.fromOption(headers["user-agent"]),
+    language: Stdlib_Nullable.fromOption(headers["x-reventless-language"]),
+    acceptLanguage: Stdlib_Nullable.fromOption(headers["accept-language"])
   };
 }
 

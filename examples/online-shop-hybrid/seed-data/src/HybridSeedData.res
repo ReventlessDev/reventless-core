@@ -434,9 +434,12 @@ let seedOrders = async (orders: array<DemoData.order>, ~client: Seed.Client.t) =
             PlaceOrder({
               orderId: OrderId.make(order.id),
               customerId: CustomerId.make(order.customerId),
-              // A documentation address and a browser of the seed's own.
+              // A documentation address, a browser and a language of the seed's own.
               placedFrom: `192.0.2.${(mod(i, 254) + 1)->Int.toString}`,
               placedWith: seedBrowser,
+              // The moment stays the platform's: an order placed in the past would be
+              // cancelled as unshipped.
+              placedIn: "en",
               lineItems: order.lineItems,
               shippingMethod: order.shippingMethod,
               deliveryWindow: ?order.deliveryWindow,

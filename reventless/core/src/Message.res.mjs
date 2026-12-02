@@ -12,6 +12,7 @@ import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_excep
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Logger$ReventlessCore from "./util/Logger.res.mjs";
 import * as Message$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/Message.res.mjs";
+import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
 
 let logger = Logger$ReventlessCore.fromEnv();
 
@@ -421,6 +422,21 @@ function splitMessage(json) {
   }
 }
 
+function sentAtOf(commandSchema, command) {
+  let match = splitMessage(Util_Sury$Reventless.toJson(command, commandSchema));
+  return RequestOrigin$Reventless.sentAtOf(commandSchema, match[0], match[1]);
+}
+
+function eventMetaOf(parent, sentAt) {
+  let derived = deriveMeta(parent, undefined);
+  if (sentAt === undefined) {
+    return derived;
+  }
+  let newrecord = {...derived};
+  newrecord.time = sentAt;
+  return newrecord;
+}
+
 function combineMessage(typ, data) {
   if (Object.entries(data).length === 0) {
     return typ;
@@ -513,6 +529,8 @@ export {
   flatJsonToStoredEvent,
   commandJsonOfCommand$p,
   splitMessage,
+  sentAtOf,
+  eventMetaOf,
   combineMessage,
 }
 /* logger Not a pure module */

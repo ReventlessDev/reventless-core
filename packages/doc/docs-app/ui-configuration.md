@@ -389,12 +389,43 @@ replay gives the same state.
   out. Mark the event field that keeps it `@pii`, like any value about a person,
   so it is encrypted and erased with the others.
 
-Only a `string` field may carry either marker. Where no ppx pass runs, write
-`@s.matches(Reventless.RequestOrigin.sourceAddress)` or
-`@s.matches(Reventless.RequestOrigin.userAgent)`. On the API a marked field is an
-optional argument. Its JSON schema carries
-`x-reventless-request-origin: "sourceAddress"` (or `"userAgent"`) and is not
-required, so a generated form asks nothing for it.
+Only a `string` field may carry either marker.
+
+#### When, and in which language, a command was sent
+
+A decision sometimes needs the moment its command was sent (a booking checked
+against a sale window, a consent kept with when it was given) or the language
+the page was shown in (the terms the person agreed to were in that language).
+`decide` sees its command and its state only, so both come in the command. Mark
+the field with `@sentAt` or `@pageLanguage`, and the platform fills it as it
+fills the address:
+
+```rescript
+PlaceOrder({
+  // …
+  @sentAt placedAt?: Reventless.DateTime.t,
+  @pageLanguage placedIn?: Reventless.Language.t,
+})
+```
+
+- **`@sentAt`** takes a `DateTime.t` field. It is the platform's clock when the
+  command path takes the command, and the events the command produces record
+  the same instant as their `meta.time`, so the moment the decision read and the
+  moment the history says are one. A projection that shows `meta.time` shows it
+  too; the event need not repeat it.
+- **`@pageLanguage`** takes a `Language.t` field. It is the language the UI kit
+  says the page was shown in (its `x-reventless-language` header), else the first
+  language the browser prefers (`Accept-Language`), else the app's first
+  declared language.
+- A value a caller sends is replaced; an exempt caller keeps its own, so example
+  data and migrations replay in their own languages and at their own moments.
+- Neither is personal data: a moment and a language identify nobody.
+
+Where no ppx pass runs, write `@s.matches(Reventless.RequestOrigin.<fact>)` with
+`sourceAddress`, `userAgent`, `sentAt` or `pageLanguage`. On the API a marked
+field is an optional argument. Its JSON schema carries
+`x-reventless-request-origin` with the fact's name and is not required, so a
+generated form asks nothing for it.
 
 **`@semantic("id")`** says the same thing about a field whose type cannot. Reach
 for it when you are not in a position to change the type; the vocabulary is the

@@ -337,6 +337,7 @@ async function seedOrders(orders, client) {
         customerId: CustomerId$OrderingPlugin.make(order.customerId),
         placedFrom: `192.0.2.` + (i % 254 + 1 | 0).toString(),
         placedWith: seedBrowser,
+        placedIn: "en",
         lineItems: order.lineItems,
         shippingMethod: order.shippingMethod,
         deliveryWindow: order.deliveryWindow

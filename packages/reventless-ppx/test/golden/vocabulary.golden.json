@@ -340,6 +340,20 @@
       "readBy": [ "OriginInference" ]
     },
     {
+      "name": "sentAt",
+      "positions": [ "field.command" ],
+      "args": "none",
+      "summary": "When the command was sent, by the platform's clock: filled on write, never sent by a caller.",
+      "readBy": [ "OriginInference" ]
+    },
+    {
+      "name": "pageLanguage",
+      "positions": [ "field.command" ],
+      "args": "none",
+      "summary": "The language the command's page was shown in: filled on write, never sent by a caller.",
+      "readBy": [ "OriginInference" ]
+    },
+    {
       "name": "reventless.text",
       "positions": [
         "field.command", "field.event", "field.consumedEvent", "field.state",

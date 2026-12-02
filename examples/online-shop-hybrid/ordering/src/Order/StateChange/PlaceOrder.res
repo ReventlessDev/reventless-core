@@ -89,6 +89,11 @@ type command =
       // both from the request and replaces anything a caller sends.
       @sourceAddress placedFrom?: string,
       @userAgent placedWith?: string,
+      // When it was placed, by the platform's clock, and the language the checkout
+      // was shown in: the terms the shopper agreed to were in that language. The
+      // order's events record the same moment as their time.
+      @sentAt placedAt?: Reventless.DateTime.t,
+      @pageLanguage placedIn?: Reventless.Language.t,
       lineItems: array<lineItem>,
       shippingMethod: shippingMethod,
       // A requested delivery slot, chosen at checkout. An optional field — a
@@ -144,6 +149,9 @@ type event =
       // placed before it was kept.
       @pii("customerId") placedFrom?: string,
       @pii("customerId") placedWith?: string,
+      // The language the checkout was shown in. Absent on orders placed before it
+      // was kept. The moment is the event's own time.
+      placedIn?: Reventless.Language.t,
       // Redundant against `lines`, and deliberately so. The extension point
       // decomposes this into one published `ItemOrdered` per product and
       // `CancelOrder` folds it, so both keep working untouched — and the public

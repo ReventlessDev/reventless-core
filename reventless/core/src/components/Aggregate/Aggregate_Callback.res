@@ -54,8 +54,12 @@ module Make = (
   //   - fresh msgId + time
   //   - correlationId, ip, user, traceparent, schemaVersion, headers inherited from the command
   //   - causationId = the command's msgId (the *direct* parent of this event)
-  let updateMeta = (command': Message.command'<'id, 'command>) =>
-    Message.deriveMeta(~parent=command'.meta)
+  //   - time: the command's `sentAt` where it has one, see `Message.eventMetaOf`
+  let updateMeta = (command': Message.command'<'id, Spec.command>) =>
+    Message.eventMetaOf(
+      ~parent=command'.meta,
+      ~sentAt=Message.sentAtOf(~commandSchema=Spec.commandSchema, command'.command),
+    )
 
   // The events whose `@owner` field names who owns this aggregate. Empty for an
   // aggregate that marks none, and then nothing is enforced.

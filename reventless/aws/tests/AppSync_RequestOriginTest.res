@@ -1,11 +1,17 @@
-// What a mutation's request code tells the command path about where the request came
-// from: the forwarded-for header's last entry, which AppSync added, and the browser.
+// What a mutation's request code tells the command path about its request: the
+// forwarded-for header's last entry, which AppSync added, the browser, and the page's
+// language as the kit says it and as the browser prefers.
 
 open JestGlobals
 
 module Functions = PulumiAws.AppSync.Resolver.Functions
 
-type origin = {sourceAddress: Nullable.t<string>, userAgent: Nullable.t<string>}
+type origin = {
+  sourceAddress: Nullable.t<string>,
+  userAgent: Nullable.t<string>,
+  language: Nullable.t<string>,
+  acceptLanguage: Nullable.t<string>,
+}
 type payload = {origin: origin}
 type request = {payload: payload}
 
@@ -33,9 +39,16 @@ describe("a mutation's request code", () => {
     let headers = {
       "x-forwarded-for": "198.51.100.1, 203.0.113.7",
       "user-agent": browser,
+      "x-reventless-language": "de-AT",
+      "accept-language": "fr-FR,fr;q=0.9",
     }
     let originOf = code => (code->runRequest(ctx(headers))).payload.origin
-    let expected = {sourceAddress: Nullable.make("203.0.113.7"), userAgent: Nullable.make(browser)}
+    let expected = {
+      sourceAddress: Nullable.make("203.0.113.7"),
+      userAgent: Nullable.make(browser),
+      language: Nullable.make("de-AT"),
+      acceptLanguage: Nullable.make("fr-FR,fr;q=0.9"),
+    }
     expect((
       originOf(Functions.invokeDcbMutation("GiveConsent")),
       originOf(Functions.invokeCommandGenerator("GiveConsent")),
@@ -45,7 +58,12 @@ describe("a mutation's request code", () => {
   testSync("sends nothing where the request has no such header", () =>
     expect(
       (Functions.invokeDcbMutation("GiveConsent")->runRequest(ctx(Object.make()))).payload.origin,
-    )->toEqual({sourceAddress: Nullable.null, userAgent: Nullable.null})
+    )->toEqual({
+      sourceAddress: Nullable.null,
+      userAgent: Nullable.null,
+      language: Nullable.null,
+      acceptLanguage: Nullable.null,
+    })
   )
 
   testSync("counts a visitor's door by the same address", () =>

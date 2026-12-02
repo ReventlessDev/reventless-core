@@ -5,6 +5,7 @@ import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/P
 import * as Money$Reventless from "@reventlessdev/reventless-spec/src/semantic/Money.res.mjs";
 import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components/Owner.res.mjs";
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
+import * as Language$Reventless from "@reventlessdev/reventless-spec/src/semantic/Language.res.mjs";
 import * as DateRange$Reventless from "@reventlessdev/reventless-spec/src/semantic/DateRange.res.mjs";
 import * as Reference$Reventless from "@reventlessdev/reventless-spec/src/components/Reference.res.mjs";
 import * as ProductId$CatalogSpec from "@reventlessdev/online-shop-hybrid-catalog-spec/src/ProductId.res.mjs";
@@ -73,6 +74,8 @@ let commandSchema = Sury.$schema(s => ({
   reference: s.m(Sury.$option(ReferenceCode$Reventless.issued)),
   placedFrom: s.m(Sury.$option(RequestOrigin$Reventless.sourceAddress)),
   placedWith: s.m(Sury.$option(RequestOrigin$Reventless.userAgent)),
+  placedAt: s.m(Sury.$option(RequestOrigin$Reventless.sentAt)),
+  placedIn: s.m(Sury.$option(RequestOrigin$Reventless.pageLanguage)),
   lineItems: s.m(Sury.array(lineItemSchema)),
   shippingMethod: s.m(shippingMethodSchema),
   deliveryWindow: s.m(Sury.$option(DateRange$Reventless.schema))
@@ -116,6 +119,7 @@ let eventSchema = Sury.$schema(s => ({
   reference: s.m(Sury.$option(DcbTag$Reventless.markDeclared(ReferenceCode$Reventless.schema))),
   placedFrom: s.m(Sury.$option(Pii$Reventless.marked("customerId", undefined, Sury.string))),
   placedWith: s.m(Sury.$option(Pii$Reventless.marked("customerId", undefined, Sury.string))),
+  placedIn: s.m(Sury.$option(Language$Reventless.schema)),
   productIds: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema))),
   lines: s.m(Sury.array(orderLineSchema)),
   total: s.m(Money$Reventless.schema),

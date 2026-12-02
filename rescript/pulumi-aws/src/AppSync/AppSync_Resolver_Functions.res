@@ -1889,11 +1889,13 @@ ${resultResponseCode}
     `RequestOrigin.sourceAddress` keeps it. */
 let sourceAddress = "(ctx.request?.headers?.['x-forwarded-for'] ?? '').split(',').map(a => a.trim()).filter(a => a !== '').pop() ?? null"
 
-/** Where a command's request came from: what the command path fills a field
+/** What a command's request says of itself: what the command path fills a field
     `RequestOrigin` marks with. */
 let requestOrigin = `origin: {
         sourceAddress: ${sourceAddress},
-        userAgent: ctx.request?.headers?.['user-agent'] ?? null
+        userAgent: ctx.request?.headers?.['user-agent'] ?? null,
+        language: ctx.request?.headers?.['x-reventless-language'] ?? null,
+        acceptLanguage: ctx.request?.headers?.['accept-language'] ?? null
       },`
 
 let callerIdentity = `identity: isCognito

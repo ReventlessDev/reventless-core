@@ -51,11 +51,15 @@ let rejectForbidden = (~field: string): JSON.t =>
 
 @get @return(nullable) external sourceAddressOf: JSON.t => option<string> = "sourceAddress"
 @get @return(nullable) external userAgentOf: JSON.t => option<string> = "userAgent"
+@get @return(nullable) external languageOf: JSON.t => option<string> = "language"
+@get @return(nullable) external acceptLanguageOf: JSON.t => option<string> = "acceptLanguage"
 
-/** Where the request came from, for the command fields `RequestOrigin` marks. */
+/** What the request says of itself, for the command fields `RequestOrigin` marks. */
 let originOf = (ctx: JSON.t): CommandGenerator.origin => {
   sourceAddress: ?(ctx->sourceAddressOf),
   userAgent: ?(ctx->userAgentOf),
+  language: ?(ctx->languageOf),
+  acceptLanguage: ?(ctx->acceptLanguageOf),
 }
 
 let rejectThrottled = (~field: string): JSON.t =>

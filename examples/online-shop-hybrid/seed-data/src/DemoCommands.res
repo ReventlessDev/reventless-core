@@ -203,6 +203,7 @@ let placeOrder = (command: OrderingPlugin.PlaceOrder.command): Seed.mutation =>
       customerId,
       ?placedFrom,
       ?placedWith,
+      ?placedIn,
       lineItems,
       shippingMethod: method,
       deliveryWindow: ?window,
@@ -231,6 +232,7 @@ let placeOrder = (command: OrderingPlugin.PlaceOrder.command): Seed.mutation =>
         window->Option.map(w => ("deliveryWindow", dateRange(w))),
         placedFrom->Option.map(a => ("placedFrom", Seed.String(a))),
         placedWith->Option.map(b => ("placedWith", Seed.String(b))),
+        placedIn->Option.map(l => ("placedIn", Seed.String(l))),
       ]->Array.keepSome
     Seed.mutation(ordering("PlaceOrder"), base->Array.concat(optional))
   }

@@ -1,6 +1,7 @@
-// Where a request came from, as the local platform reads it: the socket's address and
-// the `User-Agent` header, put on the resolver context and from there on the command's
-// payload. A forwarded-for header is the caller's to write, so it is not read.
+// What a request says of itself, as the local platform reads it: the socket's address,
+// the `User-Agent` header and the page's language, put on the resolver context and from
+// there on the command's payload. A forwarded-for header is the caller's to write, so it
+// is not read.
 
 open JestGlobals
 
@@ -37,6 +38,20 @@ describe("the local platform's request origin", () => {
     async () => {
       let origin = await originOfRequest(~headers=[], ~socket=Object.make())
       expect(origin)->toEqual({ReventlessCore.CommandGenerator.sourceAddress: "unknown"})
+    },
+  )
+
+  testPromise(
+    "carries the language the kit says it shows, and the browser's preference",
+    async () => {
+      let origin = await originOfRequest(
+        ~headers=[("x-reventless-language", "de-AT"), ("accept-language", "fr-FR,fr;q=0.9")],
+        ~socket={"remoteAddress": "203.0.113.7"},
+      )
+      expect((origin.language, origin.acceptLanguage))->toEqual((
+        Some("de-AT"),
+        Some("fr-FR,fr;q=0.9"),
+      ))
     },
   )
 })

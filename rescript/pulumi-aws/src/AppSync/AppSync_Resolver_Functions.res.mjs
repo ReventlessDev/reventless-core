@@ -1287,7 +1287,9 @@ let sourceAddress = "(ctx.request?.headers?.['x-forwarded-for'] ?? '').split(','
 
 let requestOrigin = `origin: {
         sourceAddress: ` + sourceAddress + `,
-        userAgent: ctx.request?.headers?.['user-agent'] ?? null
+        userAgent: ctx.request?.headers?.['user-agent'] ?? null,
+        language: ctx.request?.headers?.['x-reventless-language'] ?? null,
+        acceptLanguage: ctx.request?.headers?.['accept-language'] ?? null
       },`;
 
 let callerIdentity = `identity: isCognito

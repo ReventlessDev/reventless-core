@@ -112,12 +112,20 @@ let stampIssuedFields = (
     }
   })
 
+/** The language a `pageLanguage` field takes when the request names none: the app's
+    first. A platform that declares its languages sets it at start. */
+let defaultLanguage: ref<Reventless.Language.t> = ref(Reventless.Text.sourceLanguage)
+
+let setDefaultLanguage = (language: Reventless.Language.t) => defaultLanguage := language
+
 /**
 Fill every field `RequestOrigin` marks with what the transport read off the request,
 here for the reason `stampOwnerFields` gives, and overwriting for its reason too: a
 caller who writes their own address must get the same value as one who sends none.
 An exempt caller keeps a non-empty value it sends. A request with nothing to give
-fills `unknown`, so a missing header never refuses a consent.
+fills `unknown`, so a missing header never refuses a consent; a language falls back
+to the app's first. `now` is the moment the command path took the command, which the
+command's events take as `meta.time`.
 */
 let stampOriginFields = (
   obj: dict<JSON.t>,
@@ -125,6 +133,7 @@ let stampOriginFields = (
   ~command: string,
   ~scope: Reventless.OwnerScope.t,
   ~origin: option<CommandGenerator.origin>,
+  ~now: string,
 ) => {
   // A transport's JSON may carry null where it read nothing.
   let given = (value: option<string>) =>
@@ -141,14 +150,21 @@ let stampOriginFields = (
     | _ => false
     }
     if !keepsSent {
-      let read = switch fact {
-      | SourceAddress => origin->Option.flatMap(o => o.sourceAddress->given)
-      | UserAgent => origin->Option.flatMap(o => o.userAgent->given)
-      }
-      let value =
-        read
+      let read = (value: option<string>) =>
+        value
+        ->given
         ->Option.map(s => s->String.slice(~start=0, ~end=Reventless.RequestOrigin.maxLength))
         ->Option.getOr(Reventless.RequestOrigin.unknown)
+      let value = switch fact {
+      | SourceAddress => origin->Option.flatMap(o => o.sourceAddress)->read
+      | UserAgent => origin->Option.flatMap(o => o.userAgent)->read
+      | SentAt => now
+      | PageLanguage =>
+        Reventless.RequestOrigin.languageOf(
+          ~shown=origin->Option.flatMap(o => o.language->given),
+          ~accepted=origin->Option.flatMap(o => o.acceptLanguage->given),
+        )->Option.getOr(defaultLanguage.contents)
+      }
       obj->Dict.set(field, JSON.Encode.string(value))
     }
   })
@@ -199,6 +215,8 @@ let makeGenerateCommand = (
   // Where an issued field's code is drawn from. Defaults to the node source both
   // platforms use; a test pins it with `Secrets.fixed`.
   ~secrets: Reventless.Secrets.t=Secrets_Node_Backend.provider,
+  // The platform's clock: when the command path takes a command. A test pins it.
+  ~now: unit => string=Message.nowAsISOString,
 ): CommandGenerator.commandGenerator => {
   // A command refused before its handler ran: one warning with its ids, and, when the caller
   // may not act, the outcome a handler would have reported. A payload that cannot be decoded
@@ -225,6 +243,7 @@ let makeGenerateCommand = (
   (payload: CommandGenerator.payload) =>
     Effect.sync(() => {
       let msgId = Message.uuid()
+      let takenAt = now()
       // One classification for the stamp below and for the claim the handler
       // checks ownership against, so the two cannot disagree about the caller.
       // The claim is built here and nowhere from the payload, which is all a
@@ -234,7 +253,7 @@ let makeGenerateCommand = (
         {
           Message.service: serviceName,
           user: payload.meta.user,
-          time: Message.nowAsISOString(),
+          time: takenAt,
           msgId,
           correlationId: msgId,
           callerClaim: scope->Reventless.OwnerScope.toClaim,
@@ -269,6 +288,7 @@ let makeGenerateCommand = (
             ~command=payload.command,
             ~scope,
             ~origin=payload.origin,
+            ~now=takenAt,
           )
           obj->Dict.toArray
         }
