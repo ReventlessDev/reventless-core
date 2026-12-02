@@ -50,6 +50,13 @@ let rejectForbidden = (~field: string): JSON.t =>
 // address, whoever the caller turns out to be. See `LocalAnonymousLimit`.
 
 @get @return(nullable) external sourceAddressOf: JSON.t => option<string> = "sourceAddress"
+@get @return(nullable) external userAgentOf: JSON.t => option<string> = "userAgent"
+
+/** Where the request came from, for the command fields `RequestOrigin` marks. */
+let originOf = (ctx: JSON.t): CommandGenerator.origin => {
+  sourceAddress: ?(ctx->sourceAddressOf),
+  userAgent: ?(ctx->userAgentOf),
+}
 
 let rejectThrottled = (~field: string): JSON.t =>
   CommandTopic.commandOutcomeToJson(
@@ -254,6 +261,7 @@ let register = (
               arguments: args->Obj.magic,
               meta: {user: identity.userId, info: `Mutation.${field}`},
               identity,
+              origin: originOf(ctx),
             }
             let outcome = await runCommand(generateCommand, payload)
             outcome->commandOutcomeToJson
@@ -326,6 +334,7 @@ let registerDcb = (
             arguments: args->Obj.magic,
             meta: {user: identity.userId, info: `Mutation.${fieldName}`},
             identity,
+            origin: originOf(ctx),
           }
           let outcome = await runCommand(generateCommand, payload)
           outcome->commandOutcomeToJson

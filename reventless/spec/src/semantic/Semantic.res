@@ -417,6 +417,8 @@ let nonValueModules: array<string> = [
   // Defines quantities; a field's value is in one of `Energy`'s, `Power`'s or a
   // plugin's own.
   "Quantity",
+  // Markers on plain strings the platform fills from the request.
+  "RequestOrigin",
   "RowImage",
   "Secrets",
   "Semantic",

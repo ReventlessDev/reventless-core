@@ -949,6 +949,13 @@ let deriveIndexQueryField = (
 
 // ── Mutation field derivation ──────────────────────────────────────────────
 
+// The command fields the platform fills, which a caller may leave out: an issued
+// reference code, and where the request came from.
+let platformFilled = (variantSchema: S.t<unknown>): array<string> =>
+  Reventless.ReferenceCode.fieldNames(variantSchema)->Array.concat(
+    Reventless.RequestOrigin.fieldNames(variantSchema),
+  )
+
 let deriveMutationFieldFromObject = (
   ~fieldName: string,
   ~collectedTypes: array<string>,
@@ -958,7 +965,7 @@ let deriveMutationFieldFromObject = (
   switch SchemaType.fromSuryObject(~typeName=fieldName, variantSchema) {
   | Some(fields) =>
     // A value the platform makes may be left out: the command path fills it.
-    let issued = Reventless.ReferenceCode.fieldNames(variantSchema)
+    let issued = platformFilled(variantSchema)
     let args =
       fields
       ->Dict.toArray
@@ -998,7 +1005,7 @@ let deriveMutationFieldFromObject = (
 let mutationArgTypes = (~fieldName: string, variantSchema: S.t<unknown>): option<dict<string>> =>
   SchemaType.fromSuryObject(~typeName=fieldName, variantSchema)->Option.map(fields => {
     let out = Dict.make()
-    let issued = Reventless.ReferenceCode.fieldNames(variantSchema)
+    let issued = platformFilled(variantSchema)
     fields
     ->Dict.toArray
     ->Array.forEach(((argName, argType)) =>

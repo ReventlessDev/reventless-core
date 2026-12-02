@@ -113,6 +113,48 @@ let stampIssuedFields = (
   })
 
 /**
+Fill every field `RequestOrigin` marks with what the transport read off the request,
+here for the reason `stampOwnerFields` gives, and overwriting for its reason too: a
+caller who writes their own address must get the same value as one who sends none.
+An exempt caller keeps a non-empty value it sends. A request with nothing to give
+fills `unknown`, so a missing header never refuses a consent.
+*/
+let stampOriginFields = (
+  obj: dict<JSON.t>,
+  ~commandSchema: S.t<unknown>,
+  ~command: string,
+  ~scope: Reventless.OwnerScope.t,
+  ~origin: option<CommandGenerator.origin>,
+) => {
+  // A transport's JSON may carry null where it read nothing.
+  let given = (value: option<string>) =>
+    switch value {
+    | Some(s) if typeof(s) == #string && s->String.trim != "" => Some(s)
+    | _ => None
+    }
+  Reventless.RequestOrigin.variantFields(commandSchema, ~variant=command)->Array.forEach(((
+    field,
+    fact,
+  )) => {
+    let keepsSent = switch (scope, obj->Dict.get(field)) {
+    | (System | Elevated(_), Some(JSON.String(sent))) => sent->String.trim != ""
+    | _ => false
+    }
+    if !keepsSent {
+      let read = switch fact {
+      | SourceAddress => origin->Option.flatMap(o => o.sourceAddress->given)
+      | UserAgent => origin->Option.flatMap(o => o.userAgent->given)
+      }
+      let value =
+        read
+        ->Option.map(s => s->String.slice(~start=0, ~end=Reventless.RequestOrigin.maxLength))
+        ->Option.getOr(Reventless.RequestOrigin.unknown)
+      obj->Dict.set(field, JSON.Encode.string(value))
+    }
+  })
+}
+
+/**
 Drop the arguments a caller explicitly sent as null.
 
 A transport hands over exactly the arguments the caller supplied, and GraphQL
@@ -222,6 +264,12 @@ let makeGenerateCommand = (
             JsExn.throw(e)
           }
           obj->stampIssuedFields(~commandSchema, ~command=payload.command, ~scope, ~secrets)
+          obj->stampOriginFields(
+            ~commandSchema,
+            ~command=payload.command,
+            ~scope,
+            ~origin=payload.origin,
+          )
           obj->Dict.toArray
         }
       | None =>

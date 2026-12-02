@@ -847,6 +847,8 @@ let transform (str : structure) : structure =
     (* After OwnerInference, for its reason: [@issued] wraps whatever schema the
        field ended up with. *)
     let body = IssuedInference.transform_structure body in
+    (* For the same reason: [@sourceAddress] / [@userAgent] wrap the field's schema. *)
+    let body = OriginInference.transform_structure body in
     (* After OwnerInference for the same reason it runs after the tag passes:
        [@sensitive] wraps whatever schema the field ended up with, so a field
        that is both the owner and sensitive keeps both. *)

@@ -16,11 +16,14 @@ type arguments = {id: string}
 // `ip` is what a resolver written before the caller's address left the envelope
 // still sends; nothing reads it, so it never reaches a message.
 type meta = {ip?: array<string>, user: string, info: string}
+// What the transport read off the request, for the fields `RequestOrigin` marks.
+type origin = {sourceAddress?: string, userAgent?: string}
 type payload = {
   command: string,
   arguments: arguments,
   meta: meta,
   identity: Reventless.Identity.t,
+  origin?: origin,
 }
 external asPayload: 'a => payload = "%identity"
 type event = {meta?: meta}

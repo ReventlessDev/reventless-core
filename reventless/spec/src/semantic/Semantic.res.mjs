@@ -414,6 +414,7 @@ let nonValueModules = [
   "Offload",
   "PersonCheck",
   "Quantity",
+  "RequestOrigin",
   "RowImage",
   "Secrets",
   "Semantic",

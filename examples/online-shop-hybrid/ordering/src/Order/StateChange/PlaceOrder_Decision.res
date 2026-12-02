@@ -144,7 +144,16 @@ let deliveryWindowError = (~shippingMethod, ~deliveryWindow) =>
 
 let decide = (state, command) =>
   switch command {
-  | PlaceOrder({orderId, customerId, ?reference, lineItems, shippingMethod, ?deliveryWindow}) =>
+  | PlaceOrder({
+      orderId,
+      customerId,
+      ?reference,
+      ?placedFrom,
+      ?placedWith,
+      lineItems,
+      shippingMethod,
+      ?deliveryWindow,
+    }) =>
     if state.placedOrderIds->Array.includes(orderId) {
       Error(OrderAlreadyPlaced)
     } else if lineItems->Array.length == 0 {
@@ -193,6 +202,8 @@ let decide = (state, command) =>
                   orderId,
                   customerId,
                   ?reference,
+                  placedFrom: ?(placedFrom->Option.map(v => Reventless.Pii.Value(v))),
+                  placedWith: ?(placedWith->Option.map(v => Reventless.Pii.Value(v))),
                   productIds: lines->Array.map(line => line.productId),
                   lines,
                   total,

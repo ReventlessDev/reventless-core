@@ -81,6 +81,8 @@ let buildAuthContext = async (initial: YG.initialContext): JSON.t => {
     "identity": identity,
     "authenticated": isAuthenticated(result),
     "sourceAddress": sourceAddressOf(ctx),
+    // The browser that sent the request, for a command field that keeps it.
+    "userAgent": headers->Dict.get("user-agent")->Nullable.fromOption,
   })
 }
 

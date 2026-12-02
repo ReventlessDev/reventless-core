@@ -422,6 +422,8 @@ let seedAddressMoves = async (~client: Seed.Client.t, ~moved: array<(string, str
   Seed.Runner.report(`customers: ${moved->Array.length->Int.toString} moved`)
 }
 
+let seedBrowser = "Mozilla/5.0 (Reventless demo seed)"
+
 let seedOrders = async (orders: array<DemoData.order>, ~client: Seed.Client.t) => {
   for i in 0 to orders->Array.length - 1 {
     switch orders->Array.get(i) {
@@ -432,6 +434,9 @@ let seedOrders = async (orders: array<DemoData.order>, ~client: Seed.Client.t) =
             PlaceOrder({
               orderId: OrderId.make(order.id),
               customerId: CustomerId.make(order.customerId),
+              // A documentation address and a browser of the seed's own.
+              placedFrom: `192.0.2.${(mod(i, 254) + 1)->Int.toString}`,
+              placedWith: seedBrowser,
               lineItems: order.lineItems,
               shippingMethod: order.shippingMethod,
               deliveryWindow: ?order.deliveryWindow,

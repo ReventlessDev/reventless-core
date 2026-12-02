@@ -318,6 +318,14 @@ function decide(state, command) {
         orderId: orderId,
         customerId: command.customerId,
         reference: command.reference,
+        placedFrom: Stdlib_Option.map(command.placedFrom, v => ({
+          TAG: "Value",
+          _0: v
+        })),
+        placedWith: Stdlib_Option.map(command.placedWith, v => ({
+          TAG: "Value",
+          _0: v
+        })),
         productIds: lines.map(line => line.productId),
         lines: lines,
         total: match$2._0,

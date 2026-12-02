@@ -84,6 +84,11 @@ type command =
       // a client leaves it out. Optional only so a command written without it
       // still reads: on the write path it is always there.
       @issued reference?: Reventless.ReferenceCode.t,
+      // Where the order was placed from, kept as proof that the shopper agreed to
+      // the shop's terms: the network address and the browser. The platform fills
+      // both from the request and replaces anything a caller sends.
+      @sourceAddress placedFrom?: string,
+      @userAgent placedWith?: string,
       lineItems: array<lineItem>,
       shippingMethod: shippingMethod,
       // A requested delivery slot, chosen at checkout. An optional field — a
@@ -135,6 +140,10 @@ type event =
       // The order's reference, tagged so a decision finds the order by it. Absent
       // on orders placed before references were made.
       @dcbTag reference?: Reventless.ReferenceCode.t,
+      // Where it was placed from: about the shopper, so personal. Absent on orders
+      // placed before it was kept.
+      @pii("customerId") placedFrom?: string,
+      @pii("customerId") placedWith?: string,
       // Redundant against `lines`, and deliberately so. The extension point
       // decomposes this into one published `ItemOrdered` per product and
       // `CancelOrder` folds it, so both keep working untouched — and the public

@@ -803,7 +803,7 @@ include Reventless.Value.Make({
   let base = Reventless.ValueRule.Text
   let rules: array<Reventless.ValueRule.rule> = [Pattern("^[A-Z]{2}-[0-9]{3}$")]
   let sample = "AT-001"
-  let words = dict{"en": {Reventless.Semantic.one: "site code", other: "site codes"}}
+  let words = {Reventless.Semantic.one: "site code", other: "site codes"}
 })
 EOF
 cat > "$DCB/src/StateChange/DeclaredText.res" <<'EOF'
@@ -820,6 +820,23 @@ type command =
 
 @schema
 type event = Opened({@partitionTag siteCode: @s.matches(SiteCode.schema) @reventless.text SiteCode.t})
+
+@schema
+type error = unit
+EOF
+
+# @sourceAddress and @userAgent: command fields the platform fills from the request,
+# one required and one optional.
+cat > "$DCB/src/StateChange/RequestOrigin.res" <<'EOF'
+@@reventless.spec
+
+@schema
+type command =
+  | GiveConsent({@partitionTag memberId: string, @sourceAddress givenFrom: string, @userAgent givenWith?: string})
+
+@schema
+type event =
+  | ConsentGiven({@partitionTag memberId: string, givenFrom: string, givenWith?: string})
 
 @schema
 type error = unit
@@ -2514,6 +2531,14 @@ assert_js_contains "$JS" 'toSite: s.m(DcbTag$Reventless.markCrossPartition(SiteC
   "@crossPartition on a declared text value: the marker composes onto the value's schema"
 assert_js_contains "$JS" 'fromSite: s.m(SiteCode$TestDcb.schema)' \
   "without @reventless.text the ppx does not know the value is text"
+
+echo ""
+echo "=== Test: @sourceAddress and @userAgent ==="
+JS="$DCB/src/StateChange/RequestOrigin.res.mjs"
+assert_js_contains "$JS" 'givenFrom: s.m(RequestOrigin$Reventless.sourceAddress)' \
+  "@sourceAddress: the marker on a required field"
+assert_js_contains "$JS" 'RequestOrigin$Reventless.userAgent' \
+  "@userAgent: the marker on an optional field"
 
 echo ""
 echo "=== Test: @dcbTag(\"key\") payload form — scalar and array<string> ==="

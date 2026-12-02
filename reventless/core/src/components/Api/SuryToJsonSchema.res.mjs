@@ -12,6 +12,7 @@ import * as Sensitive$Reventless from "@reventlessdev/reventless-spec/src/compon
 import * as ValueRule$Reventless from "@reventlessdev/reventless-spec/src/semantic/ValueRule.res.mjs";
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
 import * as ReferenceCode$Reventless from "@reventlessdev/reventless-spec/src/semantic/ReferenceCode.res.mjs";
+import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
 import * as SchemaType$ReventlessCore from "./SchemaType.res.mjs";
 import * as StateAnnotations$Reventless from "@reventlessdev/reventless-spec/src/components/StateAnnotations.res.mjs";
 
@@ -256,7 +257,7 @@ function fromSchemaType(_inputNamesOpt, _st) {
             ]
           ]);
         case "ObjectRef" :
-          let base = objectRefToJsonSchema(undefined, undefined, undefined, undefined, undefined, undefined, inputNames, st._1);
+          let base = objectRefToJsonSchema(undefined, undefined, undefined, undefined, undefined, undefined, undefined, inputNames, st._1);
           if (inputNames) {
             return withGraphqlInput(base, st._0);
           } else {
@@ -316,7 +317,7 @@ function armToJsonSchema(inputNamesOpt, tag, armType) {
   if (armType.TAG !== "ObjectRef") {
     return fromSchemaType(inputNames, armType);
   }
-  let base = objectRefToJsonSchema(undefined, undefined, undefined, undefined, undefined, undefined, inputNames, armType._1);
+  let base = objectRefToJsonSchema(undefined, undefined, undefined, undefined, undefined, undefined, undefined, inputNames, armType._1);
   let obj = Stdlib_JSON.Decode.object(base);
   if (obj === undefined) {
     return base;
@@ -451,10 +452,11 @@ function withSemantic(fieldSchema, sem) {
   return obj;
 }
 
-function objectRefToJsonSchema(annotations, optionalOpt, ownersOpt, issuedOpt, sensitiveOpt, piiOpt, inputNamesOpt, fields) {
+function objectRefToJsonSchema(annotations, optionalOpt, ownersOpt, issuedOpt, originsOpt, sensitiveOpt, piiOpt, inputNamesOpt, fields) {
   let optional = optionalOpt !== undefined ? optionalOpt : [];
   let owners = ownersOpt !== undefined ? ownersOpt : [];
   let issued = issuedOpt !== undefined ? issuedOpt : [];
+  let origins = originsOpt !== undefined ? originsOpt : [];
   let sensitive = sensitiveOpt !== undefined ? sensitiveOpt : [];
   let pii = piiOpt !== undefined ? piiOpt : [];
   let inputNames = inputNamesOpt !== undefined ? inputNamesOpt : false;
@@ -481,38 +483,41 @@ function objectRefToJsonSchema(annotations, optionalOpt, ownersOpt, issuedOpt, s
     let match = issued.includes(fieldName);
     let match$1 = Stdlib_JSON.Decode.object(withAnnotations$1);
     let withAnnotations$2 = match && match$1 !== undefined ? (match$1["x-reventless-issued"] = true, match$1) : withAnnotations$1;
-    let obj$1 = Stdlib_JSON.Decode.object(withAnnotations$2);
-    let withAnnotations$3;
+    let origin = origins.find(param => param[0] === fieldName);
+    let match$2 = Stdlib_JSON.Decode.object(withAnnotations$2);
+    let withAnnotations$3 = origin !== undefined && match$2 !== undefined ? (match$2["x-reventless-request-origin"] = RequestOrigin$Reventless.factName(origin[1]), match$2) : withAnnotations$2;
+    let obj$1 = Stdlib_JSON.Decode.object(withAnnotations$3);
+    let withAnnotations$4;
     if (obj$1 !== undefined) {
       let bySemantic = Stdlib_Option.mapOr(Stdlib_Option.flatMap(obj$1["x-reventless-semantic"], Stdlib_JSON.Decode.string), false, Sensitive$Reventless.impliedBySemantic);
       if (sensitive.includes(fieldName) || bySemantic) {
         obj$1["x-reventless-sensitive"] = true;
       }
-      withAnnotations$3 = obj$1;
-    } else {
-      withAnnotations$3 = withAnnotations$2;
-    }
-    let match$2 = pii.find(param => param[0] === fieldName);
-    let match$3 = Stdlib_JSON.Decode.object(withAnnotations$3);
-    let withAnnotations$4;
-    if (match$2 !== undefined && match$3 !== undefined) {
-      let match$4 = match$2[1];
-      match$3["x-reventless-pii"] = Object.fromEntries([
-        [
-          "subject",
-          match$4.subject
-        ],
-        [
-          "forgettable",
-          match$4.forgettable
-        ]
-      ]);
-      withAnnotations$4 = match$3;
+      withAnnotations$4 = obj$1;
     } else {
       withAnnotations$4 = withAnnotations$3;
     }
-    props[fieldName] = withAnnotations$4;
-    if (!optional.includes(fieldName) && !issued.includes(fieldName) && !isNullableType(fieldType)) {
+    let match$3 = pii.find(param => param[0] === fieldName);
+    let match$4 = Stdlib_JSON.Decode.object(withAnnotations$4);
+    let withAnnotations$5;
+    if (match$3 !== undefined && match$4 !== undefined) {
+      let match$5 = match$3[1];
+      match$4["x-reventless-pii"] = Object.fromEntries([
+        [
+          "subject",
+          match$5.subject
+        ],
+        [
+          "forgettable",
+          match$5.forgettable
+        ]
+      ]);
+      withAnnotations$5 = match$4;
+    } else {
+      withAnnotations$5 = withAnnotations$4;
+    }
+    props[fieldName] = withAnnotations$5;
+    if (!optional.includes(fieldName) && !issued.includes(fieldName) && Stdlib_Option.isNone(origin) && !isNullableType(fieldType)) {
       required.push(fieldName);
       return;
     }
@@ -610,7 +615,7 @@ function deriveObjectSchema(inputNamesOpt, typeNameOpt, schema) {
       ]]);
   }
   let annotations = StateAnnotations$Reventless.getSpec(schema);
-  let objSchema = withTrailOffer(objectRefToJsonSchema(annotations, SchemaType$ReventlessCore.optionalFieldNames(schema), Owner$Reventless.fieldNames(schema), ReferenceCode$Reventless.fieldNames(schema), Sensitive$Reventless.fieldNames(schema), Pii$Reventless.fieldsOf(schema), inputNames, fields), schema);
+  let objSchema = withTrailOffer(objectRefToJsonSchema(annotations, SchemaType$ReventlessCore.optionalFieldNames(schema), Owner$Reventless.fieldNames(schema), ReferenceCode$Reventless.fieldNames(schema), RequestOrigin$Reventless.fieldsOf(schema), Sensitive$Reventless.fieldNames(schema), Pii$Reventless.fieldsOf(schema), inputNames, fields), schema);
   if (annotations === undefined) {
     return objSchema;
   }

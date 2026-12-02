@@ -346,6 +346,56 @@ code with a copy button, and offers paste where one is asked for.
 A code that proves something, such as a confirmation code sent by e-mail, is a
 secret and not a reference code: hash it with `Secrets.hash` and compare digests.
 
+#### Where a request came from
+
+Some records prove how something was done: a consent given on a form, an
+acceptance of terms. Such a record keeps the network address the request came
+from and the browser that sent it. Neither is the caller's to say, so a caller
+never fills them. Mark the command field with `@sourceAddress` or `@userAgent`,
+and the platform fills it from the request:
+
+```rescript
+// The command: the caller sends nothing for placedFrom or placedWith
+PlaceOrder({
+  orderId: OrderId.t,
+  @owner customerId: CustomerId.t,
+  @sourceAddress placedFrom?: string,
+  @userAgent placedWith?: string,
+  // …
+})
+
+// The event that keeps them: about the shopper, so personal
+OrderPlaced({
+  orderId: OrderId.t,
+  customerId: CustomerId.t,
+  @pii("customerId") placedFrom?: string,
+  @pii("customerId") placedWith?: string,
+  // …
+})
+```
+
+The decision gets the values as arguments and copies them onto the event, so a
+replay gives the same state.
+
+- **Who fills it.** The command path, before the handler, beside the `@owner`
+  stamp. A value a caller sends is replaced. An exempt caller (the platform's own
+  traffic, an operator, example data) keeps a non-empty value it sends.
+- **What it holds.** The local platform reads the address off the socket; AWS
+  takes the last entry of the forwarded-for header, the one AppSync added, which
+  is also the address the limit on anonymous doors counts by. The browser is the
+  `User-Agent` header, kept up to 512 characters. A request with nothing to give
+  fills `unknown`, so a missing header never refuses a command.
+- **Personal data.** A marked command field is sensitive, so log lines leave it
+  out. Mark the event field that keeps it `@pii`, like any value about a person,
+  so it is encrypted and erased with the others.
+
+Only a `string` field may carry either marker. Where no ppx pass runs, write
+`@s.matches(Reventless.RequestOrigin.sourceAddress)` or
+`@s.matches(Reventless.RequestOrigin.userAgent)`. On the API a marked field is an
+optional argument. Its JSON schema carries
+`x-reventless-request-origin: "sourceAddress"` (or `"userAgent"`) and is not
+required, so a generated form asks nothing for it.
+
 **`@semantic("id")`** says the same thing about a field whose type cannot. Reach
 for it when you are not in a position to change the type; the vocabulary is the
 UI's, so a name it does not know is not caught at compile time. Where a field has

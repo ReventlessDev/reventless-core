@@ -161,6 +161,12 @@ let all : entry list =
     e "issued" [ Field Command ]
       "The reference code the platform makes for this command: filled on write, never sent by a caller."
       [ "IssuedInference" ];
+    e "sourceAddress" [ Field Command ]
+      "The network address the command's request came from: filled on write, never sent by a caller."
+      [ "OriginInference" ];
+    e "userAgent" [ Field Command ]
+      "The browser that sent the command's request: filled on write, never sent by a caller."
+      [ "OriginInference" ];
     e "reventless.text" any_field
       "On a field's type: a value type declared elsewhere whose base is text, so the passes treat it as core's text types."
       [ "Util" ];

@@ -1,7 +1,28 @@
 # Plan: a command keeps where its request came from
 
-> **Status:** 📝 Proposed, 2026-12-02: not started; [RXCQ1 to RXCQ3](#5-open-questions) to be
-> settled first.
+> **Status:** ✅ Done, 2026-12-02: [RXC1 to RXC7](#4-steps) built; [RXCQ1 to
+> RXCQ3](#5-open-questions) settled as their recommendations say. Where the build differs from
+> the steps:
+> - the markers live in `spec/src/semantic/RequestOrigin.res` as `sourceAddress` and `userAgent`,
+>   with `variantFields(schema, ~variant)` answering each field with its fact
+>   ([RXC1](#4-steps));
+> - a marked command field is also sensitive, so log lines leave it out. The marker cannot name
+>   whose data it is, so the event field that keeps the value is the app's to mark `@pii`, as any
+>   value about a person ([RXCD5](#3-decisions));
+> - the fill's tests are `RequestOriginStampingTest`, with the mutation argument and the JSON
+>   Schema key ([RXC2](#4-steps), [RXC4](#4-steps));
+> - [RXC3](#4-steps): the local platform's test reads the origin off the context the server
+>   builds (`LocalRequestOriginTest`); the event that records it is pinned by the shop's scenario
+>   and played by its seed player. On AWS both mutation kinds send the origin, and the visitor's
+>   door now counts by the same last forwarded-for entry ([RXCQ1](#5-open-questions));
+>   `AppSync_RequestOriginTest` runs the request code. Not yet seen on a deployed stack;
+> - [RXC4](#4-steps): the UI kit's half is in the UI repo: `SchemaAnnotations` reads
+>   `x-reventless-request-origin`, and a generated command form draws no input for it;
+> - [RXC5](#4-steps): `@sourceAddress` / `@userAgent` take a `string` field, optional or not, one
+>   marker per field; the ppx's vocabulary lists both;
+> - [RXC7](#4-steps): the hybrid shop's `PlaceOrder` keeps `placedFrom` and `placedWith`, proof
+>   that the shopper agreed to the terms, and `OrderPlaced` records them `@pii`. The seed sends
+>   documentation addresses of its own, which its exempt caller keeps.
 >
 > **Questions and short answers:**
 >
@@ -26,14 +47,14 @@
 >    caller (the platform's own traffic, example data, a migration) keeps a value it sends
 >    ([RXCD3](#3-decisions)).
 > 7. *Is it personal data?* **Yes**, and a field so marked is personal as any name is: it is
->    redacted and encrypted as [the personal-field plan](a-personal-field-is-marked-redacted-and-encrypted-at-the-seam.md)
+>    redacted and encrypted as [the personal-field plan](../a-personal-field-is-marked-redacted-and-encrypted-at-the-seam.md)
 >    marks fields ([RXCD5](#3-decisions)).
 >
 > **Relates to:** the stamp this mirrors,
-> [owner-scoped-identity-and-reads.md](done/owner-scoped-identity-and-reads.md) · the issued code
-> filled in the same place, [a-reference-code-is-made-by-the-platform.md](a-reference-code-is-made-by-the-platform.md)
+> [owner-scoped-identity-and-reads.md](owner-scoped-identity-and-reads.md) · the issued code
+> filled in the same place, [a-reference-code-is-made-by-the-platform.md](../a-reference-code-is-made-by-the-platform.md)
 > · personal fields,
-> [a-personal-field-is-marked-redacted-and-encrypted-at-the-seam.md](a-personal-field-is-marked-redacted-and-encrypted-at-the-seam.md).
+> [a-personal-field-is-marked-redacted-and-encrypted-at-the-seam.md](../a-personal-field-is-marked-redacted-and-encrypted-at-the-seam.md).
 >
 > **Ids:** `RXCD` (request context, decision) in [§3](#3-decisions), `RXC` (step) in
 > [§4](#4-steps), `RXCQ` (question) in [§5](#5-open-questions).
@@ -57,9 +78,9 @@ the request, by the platform, as an owner field is filled from the caller's iden
 
 - **The owner stamp.** `CommandGenerator_Callback.stampOwnerFields` overwrites every
   `Owner`-marked field of the command being issued with the caller's id, in the one function every
-  transport's payload passes through ([the owner plan](done/owner-scoped-identity-and-reads.md)).
+  transport's payload passes through ([the owner plan](owner-scoped-identity-and-reads.md)).
   `stampIssuedFields` fills a reference code in the same place
-  ([the reference-code plan](a-reference-code-is-made-by-the-platform.md)). An exempt caller is
+  ([the reference-code plan](../a-reference-code-is-made-by-the-platform.md)). An exempt caller is
   left alone by both.
 - **The request's address, read for the limit on anonymous doors.** The local platform reads it
   off the socket (`Auth_GraphqlContext.sourceAddressOf`, not a forwarded header, which the caller
@@ -120,7 +141,7 @@ field has it optional; the kit's form test draws none.
 the markers. *Exit:* the ppx's fixture.
 
 **RXC6. The docs.** A section beside the reference code's in
-[ui-configuration.md §2.7](../../packages/doc/docs-app/ui-configuration.md#27-semantics--what-a-value-is):
+[ui-configuration.md §2.7](../../../packages/doc/docs-app/ui-configuration.md#27-semantics--what-a-value-is):
 what the markers mean, who fills them, and that they are personal.
 
 **RXC7. An open example.** One of core's examples gains a command that keeps an acceptance or a
@@ -128,6 +149,8 @@ consent with its time, its address and its browser, its event carrying them, and
 pins the event. *Exit:* the example's GWT and its seed data, which an exempt caller fills.
 
 ## 5. Open questions
+
+All three were settled as their recommendations say.
 
 **RXCQ1.** *Is the forwarded-for header's first entry the right address on AWS?* AppSync appends
 the address it saw; the first entry may be one a client wrote. **Recommendation:** take the last

@@ -325,6 +325,8 @@ async function seedAddressMoves(client, moved) {
   return Seed_Runner$ReventlessSeed.report(`customers: ` + moved.length.toString() + ` moved`);
 }
 
+let seedBrowser = "Mozilla/5.0 (Reventless demo seed)";
+
 async function seedOrders(orders, client) {
   for (let i = 0, i_finish = orders.length; i < i_finish; ++i) {
     let order = orders[i];
@@ -333,6 +335,8 @@ async function seedOrders(orders, client) {
         TAG: "PlaceOrder",
         orderId: OrderId$OrderingPlugin.make(order.id),
         customerId: CustomerId$OrderingPlugin.make(order.customerId),
+        placedFrom: `192.0.2.` + (i % 254 + 1 | 0).toString(),
+        placedWith: seedBrowser,
         lineItems: order.lineItems,
         shippingMethod: order.shippingMethod,
         deliveryWindow: order.deliveryWindow
@@ -755,6 +759,7 @@ export {
   seedSupplierFeed,
   seedCustomers,
   seedAddressMoves,
+  seedBrowser,
   seedOrders,
   seedShipments,
   seedCancellations,

@@ -420,6 +420,7 @@ and objectRefToJsonSchema = (
   ~optional: array<string>=[],
   ~owners: array<string>=[],
   ~issued: array<string>=[],
+  ~origins: array<(string, Reventless.RequestOrigin.fact)>=[],
   ~sensitive: array<string>=[],
   ~pii: array<(string, Reventless.Pii.marker)>=[],
   ~inputNames: bool=false,
@@ -463,6 +464,17 @@ and objectRefToJsonSchema = (
     ) {
     | (true, Some(obj)) =>
       obj->Dict.set("x-reventless-issued", JSON.Encode.bool(true))
+      JSON.Encode.object(obj)
+    | _ => withAnnotations
+    }
+    // Where the request came from: the platform fills it, so a form asks nothing for it.
+    let origin = origins->Array.find(((name, _)) => name == fieldName)
+    let withAnnotations = switch (origin, withAnnotations->JSON.Decode.object) {
+    | (Some((_, fact)), Some(obj)) =>
+      obj->Dict.set(
+        "x-reventless-request-origin",
+        JSON.Encode.string(Reventless.RequestOrigin.factName(fact)),
+      )
       JSON.Encode.object(obj)
     | _ => withAnnotations
     }
@@ -514,6 +526,7 @@ and objectRefToJsonSchema = (
     if (
       !(optional->Array.includes(fieldName)) &&
       !(issued->Array.includes(fieldName)) &&
+      origin->Option.isNone &&
       !isNullableType(fieldType)
     ) {
       required->Array.push(fieldName)
@@ -638,6 +651,7 @@ let deriveObjectSchema = (
         ~optional=SchemaType.optionalFieldNames(schema),
         ~owners=Reventless.Owner.fieldNames(schema),
         ~issued=Reventless.ReferenceCode.fieldNames(schema),
+        ~origins=Reventless.RequestOrigin.fieldsOf(schema),
         ~sensitive=Reventless.Sensitive.fieldNames(schema),
         ~pii=Reventless.Pii.fieldsOf(schema),
         ~inputNames,

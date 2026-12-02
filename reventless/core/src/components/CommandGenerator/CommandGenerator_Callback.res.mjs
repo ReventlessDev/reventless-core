@@ -15,6 +15,7 @@ import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as ReferenceCode$Reventless from "@reventlessdev/reventless-spec/src/semantic/ReferenceCode.res.mjs";
+import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
 import * as CommandTopic_Helpers$ReventlessCore from "../CommandTopic/CommandTopic_Helpers.res.mjs";
@@ -87,6 +88,43 @@ function stampIssuedFields(obj, commandSchema, command, scope, secrets) {
   });
 }
 
+function stampOriginFields(obj, commandSchema, command, scope, origin) {
+  let given = value => {
+    if (value !== undefined && typeof value === "string" && value.trim() !== "") {
+      return value;
+    }
+  };
+  RequestOrigin$Reventless.variantFields(commandSchema, command).forEach(param => {
+    let field = param[0];
+    let match = obj[field];
+    let keepsSent;
+    let exit = 0;
+    if (typeof scope !== "object") {
+      exit = 1;
+    } else {
+      switch (scope.TAG) {
+        case "Elevated" :
+          exit = 1;
+          break;
+        case "Owned" :
+        case "Unidentified" :
+          keepsSent = false;
+          break;
+      }
+    }
+    if (exit === 1) {
+      keepsSent = typeof match === "string" ? match.trim() !== "" : false;
+    }
+    if (keepsSent) {
+      return;
+    }
+    let read;
+    read = param[1] === "SourceAddress" ? Stdlib_Option.flatMap(origin, o => given(o.sourceAddress)) : Stdlib_Option.flatMap(origin, o => given(o.userAgent));
+    let value = Stdlib_Option.getOr(Stdlib_Option.map(read, s => s.slice(0, RequestOrigin$Reventless.maxLength)), RequestOrigin$Reventless.unknown);
+    obj[field] = value;
+  });
+}
+
 function dropNullArguments(obj) {
   Object.keys(obj).forEach(key => {
     let match = obj[key];
@@ -143,6 +181,7 @@ function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, com
         throw e;
       }
       stampIssuedFields(obj, commandSchema, payload.command, scope, secrets);
+      stampOriginFields(obj, commandSchema, payload.command, scope, payload.origin);
       params = Object.entries(obj);
     } else {
       let reason = "Couldn't decode:" + Stdlib_Option.getOr(JSON.stringify(payload.arguments), "<payload.arguments>");
@@ -252,6 +291,7 @@ export {
   clearCommandInterceptor,
   stampOwnerFields,
   stampIssuedFields,
+  stampOriginFields,
   dropNullArguments,
   makeGenerateCommand,
   Make,

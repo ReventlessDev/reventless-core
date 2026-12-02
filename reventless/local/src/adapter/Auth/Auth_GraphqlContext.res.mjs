@@ -2,6 +2,7 @@
 
 import * as Graphql from "graphql";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Stdlib_Nullable from "@rescript/runtime/lib/es6/Stdlib_Nullable.js";
 import * as Identity$Reventless from "@reventlessdev/reventless-spec/src/types/Identity.res.mjs";
 import * as LocalAuth$ReventlessLocal from "./LocalAuth.res.mjs";
 import * as Auth_RefusalVocabulary$ReventlessCore from "@reventlessdev/reventless-core/src/adapter/Auth/Auth_RefusalVocabulary.res.mjs";
@@ -44,7 +45,8 @@ async function buildAuthContext(initial) {
   return {
     identity: identity,
     authenticated: isAuthenticated(result),
-    sourceAddress: sourceAddressOf(initial)
+    sourceAddress: sourceAddressOf(initial),
+    userAgent: Stdlib_Nullable.fromOption(headers["user-agent"])
   };
 }
 

@@ -118,6 +118,42 @@ describe("PlaceOrder StateChangeSlice", () => {
     )
   )
 
+  // Where the order was placed from travels onto the event, as proof the shopper
+  // agreed to the terms. The platform fills it from the request.
+  // scenario-id: 26be80d2-df2a-45c4-b980-6e108859db09
+  test("a placed order records where it was placed from", () =>
+    givenEvents([
+      CatalogProductSynced({
+        productId: p1,
+        name: fathomDock,
+        price: dockPrice,
+      }),
+    ])
+    ->whenCmd(
+      PlaceOrder({
+        orderId: o1,
+        customerId: c1,
+        placedFrom: "203.0.113.7",
+        placedWith: "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0",
+        lineItems: [{productId: p1, quantity: 1}],
+        shippingMethod: Standard,
+      }),
+    )
+    ->thenEvent(
+      OrderPlaced({
+        orderId: o1,
+        customerId: c1,
+        placedFrom: Value("203.0.113.7"),
+        placedWith: Value("Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0"),
+        productIds: [p1],
+        lines: [dockLine],
+        total: dockPrice,
+        shippingMethod: Standard,
+        firstProductName: fathomDock,
+      }),
+    )
+  )
+
   // What line items are for. The quantity multiplies the shelf price the fold
   // holds, and the order's total is the sum of the lines — both computed at the
   // decision, from the log the decision already reads.

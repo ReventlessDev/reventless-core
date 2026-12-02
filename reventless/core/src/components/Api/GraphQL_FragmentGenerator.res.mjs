@@ -14,6 +14,7 @@ import * as Lifecycle$Reventless from "@reventlessdev/reventless-spec/src/types/
 import * as ReadModel$Reventless from "@reventlessdev/reventless-spec/src/components/ReadModel.res.mjs";
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
 import * as ReferenceCode$Reventless from "@reventlessdev/reventless-spec/src/semantic/ReferenceCode.res.mjs";
+import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
 import * as RowChange$ReventlessCore from "../../RowChange.res.mjs";
 import * as Api_Naming$ReventlessCore from "./Api_Naming.res.mjs";
 import * as SchemaType$ReventlessCore from "./SchemaType.res.mjs";
@@ -709,12 +710,16 @@ function deriveIndexQueryField(singleFieldName, indexConfig, connectionTypeName)
   return `  ` + fieldName + `(` + keyField + `: String!, ` + sortArg + `first: Int, after: String, last: Int, before: String, includeRetired: Boolean): ` + connectionTypeName + `!`;
 }
 
+function platformFilled(variantSchema) {
+  return ReferenceCode$Reventless.fieldNames(variantSchema).concat(RequestOrigin$Reventless.fieldNames(variantSchema));
+}
+
 function deriveMutationFieldFromObject(fieldName, collectedTypes, seenTypes, variantSchema) {
   let fields = SchemaType$ReventlessCore.fromSuryObject(fieldName, variantSchema);
   if (fields === undefined) {
     return;
   }
-  let issued = ReferenceCode$Reventless.fieldNames(variantSchema);
+  let issued = platformFilled(variantSchema);
   let args = Object.entries(fields).map(param => {
     let argName = param[0];
     let gqlType = fromSchemaType(!issued.includes(argName), true, param[1], collectedTypes, seenTypes);
@@ -727,7 +732,7 @@ function deriveMutationFieldFromObject(fieldName, collectedTypes, seenTypes, var
 function mutationArgTypes(fieldName, variantSchema) {
   return Stdlib_Option.map(SchemaType$ReventlessCore.fromSuryObject(fieldName, variantSchema), fields => {
     let out = {};
-    let issued = ReferenceCode$Reventless.fieldNames(variantSchema);
+    let issued = platformFilled(variantSchema);
     Object.entries(fields).forEach(param => {
       let argName = param[0];
       out[argName] = fromSchemaType(!issued.includes(argName), true, param[1], [], new Set());
@@ -959,6 +964,7 @@ export {
   indexKeyField,
   indexQueryFieldName,
   deriveIndexQueryField,
+  platformFilled,
   deriveMutationFieldFromObject,
   mutationArgTypes,
   queryFieldNamesOf,

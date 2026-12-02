@@ -198,7 +198,15 @@ let shippingMethod = (method: OrderingPlugin.PlaceOrder.shippingMethod): Seed.va
 
 let placeOrder = (command: OrderingPlugin.PlaceOrder.command): Seed.mutation =>
   switch command {
-  | PlaceOrder({orderId, customerId, lineItems, shippingMethod: method, deliveryWindow: ?window}) =>
+  | PlaceOrder({
+      orderId,
+      customerId,
+      ?placedFrom,
+      ?placedWith,
+      lineItems,
+      shippingMethod: method,
+      deliveryWindow: ?window,
+    }) =>
     let base: array<(string, Seed.value)> = [
       ("orderId", orderIdArg(orderId)),
       ("customerId", customerIdArg(customerId)),
@@ -215,15 +223,16 @@ let placeOrder = (command: OrderingPlugin.PlaceOrder.command): Seed.mutation =>
       ),
       ("shippingMethod", shippingMethod(method)),
     ]
-    // The delivery window is optional: send the (nested input object) arg only
-    // when the order asked for one, so an order with no preference sends none.
-    Seed.mutation(
-      ordering("PlaceOrder"),
-      switch window {
-      | Some(w) => base->Array.concat([("deliveryWindow", dateRange(w))])
-      | None => base
-      },
-    )
+    // The optional args are sent only when the order has them. Where it was placed
+    // from is the platform's to fill; the seed sends its own, which an exempt
+    // caller keeps.
+    let optional: array<(string, Seed.value)> =
+      [
+        window->Option.map(w => ("deliveryWindow", dateRange(w))),
+        placedFrom->Option.map(a => ("placedFrom", Seed.String(a))),
+        placedWith->Option.map(b => ("placedWith", Seed.String(b))),
+      ]->Array.keepSome
+    Seed.mutation(ordering("PlaceOrder"), base->Array.concat(optional))
   }
 
 let shipOrder = (command: OrderingPlugin.ShipOrder.command): Seed.mutation =>

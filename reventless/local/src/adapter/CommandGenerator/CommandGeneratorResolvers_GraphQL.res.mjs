@@ -41,6 +41,13 @@ function rejectForbidden(field) {
   });
 }
 
+function originOf(ctx) {
+  return {
+    sourceAddress: Primitive_option.fromNullable(ctx.sourceAddress),
+    userAgent: Primitive_option.fromNullable(ctx.userAgent)
+  };
+}
+
 function rejectThrottled(field) {
   return CommandTopic$ReventlessCore.commandOutcomeToJson({
     TAG: "Rejected",
@@ -184,11 +191,13 @@ function register(fields, commandSchema, authorizationOf, server) {
         user: identity.userId,
         info: `Mutation.` + field
       };
+      let payload_origin = originOf(ctx);
       let payload = {
         command: commandName,
         arguments: args,
         meta: payload_meta,
-        identity: identity
+        identity: identity,
+        origin: payload_origin
       };
       return CommandTopic$ReventlessCore.commandOutcomeToJson(await runCommand(generateCommand, payload));
     };
@@ -229,11 +238,13 @@ function registerDcb(fieldName, commandSchema, authorizationOf, server) {
       user: identity.userId,
       info: `Mutation.` + fieldName
     };
+    let payload_origin = originOf(ctx);
     let payload = {
       command: tag,
       arguments: args,
       meta: payload_meta,
-      identity: identity
+      identity: identity,
+      origin: payload_origin
     };
     return CommandTopic$ReventlessCore.commandOutcomeToJson(await runCommand(generateCommand, payload));
   };
@@ -279,6 +290,7 @@ let commandOutcomeToJson = CommandTopic$ReventlessCore.commandOutcomeToJson;
 export {
   extractIdentity,
   rejectForbidden,
+  originOf,
   rejectThrottled,
   throttled,
   pluginStatusGate,

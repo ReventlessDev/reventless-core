@@ -326,6 +326,20 @@
       "readBy": [ "IssuedInference" ]
     },
     {
+      "name": "sourceAddress",
+      "positions": [ "field.command" ],
+      "args": "none",
+      "summary": "The network address the command's request came from: filled on write, never sent by a caller.",
+      "readBy": [ "OriginInference" ]
+    },
+    {
+      "name": "userAgent",
+      "positions": [ "field.command" ],
+      "args": "none",
+      "summary": "The browser that sent the command's request: filled on write, never sent by a caller.",
+      "readBy": [ "OriginInference" ]
+    },
+    {
       "name": "reventless.text",
       "positions": [
         "field.command", "field.event", "field.consumedEvent", "field.state",

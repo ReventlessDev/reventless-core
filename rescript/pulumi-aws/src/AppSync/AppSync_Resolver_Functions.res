@@ -1883,6 +1883,19 @@ ${resultResponseCode}
 // ---------------------------------------------------------------------------
 
 // The caller as a command Lambda reads it: a Cognito user, an IAM principal, or null.
+/** The caller's address: the last entry of the forwarded-for header, which is the one
+    AppSync added. Earlier entries are the client's to write, so they prove nothing.
+    The limit on anonymous doors counts by it, and a command field marked
+    `RequestOrigin.sourceAddress` keeps it. */
+let sourceAddress = "(ctx.request?.headers?.['x-forwarded-for'] ?? '').split(',').map(a => a.trim()).filter(a => a !== '').pop() ?? null"
+
+/** Where a command's request came from: what the command path fills a field
+    `RequestOrigin` marks with. */
+let requestOrigin = `origin: {
+        sourceAddress: ${sourceAddress},
+        userAgent: ctx.request?.headers?.['user-agent'] ?? null
+      },`
+
 let callerIdentity = `identity: isCognito
         ? {
             userId: id.sub,
@@ -1915,6 +1928,7 @@ export function request(ctx) {
         user: id?.username ?? null,
         info: ctx.info.parentTypeName + '.' + ctx.info.fieldName
       },
+      ${requestOrigin}
       ${callerIdentity}
     }
   };
@@ -1937,6 +1951,7 @@ export function request(ctx) {
         user: id?.username ?? null,
         info: ctx.info.parentTypeName + '.' + ctx.info.fieldName
       },
+      ${requestOrigin}
       ${callerIdentity}
     }
   };

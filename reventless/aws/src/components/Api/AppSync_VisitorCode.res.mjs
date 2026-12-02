@@ -2,8 +2,6 @@
 
 import * as AppSync_Resolver_Functions$PulumiAws from "@reventlessdev/rescript-pulumi-aws/src/AppSync/AppSync_Resolver_Functions.res.mjs";
 
-let sourceAddress = "ctx.request?.headers?.['x-forwarded-for'] ?? null";
-
 function invokeDoor(fieldName) {
   return AppSync_Resolver_Functions$PulumiAws.importUtil + `
 export function request(ctx) {
@@ -12,7 +10,7 @@ export function request(ctx) {
     payload: {
       __inboundTranslation: true,
       visitor: true,
-      sourceAddress: ` + sourceAddress + `,
+      sourceAddress: ` + AppSync_Resolver_Functions$PulumiAws.sourceAddress + `,
       fieldName: '` + fieldName + `',
       arguments: ctx.args,
       identity: null
@@ -28,7 +26,7 @@ function limitStep(door) {
 export function request(ctx) {
   return {
     operation: 'Invoke',
-    payload: { __visitorLimit: true, door: '` + door + `', sourceAddress: ` + sourceAddress + ` }
+    payload: { __visitorLimit: true, door: '` + door + `', sourceAddress: ` + AppSync_Resolver_Functions$PulumiAws.sourceAddress + ` }
   };
 }
 export function response(ctx) {
@@ -42,6 +40,8 @@ export function response(ctx) {
 }
 
 let Functions;
+
+let sourceAddress = AppSync_Resolver_Functions$PulumiAws.sourceAddress;
 
 export {
   Functions,

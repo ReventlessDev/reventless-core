@@ -4,9 +4,9 @@
 
 module Functions = PulumiAws.AppSync.Resolver.Functions
 
-/** The caller's address as AppSync reports it: the forwarded-for header, whose
-    first entry is the caller's. */
-let sourceAddress = "ctx.request?.headers?.['x-forwarded-for'] ?? null"
+/** The caller's address as AppSync reports it: the forwarded-for header's last
+    entry, the same one a command's origin keeps. */
+let sourceAddress = Functions.sourceAddress
 
 /** A door: the plugin API's invocation, marked as a visitor's. */
 let invokeDoor = (fieldName: string) =>

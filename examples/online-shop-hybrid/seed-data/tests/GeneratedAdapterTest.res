@@ -141,6 +141,8 @@ describe("the generated adapter sends what DemoCommands sends:", () => {
       lineItems,
       shippingMethod: Express,
       deliveryWindow: window,
+      placedFrom: "192.0.2.1",
+      placedWith: "Mozilla/5.0 (Reventless demo seed)",
     })
     same(DemoCommands.placeOrder(c), ~schema=s, c)
     let c: OrderingPlugin.PlaceOrder.command = PlaceOrder({

@@ -1283,6 +1283,13 @@ export function request(ctx) {
 ` + resultResponseCode + `
 `;
 
+let sourceAddress = "(ctx.request?.headers?.['x-forwarded-for'] ?? '').split(',').map(a => a.trim()).filter(a => a !== '').pop() ?? null";
+
+let requestOrigin = `origin: {
+        sourceAddress: ` + sourceAddress + `,
+        userAgent: ctx.request?.headers?.['user-agent'] ?? null
+      },`;
+
 let callerIdentity = `identity: isCognito
         ? {
             userId: id.sub,
@@ -1314,6 +1321,7 @@ export function request(ctx) {
         user: id?.username ?? null,
         info: ctx.info.parentTypeName + '.' + ctx.info.fieldName
       },
+      ` + requestOrigin + `
       ` + callerIdentity + `
     }
   };
@@ -1336,6 +1344,7 @@ export function request(ctx) {
         user: id?.username ?? null,
         info: ctx.info.parentTypeName + '.' + ctx.info.fieldName
       },
+      ` + requestOrigin + `
       ` + callerIdentity + `
     }
   };
@@ -1490,6 +1499,8 @@ export {
   putItem,
   addItemToList,
   deleteItem,
+  sourceAddress,
+  requestOrigin,
   callerIdentity,
   invokeCommandGenerator,
   invokeDcbMutation,
