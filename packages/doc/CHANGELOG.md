@@ -718,6 +718,8 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-03
+- feat(registration): the package ships an invitation door ([7815182](https://github.com/ReventlessDev/reventless-core/commit/78151829a096798082c13790ad8fdbc7f5a03557))
 ### 2026-12-02
 - feat(spec): a command knows when, and in which language, it was sent ([b35abdb](https://github.com/ReventlessDev/reventless-core/commit/b35abdb885d479a1cfcda0cd6213d2643164b8e6))
 - feat(spec): a command keeps where its request came from ([0e99e79](https://github.com/ReventlessDev/reventless-core/commit/0e99e7913a4f26d42c91e2ac8508ed7f6ec03cf4))
