@@ -43,6 +43,9 @@
 # each account plays, which is how `pnpm run seed` finds `shopper` behind
 # `shopper@example.com`.
 #
+# Merchandiser is the role the shop invites; `merch@example.com` is made here by
+# hand all the same, which the admission table allows.
+#
 # The four roles mirror the local ones exactly. See
 # ../platform-local/accounts.example.yaml for what each is for, why `fulfil` holds
 # Fulfilment AND Shopper, and why Merchandiser is deliberately not elevated.

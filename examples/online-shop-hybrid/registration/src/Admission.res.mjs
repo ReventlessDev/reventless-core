@@ -9,7 +9,10 @@ let table = Admission$Reventless.declare([
   ],
   [
     "Merchandiser",
-    "Provisioned"
+    {
+      TAG: "Invitation",
+      by: ["Admin"]
+    }
   ],
   [
     "Fulfilment",

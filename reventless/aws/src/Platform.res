@@ -3279,22 +3279,26 @@ module MakeWithConfig = (
               ~adminGroup=Reventless.Role.adminGroup(),
               ~anonymousDoors=true,
             )
-            // And what only a public address needs: the guards, all of them.
-            switch AppSync_VisitorGuards.refusal(
-              ~plugin=pluginName,
-              ~roles=AppSync_VisitorGuards.selfServiceRoles(s),
-              {
-                fingerprintKey: fingerprint != "",
-                personCheck: personCheckReady,
-                // Bounded: it keeps refusing addresses off its list, and the
-                // automation function caps its registration mail per day.
-                boundedSender: emailSender != "" && configurationSet != "",
-                billAlarm: bill == "on",
-              },
-            ) {
-            | Some(why) => JsError.throwWithMessage(why)
-            | None => ()
+            let guards: AppSync_VisitorGuards.has = {
+              fingerprintKey: fingerprint != "",
+              personCheck: personCheckReady,
+              // Bounded: it keeps refusing addresses off its list, and the
+              // automation function caps its registration mail per day.
+              boundedSender: emailSender != "" && configurationSet != "",
+              billAlarm: bill == "on",
             }
+            // And what only a public address needs: the guards, all of them,
+            // where visitors sign up; where they are only invited, what the
+            // invitation's mail and fingerprint need.
+            switch AppSync_VisitorGuards.selfServiceRoles(s) {
+            | [] =>
+              AppSync_VisitorGuards.invitationRefusal(
+                ~plugin=pluginName,
+                ~roles=AppSync_VisitorGuards.invitedRoles(s),
+                guards,
+              )
+            | roles => AppSync_VisitorGuards.refusal(~plugin=pluginName, ~roles, guards)
+            }->Option.forEach(why => JsError.throwWithMessage(why))
           })
 
           // ── Declared capabilities ──────────────────────────────────────────

@@ -1,5 +1,5 @@
-// The registration package's own rules, run against the shop's admission table. The shop
-// declares no role by invitation, so the invitation cases are listed, not run.
+// The registration package's own rules, run against the shop's admission table: shoppers sign
+// up, merchandisers are invited by an administrator, so the cases of both run.
 module Ledger = Registrations_Conformance_GWT.Make(Admission)
 module ByInvitation = RegistrationsByInvitation_Conformance_GWT.Make(Admission)
 module Policy = RegistrationPolicy_Conformance_GWT.Make(Admission)

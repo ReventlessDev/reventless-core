@@ -1,5 +1,5 @@
-// The same rules under a table that admits staff by invitation, which the shop does not: the
-// invitation cases run here.
+// The same rules under a table that invites every staff role, fulfilment too, where the shop
+// invites only merchandisers: the cases with two invited roles run here.
 module Inviting = {
   let table = Reventless.Admission.declare([
     (Roles.Shopper, SelfService),

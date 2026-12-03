@@ -22,7 +22,8 @@ This is the package behind the documentation
 | `ordering-spec/` | Ordering's public extension-point contract (`Orders`) — depended on by Catalog |
 | `catalog/` | Catalog plugin: Category, Product, and ProductDemand DCB slices (AddProduct verifies the referenced category exists); `ProductImages` / `CategoryImages` attachment sets; StateView stream views; task; EP + extension |
 | `ordering/` | Ordering plugin: Customer aggregate; Order/CatalogProduct DCB slices; the `Customers` mixed aggregate+DCB read model (profile + order count); automation; outbound email; EP + extension |
-| `catalog-aws/`, `ordering-aws/` | AWS deployment entry points for each plugin |
+| `registration/` | Registration plugin: the framework's registration chapter (`@reventlessdev/reventless-registration`) applied to the shop's admission table, `src/Admission.res` |
+| `catalog-aws/`, `ordering-aws/`, `registration-aws/` | AWS deployment entry points for each plugin |
 | `platform-local/` | Local dev runtime — GraphQL server + in-memory stores |
 | `platform-aws/` | AWS platform: shared AppSync API, admin components, scheduler, host-shell SPA |
 
@@ -240,6 +241,28 @@ share of them can then be cancelled. The run prints the resulting
 Every queryable view ends the run non-empty, including
 `SendOrderConfirmationTodos` — one row per placed order, each `Completed` once
 the `SendOrderConfirmation` OutboundTranslationSlice has called `EmailService`.
+
+## How people get an account
+
+[`registration/src/Admission.res`](registration/src/Admission.res) declares how each role
+is admitted, and shows all three ways:
+
+| Role | Admitted | How |
+|---|---|---|
+| `Shopper` | signs up themselves | a visitor gives an address, gets a code by mail, and finishes |
+| `Merchandiser` | invited by an administrator | an administrator sends `Invite` with the address and the role; the person gets a code by mail and finishes the same way |
+| `Fulfilment`, `Admin` | provisioned | made by hand: the accounts file locally, `provision-accounts` on AWS |
+
+The table is the cap: nobody signs up for a role it does not declare self-service, and no
+inviter grants a role it does not declare by invitation from them. An administrator may still
+make an account by hand for an invited role, which is how the accounts files give the demo its
+`merch` from the first minute.
+
+Where the doors run: on this computer all of them on the one GraphQL server. On AWS the doors
+for visitors, `SignUp` and `CompleteRegistration`, are on the plugin's narrow API, which needs
+no sign-in, and `Invite`, which only a signed-in inviter sends, stays on the plugin's own API
+with its other commands. The registration mail goes out through the platform's messaging
+sender, over SES on AWS.
 
 ## Deploy it to AWS
 

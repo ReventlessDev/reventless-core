@@ -82,6 +82,58 @@ describe("the guards of a door for visitors", () => {
   )
 })
 
+// A table that invites and lets no visitor sign up: only what the invitation's mail
+// and the address's fingerprint need is asked for.
+describe("what an invitation needs on a deployed platform", () => {
+  let none: G.has = {
+    fingerprintKey: false,
+    personCheck: false,
+    boundedSender: false,
+    billAlarm: false,
+  }
+
+  testSync("the fingerprint key and the bounded sender are enough", () =>
+    expect(
+      G.invitationRefusal(
+        ~plugin="Registration",
+        ~roles=["Merchandiser"],
+        {...none, fingerprintKey: true, boundedSender: true},
+      ),
+    )->toEqual(None)
+  )
+
+  testSync("each missing one is named, and nothing a visitors' door needs", () => {
+    let why =
+      G.invitationRefusal(~plugin="Registration", ~roles=["Merchandiser"], none)->Option.getOr("")
+    expect((
+      why->String.startsWith("Registration: Merchandiser can be invited"),
+      why->String.includes("platform:fingerprintKey"),
+      why->String.includes("bounced addresses"),
+      why->String.includes("a check that a person"),
+      why->String.includes("an alarm on the bill"),
+    ))->toEqual((true, true, true, false, false))
+  })
+
+  testSync("a plugin that invites nobody is not refused", () =>
+    expect(G.invitationRefusal(~plugin="Catalog", ~roles=[], none))->toEqual(None)
+  )
+
+  testSync("the invited roles are read off the plugin's admission table", () =>
+    expect(
+      G.invitedRoles(
+        structure([
+          {
+            Reventless.Admission.role: "Merchandiser",
+            strategy: InvitationWord,
+            invitedBy: ["Admin"],
+          },
+          {Reventless.Admission.role: "Admin", strategy: ProvisionedWord},
+        ]),
+      ),
+    )->toEqual(["Merchandiser"])
+  )
+})
+
 describe("the shell's configuration on a deployed platform", () => {
   testSync("names where the settings for signing up will be", () =>
     expect(

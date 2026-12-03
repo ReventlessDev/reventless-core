@@ -124,6 +124,43 @@ describe("AdmissionCheck", () => {
     )->toEqual([])
   )
 
+  // No visitor signs up, so a platform with no door for them honors it: only the door that
+  // invites and the capabilities its mail and account need are asked for.
+  testSync("a table that only invites is honored without a door for visitors", () =>
+    expect((
+      problems(
+        [
+          (
+            "Shop",
+            shop(
+              ~admission=table([
+                (Roles.Merchandiser, Invitation({by: [Admin]})),
+                (Admin, Provisioned),
+              ]),
+              ~doors=doors([Invite, Complete]),
+            ),
+          ),
+        ],
+        ~anonymousDoors=false,
+      ),
+      problems(
+        [
+          (
+            "Shop",
+            shop(
+              ~admission=table([(Roles.Merchandiser, Invitation({by: [Admin]}))]),
+              ~doors=doors([Invite, Complete]),
+            ),
+          ),
+        ],
+        ~provisioned=[CapabilityNeed.IdentityProvider],
+      ),
+    ))->toEqual((
+      [],
+      ["Shop: Merchandiser is by invitation, but this platform provisions no Messaging"],
+    ))
+  )
+
   testSync("a table that cannot be read is refused rather than read past", () =>
     expect(
       problems([

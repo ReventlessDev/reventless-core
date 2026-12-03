@@ -1,7 +1,7 @@
 # Plan: an invitation is sent from a deployed app, offered to those who may send it, and can be resent, withdrawn and listed
 
 **Date:** 2026-12-03<br/>
-**Status:** 📋 Planned. Nothing built.<br/>
+**Status:** 🚧 [INV1](#inv1-an-invitation-on-the-deployed-example)'s local part built 2026-12-03; its walk on the deployed stack is next.<br/>
 **Repos:** `reventless-core`; one check in `reventless-ui` ([INV2](#inv2-the-door-names-the-roles-it-may-grant)).<br/>
 **Builds on:** [self-registration-is-a-chapter-not-a-trait.md](self-registration-is-a-chapter-not-a-trait.md),
 whose 2026-12-03 step ships the `Invite` door, and its
@@ -26,8 +26,8 @@ example on AWS).
 > - *What comes first?* **The example invites, and is walked deployed** ([INV1](#inv1-an-invitation-on-the-deployed-example)):
 >   its table declares merchandisers invited by an administrator, which changes no API and shows
 >   what an invitation needs on AWS.
-> - *Does the example use invitations today?* **No.** It lists the `Invite` door, but its table
->   invites to no role; only a test's table does
+> - *Does the example use invitations today?* **Yes, since 2026-12-03, on this computer:** its
+>   table invites merchandisers, and an invitation was walked locally; the deployed walk is next
 >   ([INV1](#inv1-an-invitation-on-the-deployed-example)).
 
 ---
@@ -90,6 +90,42 @@ The hybrid shop's `alpha` stack, as
 merchandiser and the person finishing; the walk above on the deployed stack, written under the
 step as [DW9](self-registration-is-a-chapter-not-a-trait.md#dw9-the-example-on-aws-and-the-walk)'s
 is; `AdmissionCheck` tested with an invitation-only table.
+
+**As built, the local part (2026-12-03).**
+
+- **The table** (`registration/src/Admission.res`) declares `(Merchandiser, Invitation({by:
+  [Roles.Admin]}))`; `Shopper` stays self-service, `Fulfilment` and `Admin` provisioned. Its
+  comment says an administrator may still make an account for an invited role by hand.
+- **The accounts files** keep `merch` on both platforms, each with a line saying the role is
+  invited and the account made by hand all the same. Nothing refuses it: neither the local account
+  store, `prepare-accounts`, `provision-accounts` nor the role coverage reads the admission table.
+- **The suites under the shop's own table** now run the invitation cases (217 tests in the
+  registration plugin, no todo left); `RegistrationByInvitation_Conformance_GWT.res` stays, as
+  the table that invites two roles. The local platform's flow tests pass (5).
+- **Walked locally**, on the example's platform with an in-memory store: the platform starts under
+  the table (its admission check passes); an administrator invites `nora@example.com` as
+  `Merchandiser`, the log sender prints the mail with the code, the person completes with it and
+  signs in in the `Merchandiser` group. Inviting as `Fulfilment` is refused (*you may not invite
+  someone as Fulfilment*), as is `merch` inviting a merchandiser; inviting the address again once
+  it holds an account produces no event and no mail.
+- **Found:** an invitation sent with no sign-in at all, over the local GraphQL server, is refused
+  with *you may not invite someone as Merchandiser*, not with the suite's *an invitation needs
+  someone signed in to send it*: the caller there is a principal without roles, not none. The
+  refusal is right, its reason less so; left for
+  [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite), which settles who sees the door.
+- **The deploy check** (`AppSync_VisitorGuards.invitationRefusal`, called from the AWS
+  platform's plugin stack): a plugin that invites and lets no visitor sign up is asked only for the
+  fingerprint key and the bounded sender, as [INVQ2](#5-open-questions) recommends; one with a
+  self-service role is asked the visitors' guards as before, which include both. Tested in
+  `AppSync_VisitorGuardsTest`; `AdmissionCheckTest` has a table that only invites, honored without
+  a door for visitors.
+- **The README** has *How people get an account*: the three ways, the table as the cap, and where
+  each door runs (`SignUp` and `CompleteRegistration` on the narrow API, `Invite` on the plugin's
+  own API, with its other commands), as the AWS platform routes them today; the walk confirms it.
+- **Not run here:** the shell's sign-in page in a browser.
+
+**Left for the walk on the deployed stack:** the `alpha` stack deployed with this table, a
+verified SES sender, then the walk above.
 
 ### INV2: the door names the roles it may grant
 

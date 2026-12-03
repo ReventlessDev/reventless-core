@@ -44,6 +44,11 @@
 #                 from owner scoping — the one non-Admin role that does.
 #   Admin         everything, including the platform's own admin surfaces.
 #
+# Merchandiser is the role the shop invites (see `registration/src/Admission.res`):
+# an administrator sends an invitation, and the person finishes it and signs in.
+# The `merch` account below is made by hand all the same, which the table allows,
+# so the demo's stories and flows have a merchandiser from the first minute.
+#
 # Merchandiser and Fulfilment are the pair worth keeping: they show that "which
 # surfaces does this role use" and "does this role read across owners" are
 # separate questions. `Storefront.elevatedGroups` answers only the second, which

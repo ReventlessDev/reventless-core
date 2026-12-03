@@ -57,6 +57,38 @@ function selfServiceRoles(structure) {
   }
 }
 
+function invitedRoles(structure) {
+  let match = Stdlib_Option.map(structure.admission, Admission$Reventless.fromDefs);
+  if (match !== undefined) {
+    if (match.TAG === "Ok") {
+      return Stdlib_Array.filterMap(match._0, param => {
+        let tmp = param.strategy;
+        if (typeof tmp !== "object") {
+          return;
+        } else {
+          return param.role;
+        }
+      });
+    } else {
+      return [];
+    }
+  } else {
+    return [];
+  }
+}
+
+let invitationGuards = [
+  "FingerprintKey",
+  "BoundedSender"
+];
+
+function invitationRefusal(plugin, roles, has) {
+  let match = missing(has).filter(g => invitationGuards.includes(g));
+  if (roles.length !== 0 && match.length !== 0) {
+    return plugin + `: ` + roles.join(", ") + ` can be invited, and this deployment lacks what an invitation needs:\n` + match.map(g => `  - ` + describe(g)).join("\n") + `\nUntil then, declare the role Provisioned, or host this plugin on the local platform.`;
+  }
+}
+
 function refusal(plugin, roles, has) {
   let match = missing(has);
   if (roles.length !== 0 && match.length !== 0) {
@@ -68,6 +100,9 @@ export {
   describe,
   missing,
   selfServiceRoles,
+  invitedRoles,
+  invitationGuards,
+  invitationRefusal,
   refusal,
 }
 /* Admission-Reventless Not a pure module */

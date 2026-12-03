@@ -46,6 +46,45 @@ let selfServiceRoles = (structure: Reventless.Plugin.pluginStructure): array<str
   | Some(Error(_)) | None => []
   }
 
+/** The roles a plugin's structure declares by invitation. */
+let invitedRoles = (structure: Reventless.Plugin.pluginStructure): array<string> =>
+  switch structure.admission->Option.map(Reventless.Admission.fromDefs) {
+  | Some(Ok(table)) =>
+    table->Array.filterMap(({role, strategy}) =>
+      switch strategy {
+      | Invitation(_) => Some((role :> string))
+      | SelfService | Provisioned => None
+      }
+    )
+  | Some(Error(_)) | None => []
+  }
+
+/** What an invitation needs where no visitor signs up: the mail goes out, so the
+    sender is bounded, and the address is kept as a fingerprint. No stranger
+    starts a registration, so neither the person check nor the bill alarm a
+    visitors' door needs is asked for. */
+let invitationGuards = [FingerprintKey, BoundedSender]
+
+/** Why the plugin is not deployed, if it declares a role by invitation and none
+    self-service on a deployment that lacks what an invitation needs. A plugin
+    with a self-service role is asked the visitors' guards instead, which include
+    these. */
+let invitationRefusal = (~plugin: string, ~roles: array<string>, has: has): option<string> =>
+  switch (roles, missing(has)->Array.filter(g => invitationGuards->Array.includes(g))) {
+  | ([], _) | (_, []) => None
+  | (roles, guards) =>
+    Some(
+      `${plugin}: ${roles->Array.join(
+          ", ",
+        )} can be invited, and this deployment lacks what an invitation needs:\n` ++
+      guards
+      ->Array.map(g => `  - ${describe(g)}`)
+      ->Array.join(
+        "\n",
+      ) ++ `\nUntil then, declare the role Provisioned, or host this plugin on the local platform.`,
+    )
+  }
+
 /** Why the plugin is not deployed, if it declares a self-service role on a
     deployment that lacks a guard: every missing one is named. */
 let refusal = (~plugin: string, ~roles: array<string>, has: has): option<string> =>

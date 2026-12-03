@@ -1713,15 +1713,17 @@ function MakeWithConfig(Config) {
               pluginName,
               s
             ]], provisionedNow, OwnerScope$Reventless.elevatedGroups(), Role$Reventless.adminGroup(), true);
-          let why = AppSync_VisitorGuards$ReventlessAws.refusal(pluginName, AppSync_VisitorGuards$ReventlessAws.selfServiceRoles(s), {
-            fingerprintKey: fingerprint !== "",
+          let guards_fingerprintKey = fingerprint !== "";
+          let guards_boundedSender = emailSender !== "" && configurationSet !== "";
+          let guards_billAlarm = bill === "on";
+          let guards = {
+            fingerprintKey: guards_fingerprintKey,
             personCheck: personCheckReady,
-            boundedSender: emailSender !== "" && configurationSet !== "",
-            billAlarm: bill === "on"
-          });
-          if (why !== undefined) {
-            return Stdlib_JsError.throwWithMessage(why);
-          }
+            boundedSender: guards_boundedSender,
+            billAlarm: guards_billAlarm
+          };
+          let roles = AppSync_VisitorGuards$ReventlessAws.selfServiceRoles(s);
+          Stdlib_Option.forEach(roles.length !== 0 ? AppSync_VisitorGuards$ReventlessAws.refusal(pluginName, roles, guards) : AppSync_VisitorGuards$ReventlessAws.invitationRefusal(pluginName, AppSync_VisitorGuards$ReventlessAws.invitedRoles(s), guards), Stdlib_JsError.throwWithMessage);
         });
         let missing = CapabilityNeed$Reventless.unmet(Stdlib_Option.getOr(Stdlib_Option.flatMap(structure, s => s.requiredCapabilities), []).map(d => [
           d.capability,
@@ -3332,15 +3334,17 @@ function Make($star) {
               pluginName,
               s
             ]], provisionedNow, OwnerScope$Reventless.elevatedGroups(), Role$Reventless.adminGroup(), true);
-          let why = AppSync_VisitorGuards$ReventlessAws.refusal(pluginName, AppSync_VisitorGuards$ReventlessAws.selfServiceRoles(s), {
-            fingerprintKey: fingerprint !== "",
+          let guards_fingerprintKey = fingerprint !== "";
+          let guards_boundedSender = emailSender !== "" && configurationSet !== "";
+          let guards_billAlarm = bill === "on";
+          let guards = {
+            fingerprintKey: guards_fingerprintKey,
             personCheck: personCheckReady,
-            boundedSender: emailSender !== "" && configurationSet !== "",
-            billAlarm: bill === "on"
-          });
-          if (why !== undefined) {
-            return Stdlib_JsError.throwWithMessage(why);
-          }
+            boundedSender: guards_boundedSender,
+            billAlarm: guards_billAlarm
+          };
+          let roles = AppSync_VisitorGuards$ReventlessAws.selfServiceRoles(s);
+          Stdlib_Option.forEach(roles.length !== 0 ? AppSync_VisitorGuards$ReventlessAws.refusal(pluginName, roles, guards) : AppSync_VisitorGuards$ReventlessAws.invitationRefusal(pluginName, AppSync_VisitorGuards$ReventlessAws.invitedRoles(s), guards), Stdlib_JsError.throwWithMessage);
         });
         let missing = CapabilityNeed$Reventless.unmet(Stdlib_Option.getOr(Stdlib_Option.flatMap(structure, s => s.requiredCapabilities), []).map(d => [
           d.capability,
