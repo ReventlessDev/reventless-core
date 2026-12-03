@@ -528,7 +528,9 @@ type Mutation {
   Registration_CompleteRegistration(email: String!, password: String!, proof: String!): CommandResult!
   Registration_Invite(email: String!, language: String, roles: [String!]!): CommandResult!
   Registration_OpenRegistration(role: ID!, until: String): CommandResult!
+  Registration_ResendInvitation(invitation: String!): CommandResult!
   Registration_SignUp(email: String!, language: String, personCheck: String, role: String): CommandResult!
+  Registration_WithdrawInvitation(invitation: String!): CommandResult!
   Upload_Presign(contentType: String, fileName: String!, store: ID!): Upload_Ticket
   Upload_Release(storageRef: String!, store: ID!): Upload_ReleaseResult
 }
@@ -1924,6 +1926,10 @@ type Query {
   Registration_CreateRegisteredPrincipalTodos(after: String, before: String, filter: Registration_CreateRegisteredPrincipalTodoFilter, first: Int, includeRetired: Boolean, last: Int): Registration_CreateRegisteredPrincipalTodoConnection!
   Registration_CreateRegisteredPrincipalTodosByIds(ids: [String!]!, includeRetired: Boolean): [Registration_CreateRegisteredPrincipalTodo!]!
   Registration_CreateRegisteredPrincipalTodosRefs(ids: [ID!]!): [Registration_CreateRegisteredPrincipalTodoRef!]!
+  Registration_Invitation(id: ID!, includeRetired: Boolean): Registration_Invitation
+  Registration_Invitations(after: String, before: String, filter: Registration_InvitationFilter, first: Int, includeRetired: Boolean, last: Int, orderBy: Registration_InvitationOrderBy): Registration_InvitationConnection!
+  Registration_InvitationsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_Invitation!]!
+  Registration_InvitationsRefs(ids: [ID!]!): [Registration_InvitationRef!]!
   Registration_InviteAudit(id: ID!, includeRetired: Boolean): Registration_InviteAudit
   Registration_InviteAudits(after: String, before: String, filter: Registration_InviteAuditFilter, first: Int, includeRetired: Boolean, last: Int): Registration_InviteAuditConnection!
   Registration_InviteAuditsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_InviteAudit!]!
@@ -1933,6 +1939,10 @@ type Query {
   Registration_RegistrationWindows(after: String, before: String, filter: Registration_RegistrationWindowFilter, first: Int, includeRetired: Boolean, last: Int, orderBy: Registration_RegistrationWindowOrderBy): Registration_RegistrationWindowConnection!
   Registration_RegistrationWindowsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_RegistrationWindow!]!
   Registration_RegistrationWindowsRefs(ids: [ID!]!): [Registration_RegistrationWindowRef!]!
+  Registration_ResendInvitationAudit(id: ID!, includeRetired: Boolean): Registration_ResendInvitationAudit
+  Registration_ResendInvitationAudits(after: String, before: String, filter: Registration_ResendInvitationAuditFilter, first: Int, includeRetired: Boolean, last: Int): Registration_ResendInvitationAuditConnection!
+  Registration_ResendInvitationAuditsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_ResendInvitationAudit!]!
+  Registration_ResendInvitationAuditsRefs(ids: [ID!]!): [Registration_ResendInvitationAuditRef!]!
   Registration_SendRegistrationChallengeTodo(id: ID!, includeRetired: Boolean): Registration_SendRegistrationChallengeTodo
   Registration_SendRegistrationChallengeTodos(after: String, before: String, filter: Registration_SendRegistrationChallengeTodoFilter, first: Int, includeRetired: Boolean, last: Int): Registration_SendRegistrationChallengeTodoConnection!
   Registration_SendRegistrationChallengeTodosByIds(ids: [String!]!, includeRetired: Boolean): [Registration_SendRegistrationChallengeTodo!]!
@@ -1941,6 +1951,10 @@ type Query {
   Registration_VisitorRequestCounts(after: String, before: String, filter: Registration_VisitorRequestCountFilter, first: Int, includeRetired: Boolean, last: Int): Registration_VisitorRequestCountConnection!
   Registration_VisitorRequestCountsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_VisitorRequestCount!]!
   Registration_VisitorRequestCountsRefs(ids: [ID!]!): [Registration_VisitorRequestCountRef!]!
+  Registration_WithdrawInvitationAudit(id: ID!, includeRetired: Boolean): Registration_WithdrawInvitationAudit
+  Registration_WithdrawInvitationAudits(after: String, before: String, filter: Registration_WithdrawInvitationAuditFilter, first: Int, includeRetired: Boolean, last: Int): Registration_WithdrawInvitationAuditConnection!
+  Registration_WithdrawInvitationAuditsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_WithdrawInvitationAudit!]!
+  Registration_WithdrawInvitationAuditsRefs(ids: [ID!]!): [Registration_WithdrawInvitationAuditRef!]!
   geocode(text: String!): [GeocodeCandidate!]
   node(id: ID!): Node
 }
@@ -2026,6 +2040,64 @@ enum Registration_CreateRegisteredPrincipalTodoStatus {
   Failed
   Pending
   Processing
+}
+
+type Registration_Invitation implements Node {
+  _change: RowChange
+  email: String!
+  expiresAt: String!
+  id: ID!
+  invitation: String!
+  invitedBy: String!
+  roles: [String!]!
+  sentAt: String!
+  status: Registration_InvitationStatus!
+}
+
+type Registration_InvitationConnection {
+  edges: [Registration_InvitationEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Registration_InvitationEdge {
+  cursor: String!
+  node: Registration_Invitation!
+}
+
+input Registration_InvitationFilter {
+  ids: [ID!]
+  invitationEq: String
+  search: String
+  searchPrefix: String
+}
+
+input Registration_InvitationOrderBy {
+  direction: SortOrder!
+  field: Registration_InvitationOrderField!
+}
+
+enum Registration_InvitationOrderField {
+  email
+  expiresAt
+  invitation
+  invitedBy
+  sentAt
+  status
+}
+
+type Registration_InvitationRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+enum Registration_InvitationStatus {
+  Expired
+  Joined
+  Waiting
+  Withdrawn
 }
 
 type Registration_InviteAudit implements Node {
@@ -2163,6 +2235,68 @@ type Registration_RegistrationWindowRef {
   retiredState: String
 }
 
+type Registration_ResendInvitationAudit implements Node {
+  _change: RowChange
+  caller: String
+  commandCount: Int
+  door: Registration_ResendInvitationAuditDoor
+  error: String
+  id: ID!
+  input: String!
+  receivedAt: String!
+  status: Registration_ResendInvitationAuditStatus!
+  targetIds: [ID!]
+}
+
+type Registration_ResendInvitationAuditConnection {
+  edges: [Registration_ResendInvitationAuditEdge!]!
+  pageInfo: PageInfo!
+}
+
+enum Registration_ResendInvitationAuditDoor {
+  Mutation
+  Webhook
+}
+
+type Registration_ResendInvitationAuditEdge {
+  cursor: String!
+  node: Registration_ResendInvitationAudit!
+}
+
+input Registration_ResendInvitationAuditFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+input Registration_ResendInvitationAuditOrderBy {
+  direction: SortOrder!
+  field: Registration_ResendInvitationAuditOrderField!
+}
+
+enum Registration_ResendInvitationAuditOrderField {
+  caller
+  commandCount
+  door
+  error
+  input
+  receivedAt
+  status
+}
+
+type Registration_ResendInvitationAuditRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+enum Registration_ResendInvitationAuditStatus {
+  Failure
+  Success
+}
+
 type Registration_SendRegistrationChallengeTodo implements Node {
   _change: RowChange
   claimedUntil: String
@@ -2289,6 +2423,68 @@ type Registration_VisitorRequestCountRef {
   retiredState: String
 }
 
+type Registration_WithdrawInvitationAudit implements Node {
+  _change: RowChange
+  caller: String
+  commandCount: Int
+  door: Registration_WithdrawInvitationAuditDoor
+  error: String
+  id: ID!
+  input: String!
+  receivedAt: String!
+  status: Registration_WithdrawInvitationAuditStatus!
+  targetIds: [ID!]
+}
+
+type Registration_WithdrawInvitationAuditConnection {
+  edges: [Registration_WithdrawInvitationAuditEdge!]!
+  pageInfo: PageInfo!
+}
+
+enum Registration_WithdrawInvitationAuditDoor {
+  Mutation
+  Webhook
+}
+
+type Registration_WithdrawInvitationAuditEdge {
+  cursor: String!
+  node: Registration_WithdrawInvitationAudit!
+}
+
+input Registration_WithdrawInvitationAuditFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+input Registration_WithdrawInvitationAuditOrderBy {
+  direction: SortOrder!
+  field: Registration_WithdrawInvitationAuditOrderField!
+}
+
+enum Registration_WithdrawInvitationAuditOrderField {
+  caller
+  commandCount
+  door
+  error
+  input
+  receivedAt
+  status
+}
+
+type Registration_WithdrawInvitationAuditRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+enum Registration_WithdrawInvitationAuditStatus {
+  Failure
+  Success
+}
+
 type RowChange {
   at: String!
   flow: String
@@ -2347,7 +2543,9 @@ type Subscription {
   onRegistration_CompleteRegistration(id: ID): CommandResult
   onRegistration_Invite(id: ID): CommandResult
   onRegistration_OpenRegistration(id: ID): CommandResult
+  onRegistration_ResendInvitation(id: ID): CommandResult
   onRegistration_SignUp(id: ID): CommandResult
+  onRegistration_WithdrawInvitation(id: ID): CommandResult
 }
 
 type Upload_ReleaseResult {
