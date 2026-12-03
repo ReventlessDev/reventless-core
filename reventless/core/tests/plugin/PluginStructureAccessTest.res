@@ -208,3 +208,59 @@ describe("an inbound slice's roles", () => {
     expect(inbound->Option.flatMap(s => s.requiredRoles))->toEqual(doorRoles)
   })
 })
+
+// The door that invites is gated by the plugin's own table, not by its spec: the roles that
+// invite, `DenyAll` where it invites no one, and the spec's rule where there is no table.
+describe("the door that invites", () => {
+  let table = invites =>
+    Reventless.Admission.declare(
+      invites
+        ? [
+            (
+              Reventless.Role.make("Merchandiser"),
+              Reventless.Admission.Invitation({by: [Reventless.Role.make("Admin")]}),
+            ),
+            (Reventless.Role.make("Shopper"), SelfService),
+          ]
+        : [(Reventless.Role.make("Shopper"), SelfService)],
+    )
+  let invite = [("Invite", Reventless.Admission.Invite)]
+
+  testSync("follows the table, and leaves every other door to its spec", () =>
+    expect((
+      Plugin_Structure.admissionDoorRule(~admission=table(true), ~admissionDoors=invite, "Invite"),
+      Plugin_Structure.admissionDoorRule(~admission=table(false), ~admissionDoors=invite, "Invite"),
+      Plugin_Structure.admissionDoorRule(~admission=?None, ~admissionDoors=invite, "Invite"),
+      Plugin_Structure.admissionDoorRule(~admission=table(true), ~admissionDoors=invite, "SignUp"),
+      // The doors an inviter resends and withdraws through, gated the same.
+      ["Resend", "Withdraw"]->Array.map(
+        c =>
+          Plugin_Structure.admissionDoorRule(
+            ~admission=table(true),
+            ~admissionDoors=[("Resend", Reventless.Admission.Resend), ("Withdraw", Withdraw)],
+            c,
+          ),
+      ),
+    ))->toEqual((
+      Some(Reventless.Authorization.AllowRoles([Reventless.Role.make("Admin")])),
+      Some(Reventless.Authorization.DenyAll),
+      None,
+      None,
+      [
+        Some(Reventless.Authorization.AllowRoles([Reventless.Role.make("Admin")])),
+        Some(Reventless.Authorization.AllowRoles([Reventless.Role.make("Admin")])),
+      ],
+    ))
+  )
+
+  testSync("read off a published structure, the same", () => {
+    let structure = Plugin_Structure.make(
+      ~name="Registration",
+      ~admission=table(true),
+      ~admissionDoors=invite,
+    )
+    expect(Plugin_Structure.admissionDoorRuleOf(structure, "Invite"))->toEqual(
+      Some(Reventless.Authorization.AllowRoles([Reventless.Role.make("Admin")])),
+    )
+  })
+})

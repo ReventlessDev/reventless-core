@@ -46,7 +46,7 @@ type consumedEvent =
       requestedAt: Reventless.DateTime.t,
       language?: string,
     })
-  | RegistrationExpired({emailId: ContactAddressId.t})
+  | RegistrationExpired({emailId: ContactAddressId.t, invitedBy?: string})
   | RegistrationInvited({
       emailId: ContactAddressId.t,
       @pii({subject: "emailId"}) email: Reventless.Email.t,
@@ -62,7 +62,11 @@ type consumedEvent =
       invitedBy?: string,
       language?: string,
     })
-  | RegistrationWithdrawn({emailId: ContactAddressId.t, withdrawnAt: Reventless.DateTime.t})
+  | RegistrationWithdrawn({
+      emailId: ContactAddressId.t,
+      withdrawnAt: Reventless.DateTime.t,
+      invitedBy?: string,
+    })
   | RegistrationAttemptedOnTakenAddress({
       emailId: ContactAddressId.t,
       @pii({subject: "emailId"}) email: Reventless.Email.t,
@@ -82,6 +86,7 @@ type consumedEvent =
       @pii({subject: "emailId"}) email: Reventless.Email.t,
       roles: array<string>,
       proofHash: string,
+      invitedBy?: string,
     })
   | RegistrationProofRefused({emailId: ContactAddressId.t, reason: string})
   | RegistrationCompleted({emailId: ContactAddressId.t})
@@ -137,27 +142,48 @@ type command =
       language?: string,
     })
   // Voids the code a pending registration holds, so a new one is sent: a code
-  // lost, or its attempts spent. Held to one per resend cooldown.
+  // lost, or its attempts spent. Held to one per resend cooldown. `mayGrant` is
+  // given where an inviter sent it through a door: the roles they may grant,
+  // and then it acts only on an invitation with one of them, and says why not.
   | @noApi
   ReissueRegistrationChallenge({
       emailId: ContactAddressId.t,
       requestedAt: Reventless.DateTime.t,
+      mayGrant?: array<Reventless.Role.name>,
     })
-  // Releases an address a registration holds and nobody has proved yet.
-  | @noApi WithdrawRegistration({emailId: ContactAddressId.t, withdrawnAt: Reventless.DateTime.t})
+  // Releases an address a registration holds and nobody has proved yet;
+  // `mayGrant` as for a resend.
+  | @noApi
+  WithdrawRegistration({
+      emailId: ContactAddressId.t,
+      withdrawnAt: Reventless.DateTime.t,
+      mayGrant?: array<Reventless.Role.name>,
+    })
   // Releases the address of an account that was erased, so its person may
   // register again. Only the erasure workflow sends it, after the account is gone.
   | @noApi ReleaseRegistration({emailId: ContactAddressId.t, releasedAt: Reventless.DateTime.t})
 
 // Every outcome of a command relayed for an anonymous caller is a recorded fact
 // or a quiet no-op, never an error: an error is the one answer a caller could
-// tell apart. `Invite` is the exception, because its caller is a signed-in
-// inviter, who is owed the reason an invitation was not recorded.
+// tell apart. `Invite`, and a resend or a withdrawal an inviter sent, are the
+// exception, because their caller is a signed-in inviter, who is owed the reason
+// nothing was recorded.
 @schema
 type error =
   | NotByInvitation({role: string})
   | NoRoleToGrant
+  /** No invitation waits at the address: nothing claimed it, or a visitor did. */
+  | NotAnInvitation
+  /** The invitation grants none of the roles this inviter may grant. */
+  | MayNotGrantItsRoles
+  /** The person invited has proved the address; their account is made or on its way. */
+  | AlreadyJoined
+  /** A code went out less than the resend cooldown ago, or is still on its way. */
+  | ResendTooSoon
 
+// An invitation's claim says who invited on every event that ends it
+// (`invitedBy` on an expiry, a withdrawal and an accepted proof), so a view of
+// the invitations tells them from a visitor's own claim by the event alone.
 @schema
 type event =
   | RegistrationRequested({
@@ -167,7 +193,7 @@ type event =
       requestedAt: Reventless.DateTime.t,
       language?: string,
     })
-  | RegistrationExpired({emailId: ContactAddressId.t})
+  | RegistrationExpired({emailId: ContactAddressId.t, invitedBy?: string})
   | RegistrationInvited({
       emailId: ContactAddressId.t,
       @pii({subject: "emailId"}) email: Reventless.Email.t,
@@ -183,7 +209,11 @@ type event =
       invitedBy?: string,
       language?: string,
     })
-  | RegistrationWithdrawn({emailId: ContactAddressId.t, withdrawnAt: Reventless.DateTime.t})
+  | RegistrationWithdrawn({
+      emailId: ContactAddressId.t,
+      withdrawnAt: Reventless.DateTime.t,
+      invitedBy?: string,
+    })
   | RegistrationAttemptedOnTakenAddress({
       emailId: ContactAddressId.t,
       @pii({subject: "emailId"}) email: Reventless.Email.t,
@@ -203,6 +233,7 @@ type event =
       @pii({subject: "emailId"}) email: Reventless.Email.t,
       roles: array<string>,
       proofHash: string,
+      invitedBy?: string,
     })
   | RegistrationProofRefused({emailId: ContactAddressId.t, reason: string})
   | RegistrationCompleted({emailId: ContactAddressId.t})

@@ -100,7 +100,8 @@ function Make(App) {
       emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
       email: Registration_Conformance_Examples$ReventlessRegistration.personal,
       roles: staffNames,
-      proofHash: Registration_Conformance_Examples$ReventlessRegistration.secretHash
+      proofHash: Registration_Conformance_Examples$ReventlessRegistration.secretHash,
+      invitedBy: invitedBy
     }));
     test("an invitation's code holds past a week only", () => thenEvent(whenCmd(givenEvents(challenged), {
       TAG: "SubmitRegistrationProof",
@@ -128,7 +129,8 @@ function Make(App) {
     test("a lapsed invitation is replaced by a new one", () => thenEvents(whenCmd(givenEvents(challenged), invite(undefined, eightDaysOn)), [
       {
         TAG: "RegistrationExpired",
-        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice
+        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+        invitedBy: invitedBy
       },
       {
         TAG: "RegistrationInvited",
@@ -150,6 +152,56 @@ function Make(App) {
       reissuedAt: threeDaysOn,
       invitedBy: invitedBy
     }));
+    let aMinuteOn = "2026-10-24T09:01:30.000Z";
+    let resend = (mayGrantOpt, atOpt) => {
+      let mayGrant = mayGrantOpt !== undefined ? mayGrantOpt : invitedRoles;
+      let at = atOpt !== undefined ? atOpt : aMinuteOn;
+      return {
+        TAG: "ReissueRegistrationChallenge",
+        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+        requestedAt: at,
+        mayGrant: mayGrant
+      };
+    };
+    let withdraw = mayGrantOpt => {
+      let mayGrant = mayGrantOpt !== undefined ? mayGrantOpt : invitedRoles;
+      return {
+        TAG: "WithdrawRegistration",
+        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+        withdrawnAt: threeDaysOn,
+        mayGrant: mayGrant
+      };
+    };
+    let joined = challenged.concat([
+      {
+        TAG: "RegistrationProofAccepted",
+        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+        email: Registration_Conformance_Examples$ReventlessRegistration.personal,
+        roles: staffNames,
+        proofHash: Registration_Conformance_Examples$ReventlessRegistration.secretHash
+      },
+      {
+        TAG: "RegistrationCompleted",
+        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice
+      }
+    ]);
+    test("an inviter who may grant its roles resends an invitation", () => thenEvent(whenCmd(givenEvents(challenged), resend(undefined, undefined)), {
+      TAG: "RegistrationChallengeReissued",
+      emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+      email: Registration_Conformance_Examples$ReventlessRegistration.personal,
+      reissuedAt: aMinuteOn,
+      invitedBy: invitedBy
+    }));
+    test("an inviter's resend inside the cooldown is refused, saying so", () => thenError(whenCmd(givenEvents(challenged), resend(undefined, "2026-10-24T09:00:15.000Z")), "ResendTooSoon"));
+    test("an inviter who may grant its roles withdraws an invitation", () => thenEvent(whenCmd(givenEvents(challenged), withdraw(undefined)), {
+      TAG: "RegistrationWithdrawn",
+      emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+      withdrawnAt: threeDaysOn,
+      invitedBy: invitedBy
+    }));
+    test("an inviter who may grant none of its roles may not withdraw it", () => thenError(whenCmd(givenEvents(challenged), withdraw([])), "MayNotGrantItsRoles"));
+    test("an invitation the person took up is not withdrawn", () => thenError(whenCmd(givenEvents(joined), withdraw(undefined)), "AlreadyJoined"));
+    test("an address nothing claimed holds no invitation to resend", () => thenError(whenCmd(givenEvents([]), resend(undefined, undefined)), "NotAnInvitation"));
     let test$1 = needing([
       aRoleByInvitation,
       aSelfServiceRole
@@ -158,6 +210,18 @@ function Make(App) {
       TAG: "NotByInvitation",
       role: Registration_Conformance_Examples$ReventlessRegistration.nameOf(signUpRole)
     }));
+    test$1("a visitor's sign-up is not an invitation an inviter may withdraw", () => thenError(whenCmd(givenEvents([{
+        TAG: "RegistrationRequested",
+        emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+        email: Registration_Conformance_Examples$ReventlessRegistration.personal,
+        roles: [Registration_Conformance_Examples$ReventlessRegistration.nameOf(signUpRole)],
+        requestedAt: invitedAt
+      }]), {
+      TAG: "WithdrawRegistration",
+      emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,
+      withdrawnAt: threeDaysOn,
+      mayGrant: invitedRoles
+    }), "NotAnInvitation"));
     test$1("a sign-up for an invited address records nothing while the invitation holds", () => thenNoEvent(whenCmd(givenEvents(challenged), {
       TAG: "Register",
       emailId: Registration_Conformance_Examples$ReventlessRegistration.alice,

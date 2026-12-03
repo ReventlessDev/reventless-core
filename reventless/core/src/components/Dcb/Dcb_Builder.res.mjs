@@ -123,6 +123,15 @@ function inboundDoorPermission(commandSchema, authorizationOf) {
   return Plugin_Structure$ReventlessCore.inboundDoorPermission(commandSchema, name => Authorization$Reventless.named(authorizationOf(name)));
 }
 
+function doorPermissionIn(pluginStructure, component, commandSchema, authorizationOf) {
+  let rule = Stdlib_Option.flatMap(pluginStructure, s => Plugin_Structure$ReventlessCore.admissionDoorRuleOf(s, component));
+  if (rule !== undefined) {
+    return rule;
+  } else {
+    return inboundDoorPermission(commandSchema, authorizationOf);
+  }
+}
+
 function aggregateTarget(targetName, publishToAggregates) {
   return Stdlib_Option.filter(targetName, target => target in publishToAggregates);
 }
@@ -509,7 +518,7 @@ function Make(DcbEventLogStorage) {
         InboundTranslationSlice_Callback$ReventlessCore.checkReachable(name, ITS.Spec.name, exposed, Stdlib_Option.isSome(ITS.Spec.endpoint));
         let registerResolver = HooksConfig.hooks.inboundMutationResolverHook;
         if (registerResolver !== undefined && exposed) {
-          registerResolver(fieldName, ITS.Spec.externalInputSchema, inboundDoorPermission(ITS.Spec.commandSchema, ITS.Spec.authorizationOf));
+          registerResolver(fieldName, ITS.Spec.externalInputSchema, doorPermissionIn(pluginStructure, ITS.Spec.name, ITS.Spec.commandSchema, ITS.Spec.authorizationOf));
         }
         let bindReceive = HooksConfig.hooks.inboundMutationBindReceiveHook;
         if (bindReceive !== undefined && exposed) {
@@ -683,7 +692,7 @@ function Make(DcbEventLogStorage) {
       let mutationEntriesFromInboundSlices = inboundTranslationSlices.filter(ITS => InboundTranslationSlice_Callback$ReventlessCore.exposesMutation(ITS.Spec.externalInputSchema)).map(ITS => {
         let fieldName = Api_Naming$ReventlessCore.sliceMutationField(name, ITS.Spec.name);
         let fieldPermissions = {};
-        Stdlib_Option.forEach(inboundDoorPermission(ITS.Spec.commandSchema, ITS.Spec.authorizationOf), rule => {
+        Stdlib_Option.forEach(doorPermissionIn(pluginStructure, ITS.Spec.name, ITS.Spec.commandSchema, ITS.Spec.authorizationOf), rule => {
           fieldPermissions[fieldName] = rule;
         });
         return {
@@ -706,7 +715,7 @@ function Make(DcbEventLogStorage) {
           returnTypeName: qn.returnTypeName,
           stateSchema: V.Spec.stateSchema,
           authorization: undefined,
-          permission: Authorization$Reventless.named(V.Spec.authorization),
+          permission: Stdlib_Option.getOr(Stdlib_Option.flatMap(pluginStructure, s => Plugin_Structure$ReventlessCore.admissionDoorRuleOf(s, V.Spec.name)), Authorization$Reventless.named(V.Spec.authorization)),
           systemCallable: systemCallableComponents.includes(V.Spec.name),
           includeIdParam: qn.includeIdParam,
           connectionSpec: true,
@@ -808,6 +817,7 @@ export {
   mergedEventSchema,
   emptyResult,
   inboundDoorPermission,
+  doorPermissionIn,
   aggregateTarget,
   publisherFor,
   refuse,

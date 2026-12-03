@@ -96,6 +96,19 @@ let inboundDoorPermission = (
     ~authorizationOf=name => name->authorizationOf->Reventless.Authorization.named,
   )
 
+// The rule a door is gated by in this plugin: the one its admission table
+// derives for the door that invites, else its spec's.
+let doorPermissionIn = (
+  pluginStructure: option<Reventless.Plugin.pluginStructure>,
+  ~component: string,
+  commandSchema: S.t<'command>,
+  authorizationOf: string => Reventless.Authorization.rule<'role>,
+) =>
+  switch pluginStructure->Option.flatMap(s => Plugin_Structure.admissionDoorRuleOf(s, component)) {
+  | Some(rule) => Some(rule)
+  | None => inboundDoorPermission(commandSchema, authorizationOf)
+  }
+
 /**
 The aggregate an outbound slice's command goes to, when its `targetName` names one
 `publishToAggregates` holds. Chosen by name, never as an `option` of the Output: an
@@ -935,7 +948,12 @@ module Make = (
             registerResolver(
               ~fieldName,
               ~externalInputSchema=ITS.Spec.externalInputSchema->S.castToUnknown,
-              ~permission=?inboundDoorPermission(ITS.Spec.commandSchema, ITS.Spec.authorizationOf),
+              ~permission=?doorPermissionIn(
+                pluginStructure,
+                ~component=ITS.Spec.name,
+                ITS.Spec.commandSchema,
+                ITS.Spec.authorizationOf,
+              ),
             )
           | _ => ()
           }
@@ -1276,7 +1294,9 @@ module Make = (
         ->Array.map((module(ITS: InboundTranslationSlice.T)) => {
           let fieldName = Api_Naming.sliceMutationField(~plugin=name, ~slice=ITS.Spec.name)
           let fieldPermissions = Dict.make()
-          inboundDoorPermission(
+          doorPermissionIn(
+            pluginStructure,
+            ~component=ITS.Spec.name,
             ITS.Spec.commandSchema,
             ITS.Spec.authorizationOf,
           )->Option.forEach(rule => fieldPermissions->Dict.set(fieldName, rule))
@@ -1314,7 +1334,10 @@ module Make = (
           returnTypeName: qn.returnTypeName,
           stateSchema: V.Spec.stateSchema->Reventless.DcbTag.toUnknownSchema,
           authorization: None,
-          permission: V.Spec.authorization->Reventless.Authorization.named,
+          // The view listing the invitations is gated by the plugin's table.
+          permission: pluginStructure
+          ->Option.flatMap(s => Plugin_Structure.admissionDoorRuleOf(s, V.Spec.name))
+          ->Option.getOr(V.Spec.authorization->Reventless.Authorization.named),
           systemCallable: systemCallableComponents->Array.includes(V.Spec.name),
           includeIdParam: qn.includeIdParam,
           connectionSpec: true,

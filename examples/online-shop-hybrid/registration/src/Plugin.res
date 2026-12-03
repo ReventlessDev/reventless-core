@@ -9,6 +9,8 @@ module CompleteRegistration_Translation = ReventlessRegistration.CompleteRegistr
 module ContactAddressId = ReventlessRegistration.ContactAddressId
 module CreateRegisteredPrincipal = ReventlessRegistration.CreateRegisteredPrincipal
 module CreateRegisteredPrincipal_Translation = ReventlessRegistration.CreateRegisteredPrincipal_Translation
+module Invitations = ReventlessRegistration.Invitations
+module Invitations_Projection = ReventlessRegistration.Invitations_Projection
 module Invite = ReventlessRegistration.Invite
 module Invite_Translation = {
   include ReventlessRegistration.Invite_Translation.Make(Admission)
@@ -26,12 +28,22 @@ module Registrations_Decision = {
   include ReventlessRegistration.Registrations_Decision.Make(Admission)
   let moduleUrl = packagedModuleUrl ++ "#Registrations_Decision"
 }
+module ResendInvitation = ReventlessRegistration.ResendInvitation
+module ResendInvitation_Translation = {
+  include ReventlessRegistration.ResendInvitation_Translation.Make(Admission)
+  let moduleUrl = packagedModuleUrl ++ "#ResendInvitation_Translation"
+}
 module SendRegistrationChallenge = ReventlessRegistration.SendRegistrationChallenge
 module SendRegistrationChallenge_Translation = ReventlessRegistration.SendRegistrationChallenge_Translation
 module SignUp = ReventlessRegistration.SignUp
 module SignUp_Translation = {
   include ReventlessRegistration.SignUp_Translation.Make(Admission)
   let moduleUrl = packagedModuleUrl ++ "#SignUp_Translation"
+}
+module WithdrawInvitation = ReventlessRegistration.WithdrawInvitation
+module WithdrawInvitation_Translation = {
+  include ReventlessRegistration.WithdrawInvitation_Translation.Make(Admission)
+  let moduleUrl = packagedModuleUrl ++ "#WithdrawInvitation_Translation"
 }
 
 let dcbSliceSchemas: array<Reventless.DcbTag.sliceSchemas> = [
@@ -60,6 +72,10 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
   module RegistrationsSlice = Platform.StateChangeSlice.Make(Registrations, Registrations_Decision)
 
   // StateViewSliceStreams
+  module InvitationsStreamSlice = Platform.StateViewSliceStream.Make(
+    Invitations,
+    Invitations_Projection,
+  )
   module RegistrationWindowsStreamSlice = Platform.StateViewSliceStream.Make(
     RegistrationWindows,
     RegistrationWindows_Projection,
@@ -81,11 +97,19 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     CompleteRegistration_Translation,
   )
   module InviteSlice = Platform.InboundTranslationSlice.Make(Invite, Invite_Translation)
+  module ResendInvitationSlice = Platform.InboundTranslationSlice.Make(
+    ResendInvitation,
+    ResendInvitation_Translation,
+  )
   module SignUpSlice = Platform.InboundTranslationSlice.Make(SignUp, SignUp_Translation)
+  module WithdrawInvitationSlice = Platform.InboundTranslationSlice.Make(
+    WithdrawInvitation,
+    WithdrawInvitation_Translation,
+  )
 
   let pluginStructure = Platform.Plugin.makePluginDefinition(
     ~name="Registration",
-    ~stateViewSlices=[module(RegistrationWindowsStreamSlice)],
+    ~stateViewSlices=[module(InvitationsStreamSlice), module(RegistrationWindowsStreamSlice)],
     ~stateChangeSlices=[module(RegistrationPolicySlice), module(RegistrationsSlice)],
     ~outboundTranslationSlices=[
       module(CreateRegisteredPrincipalSlice),
@@ -94,28 +118,36 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     ~inboundTranslationSlices=[
       module(CompleteRegistrationSlice),
       module(InviteSlice),
+      module(ResendInvitationSlice),
       module(SignUpSlice),
+      module(WithdrawInvitationSlice),
     ],
     ~componentChapters=Dict.fromArray([
       ("CompleteRegistration", "Registration"),
       ("CreateRegisteredPrincipal", "Registration"),
+      ("Invitations", "Registration"),
       ("Invite", "Registration"),
       ("RegistrationPolicy", "Registration"),
       ("RegistrationWindows", "Registration"),
       ("Registrations", "Registration"),
+      ("ResendInvitation", "Registration"),
       ("SendRegistrationChallenge", "Registration"),
       ("SignUp", "Registration"),
+      ("WithdrawInvitation", "Registration"),
     ]),
     ~lifecycleModel=LifecycleModel.model,
     ~identities=[ContactAddressId.key],
     ~admission=Admission.table,
     ~admissionDoors=[
       (CompleteRegistration.name, CompleteRegistration.admissionDoor),
+      (Invitations.name, Invitations.admissionDoor),
       (Invite.name, Invite.admissionDoor),
       (RegistrationPolicy.name, RegistrationPolicy.admissionDoor),
       (RegistrationWindows.name, RegistrationWindows.admissionDoor),
+      (ResendInvitation.name, ResendInvitation.admissionDoor),
       (SendRegistrationChallenge.name, SendRegistrationChallenge.admissionDoor),
       (SignUp.name, SignUp.admissionDoor),
+      (WithdrawInvitation.name, WithdrawInvitation.admissionDoor),
     ],
   )
 
@@ -124,7 +156,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ~name="Registration",
       ~heartbeatInterval=5,
       ~stateChangeSlices=[module(RegistrationPolicySlice), module(RegistrationsSlice)],
-      ~stateViewSlices=[module(RegistrationWindowsStreamSlice)],
+      ~stateViewSlices=[module(InvitationsStreamSlice), module(RegistrationWindowsStreamSlice)],
       ~outboundTranslationSlices=[
         module(CreateRegisteredPrincipalSlice),
         module(SendRegistrationChallengeSlice),
@@ -132,7 +164,9 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ~inboundTranslationSlices=[
         module(CompleteRegistrationSlice),
         module(InviteSlice),
+        module(ResendInvitationSlice),
         module(SignUpSlice),
+        module(WithdrawInvitationSlice),
       ],
       ~pluginStructure,
       ~uiFragments=?uiBundleUrl->Option.map(url =>

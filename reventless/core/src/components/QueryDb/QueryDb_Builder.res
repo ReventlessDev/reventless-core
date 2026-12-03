@@ -50,7 +50,11 @@ module Make = (
       ~subIdField,
       ~idResolverConfigs=Spec.config.idResolvers,
       ~idsResolverConfigs=Spec.config.idsResolvers,
-      ~authorization=Spec.authorization->Reventless.Authorization.named,
+      // The plugin being built, where its table gates this view (the one listing
+      // the invitations); else the spec's rule.
+      ~authorization=Plugin_Helpers.currentStructureRef.contents
+      ->Option.flatMap(s => Plugin_Structure.admissionDoorRuleOf(s, Spec.name))
+      ->Option.getOr(Spec.authorization->Reventless.Authorization.named),
       ~opts,
     )
 

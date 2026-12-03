@@ -26,6 +26,14 @@ function mayInvite(table, inviter, role) {
   }
 }
 
+function mayGrant(table, inviter) {
+  if (Identity$Reventless.hasGroup(inviter, Role$Reventless.adminGroup())) {
+    return Admission$Reventless.invitable(table);
+  } else {
+    return Admission$Reventless.invitable(table).filter(r => mayInvite(table, inviter, r));
+  }
+}
+
 function Make(App) {
   let translate = async (input, capabilities, caller) => {
     let roles = input.roles.map(prim => prim.trim()).filter(r => r !== "").map(prim => prim);
@@ -97,6 +105,7 @@ export {
   noRole,
   mayNotGrant,
   mayInvite,
+  mayGrant,
   Make,
   moduleUrl,
 }

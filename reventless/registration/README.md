@@ -32,6 +32,8 @@ dependencies. The generator composes the slices as the plugin's own, under the
 | `RegistrationWindows` | StateViewStream, anonymous | Which self-service roles are open now |
 | `SignUp` | Inbound, anonymous | Starts a registration for a role |
 | `Invite` | Inbound, signed in | Starts an invitation for the roles the table lets the inviter grant ([Inviting someone](#inviting-someone)) |
+| `ResendInvitation` | Inbound, signed in | Sends an invitation's code again, by the invitation's id |
+| `WithdrawInvitation` | Inbound, signed in | Takes an invitation back while nobody has proved the address |
 | `CompleteRegistration` | Inbound, anonymous | Takes the proof and the password; the password goes to the stash, never to the log |
 | `SendRegistrationChallenge` | Outbound, `Messaging` | Sends the code, or tells a registered address someone tried |
 | `CreateRegisteredPrincipal` | Outbound, `Stash` + `IdentityProvider` | Makes the account once the proof is accepted |
@@ -141,9 +143,20 @@ signed in and is owed it. The ledger checks the table again (`NotByInvitation`,
 `NoRoleToGrant`), records nothing for an address that already holds an account, and does
 not take over a claim that still holds.
 
-A table that declares no role by invitation leaves the door in place with nothing it may
-grant: every invitation is refused. Resending a code (`ReissueRegistrationChallenge`) and
-taking an invitation back (`WithdrawRegistration`) are ledger commands with no door yet.
+The platform gates the three doors an inviter uses by the table, not by their specs: only
+a person in a group that may invite reaches them, and anyone else is refused as for any
+door they may not use. A table that declares no role by invitation leaves the doors in
+place, shut. The platform also tells the shell, in the `selfRegistration` entry of its
+configuration, under `invite`: the door's mutation, the groups one may invite to (the
+choices), the groups that invite (who is offered the form), and the resend and withdraw
+mutations.
+
+`ResendInvitation` and `WithdrawInvitation` name an invitation by its id, the address's
+fingerprint, so nobody types the address again. They carry the roles the caller may grant
+(every role by invitation for an administrator), and the ledger acts only on an invitation
+granting one of them: `NotAnInvitation` where nothing or a visitor claimed the address,
+`MayNotGrantItsRoles`, `AlreadyJoined` once the address is proved, and, for a resend,
+`ResendTooSoon` within a minute of the last code.
 
 ## Testing the slices against your table
 
@@ -159,6 +172,9 @@ module Windows = RegistrationWindows_Conformance_GWT.Make(Admission)
 module SignUpDoor = SignUp_Conformance_GWT.Make(Admission)
 module CompletionDoor = CompleteRegistration_Conformance_GWT.Make(Admission)
 module InvitationDoor = Invite_Conformance_GWT.Make(Admission)
+module ResendDoor = ResendInvitation_Conformance_GWT.Make(Admission)
+module WithdrawDoor = WithdrawInvitation_Conformance_GWT.Make(Admission)
+module InvitationsList = Invitations_Conformance_GWT.Make(Admission)
 module Mail = SendRegistrationChallenge_Conformance_GWT.Make(Admission)
 module Account = CreateRegisteredPrincipal_Conformance_GWT.Make(Admission)
 ```
@@ -171,5 +187,7 @@ commands take part in your plugin's lifecycle model. The example host in this re
 `examples/online-shop-hybrid/registration`, runs them under its own table and under one that
 admits staff by invitation.
 
-The visitors' doors admit anonymous callers, which only the local platform does today, so a
-plugin listing these slices is hosted by the local platform only.
+Where the doors run: on the local platform, all of them on its one GraphQL server. On AWS
+the visitors' doors (`SignUp`, `CompleteRegistration`) are on the plugin's narrow API, which
+needs no sign-in and is deployed only with its guards; the doors an inviter uses stay on the
+plugin's own API, with its other commands.

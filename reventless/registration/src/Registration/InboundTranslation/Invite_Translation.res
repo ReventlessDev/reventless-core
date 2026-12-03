@@ -16,6 +16,14 @@ let mayInvite = (table, inviter: Reventless.Identity.t, role) =>
   | SelfService | Provisioned => false
   }
 
+/** The roles `inviter` may invite to under the table: every role declared by
+    invitation for an administrator, else those one of their roles may invite
+    to. What a resend or a withdrawal they send may act on. */
+let mayGrant = (table, inviter: Reventless.Identity.t): array<Reventless.Role.name> =>
+  inviter->Reventless.Identity.hasGroup(Reventless.Role.adminGroup())
+    ? Reventless.Admission.invitable(table)
+    : Reventless.Admission.invitable(table)->Array.filter(r => mayInvite(table, inviter, r))
+
 /** The door over the app's table, which says who may invite as what. */
 module Make = (App: Reventless.Admission.Declaration) => {
   module Spec = Spec

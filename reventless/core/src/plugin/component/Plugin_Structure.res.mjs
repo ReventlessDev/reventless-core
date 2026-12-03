@@ -722,6 +722,40 @@ function inboundDoorPermission(commandSchema, authorizationOf) {
   return Authorization$Reventless.anyOf(DcbTag$Reventless.extractAllVariantNames(commandSchema).map(authorizationOf));
 }
 
+function admissionDoorRule(admission, admissionDoors, component) {
+  let match = admissionDoors.find(param => param[0] === component);
+  if (admission === undefined) {
+    return;
+  }
+  if (match === undefined) {
+    return;
+  }
+  switch (match[1]) {
+    case "invite" :
+    case "resend" :
+    case "withdraw" :
+    case "invitations" :
+      break;
+    default:
+      return;
+  }
+  let roles = Admission$Reventless.inviters(admission);
+  return roles.length !== 0 ? ({
+      TAG: "AllowRoles",
+      _0: roles
+    }) : "DenyAll";
+}
+
+function admissionDoorRuleOf(structure, component) {
+  let match = Stdlib_Option.map(structure.admission, Admission$Reventless.fromDefs);
+  let tmp;
+  tmp = match !== undefined && match.TAG === "Ok" ? match._0 : undefined;
+  return admissionDoorRule(tmp, Stdlib_Array.filterMap(Stdlib_Option.getOr(structure.admissionDoors, []), d => Stdlib_Option.map(Admission$Reventless.doorOfName(d.part), door => [
+    d.component,
+    door
+  ])), component);
+}
+
 function annotateArgTypes(schema, argTypes) {
   Stdlib_Option.forEach(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(schema), o => o["properties"]), Stdlib_JSON.Decode.object), props => {
     Object.entries(props).forEach(param => {
@@ -1325,8 +1359,8 @@ function make(name, aggregatesOpt, readModelsOpt, stateViewSlicesOpt, stateChang
       }),
       idField: Stdlib_Option.map(keyField, param => param[0]),
       idFieldSource: Stdlib_Option.map(keyField, param => param[1]),
-      requiredAccess: accessKeysFor(Authorization$Reventless.named(SVS.Spec.authorization)),
-      requiredRoles: rolesFor(Authorization$Reventless.named(SVS.Spec.authorization))
+      requiredAccess: accessKeysFor(Stdlib_Option.getOr(admissionDoorRule(admission, admissionDoors, SVS.Spec.name), Authorization$Reventless.named(SVS.Spec.authorization))),
+      requiredRoles: rolesFor(Stdlib_Option.getOr(admissionDoorRule(admission, admissionDoors, SVS.Spec.name), Authorization$Reventless.named(SVS.Spec.authorization)))
     };
   });
   let dcbSliceSchemas = stateChangeSlices.map(SCS => ({
@@ -1468,7 +1502,7 @@ function make(name, aggregatesOpt, readModelsOpt, stateViewSlicesOpt, stateChang
     targetName: ITS.Spec.targetName,
     externalSystem: ITS.Spec.externalSystem,
     chapter: componentChapters[ITS.Spec.name],
-    requiredRoles: nonEmpty(Array.from(new Set(DcbTag$Reventless.extractAllVariantNames(ITS.Spec.commandSchema).map(name => Authorization$Reventless.named(ITS.Spec.authorizationOf(name))).flatMap(Authorization$Reventless.rolesOf).map(role => role)).values()))
+    requiredRoles: nonEmpty(Array.from(new Set(DcbTag$Reventless.extractAllVariantNames(ITS.Spec.commandSchema).map(name => Authorization$Reventless.named(ITS.Spec.authorizationOf(name))).concat(Stdlib_Option.mapOr(admissionDoorRule(admission, admissionDoors, ITS.Spec.name), [], r => [r])).flatMap(Authorization$Reventless.rolesOf).map(role => role)).values()))
   }));
   let tableFailures = [];
   let tableWarnings = [];
@@ -1785,6 +1819,8 @@ export {
   syntheticCommand,
   constructorPermissions,
   inboundDoorPermission,
+  admissionDoorRule,
+  admissionDoorRuleOf,
   annotateArgTypes,
   toCommandDef,
   extractCommandDefs,

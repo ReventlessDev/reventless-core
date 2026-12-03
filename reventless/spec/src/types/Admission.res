@@ -36,7 +36,8 @@ module type Declaration = {
 /**
 The part a slice plays in admission, declared on its spec as
 `let admissionDoor = Reventless.Admission.Start`: the inbound doors that start,
-complete and invite, the one view (`OpenRoles`) that tells a visitor which
+complete and invite, the two an inviter resends and withdraws an invitation
+through, the view that lists the invitations (`Invitations`), the one view (`OpenRoles`) that tells a visitor which
 self-service roles are open right now, and the decision (`Policy`) an
 administrator opens and closes a role with: one command whose name starts with
 `Open`, one whose name starts with `Close`, and the outbound slice (`Mail`) that
@@ -49,12 +50,15 @@ type door =
   | @as("start") Start
   | @as("complete") Complete
   | @as("invite") Invite
+  | @as("resend") Resend
+  | @as("withdraw") Withdraw
+  | @as("invitations") Invitations
   | @as("openRoles") OpenRoles
   | @as("policy") Policy
   | @as("mail") Mail
 
 /** Every door, in declaration order: what `doorOfName` reads against. */
-let doors = [Start, Complete, Invite, OpenRoles, Policy, Mail]
+let doors = [Start, Complete, Invite, Resend, Withdraw, Invitations, OpenRoles, Policy, Mail]
 
 /** The door's word, as a marked door's `part` carries it. */
 let doorName = (door: door): string => (door :> string)
@@ -129,6 +133,27 @@ let selfService = (table: t): array<Role.name> =>
     switch e.strategy {
     | SelfService => Some(e.role)
     | Invitation(_) | Provisioned => None
+    }
+  )
+
+/** The roles someone may be invited to, in declaration order: what an invitation's
+    form offers as its choices. */
+let invitable = (table: t): array<Role.name> =>
+  table->Array.filterMap(e =>
+    switch e.strategy {
+    | Invitation(_) => Some(e.role)
+    | SelfService | Provisioned => None
+    }
+  )
+
+/** Every role that may invite to some role, once each, in the order the table
+    first names them: who is offered an invitation's form. */
+let inviters = (table: t): array<Role.name> =>
+  table->Array.reduce([], (seen, e) =>
+    switch e.strategy {
+    | Invitation({by}) =>
+      by->Array.reduce(seen, (acc, r) => acc->Array.includes(r) ? acc : [...acc, r])
+    | SelfService | Provisioned => seen
     }
   )
 

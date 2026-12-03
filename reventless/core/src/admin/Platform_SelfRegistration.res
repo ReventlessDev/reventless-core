@@ -9,6 +9,20 @@ let configKey = "selfRegistration"
 
 type policy = {@as("open") open_: string, close: string}
 
+/** What a shell needs to offer an invitation: the door's mutation, the groups
+    of the roles one may invite to (its choices), and the groups that invite (who
+    is offered it); and, where the plugin marks them, the doors to resend and to
+    withdraw one. */
+type invite = {
+  mutation: string,
+  roles: array<string>,
+  by: array<string>,
+  resend?: string,
+  withdraw?: string,
+  /** The list query of the view of the invitations. */
+  list?: string,
+}
+
 type config = {
   start: string,
   complete: string,
@@ -25,6 +39,8 @@ type config = {
   /** The query reading, by id, how many requests visitors made to the doors and
       views of the plugin that starts a registration (`Reventless.VisitorRequestCount`). */
   counts?: string,
+  /** Where a plugin marks the door that invites and its table invites to a role. */
+  invite?: invite,
 }
 
 let marked = (
@@ -46,10 +62,11 @@ let doorField = (
     Api_Naming.sliceMutationField(~plugin, ~slice=d.component)
   )
 
-let openRolesField = (structures: array<(string, Reventless.Plugin.pluginStructure)>): option<
-  string,
-> =>
-  marked(structures, OpenRoles)->Option.map(((plugin, d)) =>
+let viewField = (
+  structures: array<(string, Reventless.Plugin.pluginStructure)>,
+  part: Reventless.Admission.door,
+): option<string> =>
+  marked(structures, part)->Option.map(((plugin, d)) =>
     // The view's own published field, so a `@plural` on it is honored.
     structures
     ->Array.findMap(((p, s)) => p == plugin ? Some(s) : None)
@@ -59,6 +76,8 @@ let openRolesField = (structures: array<(string, Reventless.Plugin.pluginStructu
       v => v.queryField,
     )
   )
+
+let openRolesField = structures => viewField(structures, OpenRoles)
 
 let selfServiceGroups = (structures: array<(string, Reventless.Plugin.pluginStructure)>) =>
   structures->Array.flatMap(((_, s)) =>
@@ -99,6 +118,33 @@ let countsField = (structures: array<(string, Reventless.Plugin.pluginStructure)
     ).listFieldName ++ "ByIds"
   )
 
+/** The invitation's settings: the plugin that marks the door that invites, read
+    against its own table. None where no plugin marks it, or its table invites to
+    no role, so the form is offered to nobody. */
+let inviteOf = (structures: array<(string, Reventless.Plugin.pluginStructure)>): option<invite> =>
+  marked(structures, Invite)->Option.flatMap(((plugin, d)) =>
+    structures
+    ->Array.findMap(((p, s)) => p == plugin ? Some(s) : None)
+    ->Option.flatMap(s =>
+      switch s.admission->Option.map(Reventless.Admission.fromDefs) {
+      | Some(Ok(table)) =>
+        switch Reventless.Admission.invitable(table) {
+        | [] => None
+        | invitable =>
+          Some({
+            mutation: Api_Naming.sliceMutationField(~plugin, ~slice=d.component),
+            roles: invitable->Array.map(Reventless.Role.groupOf),
+            by: table->Reventless.Admission.inviters->Array.map(Reventless.Role.groupOf),
+            resend: ?doorField(structures, Resend),
+            withdraw: ?doorField(structures, Withdraw),
+            list: ?viewField(structures, Invitations),
+          })
+        }
+      | Some(Error(_)) | None => None
+      }
+    )
+  )
+
 /** The configuration, where a deployment has a door that starts and one that
     completes a registration, on a platform whose self-service roles start
     `initially`. */
@@ -116,6 +162,7 @@ let fromStructures = (
       initially: Reventless.Admission.initiallyName(initially),
       policy: ?policyFields(structures),
       counts: ?countsField(structures),
+      invite: ?inviteOf(structures),
     })
   | _ => None
   }
@@ -140,6 +187,25 @@ let toJson = (c: config): JSON.t => {
     )
   )
   c.counts->Option.forEach(q => entries->Dict.set("counts", JSON.Encode.string(q)))
+  c.invite->Option.forEach(i =>
+    entries->Dict.set(
+      "invite",
+      JSON.Encode.object(
+        Dict.fromArray(
+          [
+            ("mutation", JSON.Encode.string(i.mutation)),
+            ("roles", i.roles->Array.map(JSON.Encode.string)->JSON.Encode.array),
+            ("by", i.by->Array.map(JSON.Encode.string)->JSON.Encode.array),
+            ...[
+              ("resend", i.resend),
+              ("withdraw", i.withdraw),
+              ("list", i.list),
+            ]->Array.filterMap(((k, v)) => v->Option.map(m => (k, JSON.Encode.string(m)))),
+          ],
+        ),
+      ),
+    )
+  )
   JSON.Encode.object(entries)
 }
 

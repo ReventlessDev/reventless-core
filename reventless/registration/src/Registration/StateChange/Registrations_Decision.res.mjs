@@ -229,6 +229,33 @@ function refusalReason(r) {
   }
 }
 
+function inviterRefusal(state, mayGrant) {
+  let match = state.stage;
+  if (mayGrant === undefined) {
+    return;
+  }
+  if (typeof match !== "object") {
+    switch (match) {
+      case "Unclaimed" :
+        return "NotAnInvitation";
+      case "Verified" :
+      case "Completed" :
+        return "AlreadyJoined";
+    }
+  } else {
+    let match$1 = match._0;
+    if (match$1.invitedBy !== undefined) {
+      if (match$1.roles.some(r => mayGrant.some(g => g === r))) {
+        return;
+      } else {
+        return "MayNotGrantItsRoles";
+      }
+    } else {
+      return "NotAnInvitation";
+    }
+  }
+}
+
 function Make(App) {
   let decide = (state, command) => {
     switch (command.TAG) {
@@ -246,14 +273,59 @@ function Make(App) {
         }
         let roles = [role];
         let p = state.stage;
-        if (typeof p === "object") {
-          if (hasLapsed(p._0, requestedAt)) {
+        if (typeof p !== "object") {
+          switch (p) {
+            case "Unclaimed" :
+              return {
+                TAG: "Ok",
+                _0: [{
+                    TAG: "RegistrationRequested",
+                    emailId: emailId,
+                    email: {
+                      TAG: "Value",
+                      _0: email
+                    },
+                    roles: roles,
+                    requestedAt: requestedAt,
+                    language: language
+                  }]
+              };
+            case "Verified" :
+              return {
+                TAG: "Ok",
+                _0: []
+              };
+            case "Completed" :
+              let last = state.lastNoticeAt;
+              if (last !== undefined && ContactVerification_Guards$ReventlessRegistration.elapsedSeconds(last, requestedAt) < 3600) {
+                return {
+                  TAG: "Ok",
+                  _0: []
+                };
+              }
+              return {
+                TAG: "Ok",
+                _0: [{
+                    TAG: "RegistrationAttemptedOnTakenAddress",
+                    emailId: emailId,
+                    email: {
+                      TAG: "Value",
+                      _0: email
+                    },
+                    attemptedAt: requestedAt
+                  }]
+              };
+          }
+        } else {
+          let p$1 = p._0;
+          if (hasLapsed(p$1, requestedAt)) {
             return {
               TAG: "Ok",
               _0: [
                 {
                   TAG: "RegistrationExpired",
-                  emailId: emailId
+                  emailId: emailId,
+                  invitedBy: p$1.invitedBy
                 },
                 {
                   TAG: "RegistrationRequested",
@@ -275,64 +347,22 @@ function Make(App) {
             };
           }
         }
-        switch (p) {
-          case "Unclaimed" :
-            return {
-              TAG: "Ok",
-              _0: [{
-                  TAG: "RegistrationRequested",
-                  emailId: emailId,
-                  email: {
-                    TAG: "Value",
-                    _0: email
-                  },
-                  roles: roles,
-                  requestedAt: requestedAt,
-                  language: language
-                }]
-            };
-          case "Verified" :
-            return {
-              TAG: "Ok",
-              _0: []
-            };
-          case "Completed" :
-            let last = state.lastNoticeAt;
-            if (last !== undefined && ContactVerification_Guards$ReventlessRegistration.elapsedSeconds(last, requestedAt) < 3600) {
-              return {
-                TAG: "Ok",
-                _0: []
-              };
-            }
-            return {
-              TAG: "Ok",
-              _0: [{
-                  TAG: "RegistrationAttemptedOnTakenAddress",
-                  emailId: emailId,
-                  email: {
-                    TAG: "Value",
-                    _0: email
-                  },
-                  attemptedAt: requestedAt
-                }]
-            };
-        }
         break;
       case "IssueRegistrationChallenge" :
         let issuedAt = command.issuedAt;
         let emailId$1 = command.emailId;
-        let p$1 = state.stage;
-        if (typeof p$1 !== "object") {
+        let p$2 = state.stage;
+        if (typeof p$2 !== "object") {
           return {
             TAG: "Ok",
             _0: []
           };
         }
-        let p$2 = p$1._0;
+        let p$3 = p$2._0;
         let match = ContactVerification_Guards$ReventlessRegistration.onIssueRequested({
           TAG: "ByEmail",
           _0: ContactAddressId$ReventlessRegistration.toString(emailId$1)
-        }, p$2.challenge, issuedAt, RegistrationChallenge$ReventlessRegistration.policyFor(RegistrationChallenge$ReventlessRegistration.purposeOf(p$2.invitedBy)));
+        }, p$3.challenge, issuedAt, RegistrationChallenge$ReventlessRegistration.policyFor(RegistrationChallenge$ReventlessRegistration.purposeOf(p$3.invitedBy)));
         if (match === "Issue") {
           return {
             TAG: "Ok",
@@ -354,38 +384,39 @@ function Make(App) {
       case "SubmitRegistrationProof" :
         let proofHash = command.proofHash;
         let emailId$2 = command.emailId;
-        let p$3 = state.stage;
-        if (typeof p$3 !== "object") {
+        let p$4 = state.stage;
+        if (typeof p$4 !== "object") {
           return {
             TAG: "Ok",
             _0: []
           };
         }
-        let p$4 = p$3._0;
-        let c = p$4.challenge;
+        let p$5 = p$4._0;
+        let c = p$5.challenge;
         if (c === undefined) {
           return {
             TAG: "Ok",
             _0: []
           };
         }
-        let held = p$4.proofHash;
+        let held = p$5.proofHash;
         if (held === undefined) {
           return {
             TAG: "Ok",
             _0: []
           };
         }
-        let reason = ContactVerification_Guards$ReventlessRegistration.onProofPresented(c, undefined, proofHash === held, command.presentedAt, RegistrationChallenge$ReventlessRegistration.policyFor(RegistrationChallenge$ReventlessRegistration.purposeOf(p$4.invitedBy)));
+        let reason = ContactVerification_Guards$ReventlessRegistration.onProofPresented(c, undefined, proofHash === held, command.presentedAt, RegistrationChallenge$ReventlessRegistration.policyFor(RegistrationChallenge$ReventlessRegistration.purposeOf(p$5.invitedBy)));
         if (typeof reason !== "object") {
           return {
             TAG: "Ok",
             _0: [{
                 TAG: "RegistrationProofAccepted",
                 emailId: emailId$2,
-                email: p$4.email,
-                roles: p$4.roles,
-                proofHash: proofHash
+                email: p$5.email,
+                roles: p$5.roles,
+                proofHash: proofHash,
+                invitedBy: p$5.invitedBy
               }]
           };
         } else {
@@ -457,15 +488,31 @@ function Make(App) {
           invitedAt: requestedAt$1,
           language: invited_5
         };
-        let p$5 = state.stage;
-        if (typeof p$5 === "object") {
-          if (hasLapsed(p$5._0, requestedAt$1)) {
+        let p$6 = state.stage;
+        if (typeof p$6 !== "object") {
+          switch (p$6) {
+            case "Unclaimed" :
+              return {
+                TAG: "Ok",
+                _0: [invited]
+              };
+            case "Verified" :
+            case "Completed" :
+              return {
+                TAG: "Ok",
+                _0: []
+              };
+          }
+        } else {
+          let p$7 = p$6._0;
+          if (hasLapsed(p$7, requestedAt$1)) {
             return {
               TAG: "Ok",
               _0: [
                 {
                   TAG: "RegistrationExpired",
-                  emailId: emailId$3
+                  emailId: emailId$3,
+                  invitedBy: p$7.invitedBy
                 },
                 invited
               ]
@@ -477,42 +524,42 @@ function Make(App) {
             };
           }
         }
-        switch (p$5) {
-          case "Unclaimed" :
-            return {
-              TAG: "Ok",
-              _0: [invited]
-            };
-          case "Verified" :
-          case "Completed" :
-            return {
-              TAG: "Ok",
-              _0: []
-            };
-        }
       case "ReissueRegistrationChallenge" :
+        let mayGrant = command.mayGrant;
         let requestedAt$2 = command.requestedAt;
-        let p$6 = state.stage;
-        if (typeof p$6 !== "object") {
+        let match$2 = inviterRefusal(state, mayGrant);
+        let match$3 = state.stage;
+        if (match$2 !== undefined) {
+          return {
+            TAG: "Error",
+            _0: match$2
+          };
+        }
+        if (typeof match$3 !== "object") {
           return {
             TAG: "Ok",
             _0: []
           };
         }
-        let p$7 = p$6._0;
-        let c$1 = p$7.challenge;
+        let p$8 = match$3._0;
+        let c$1 = p$8.challenge;
         if (c$1 !== undefined) {
-          if (ContactVerification_Guards$ReventlessRegistration.elapsedSeconds(c$1.issuedAt, requestedAt$2) >= RegistrationChallenge$ReventlessRegistration.policyFor(RegistrationChallenge$ReventlessRegistration.purposeOf(p$7.invitedBy)).resendCooldown) {
+          if (ContactVerification_Guards$ReventlessRegistration.elapsedSeconds(c$1.issuedAt, requestedAt$2) >= RegistrationChallenge$ReventlessRegistration.policyFor(RegistrationChallenge$ReventlessRegistration.purposeOf(p$8.invitedBy)).resendCooldown) {
             return {
               TAG: "Ok",
               _0: [{
                   TAG: "RegistrationChallengeReissued",
                   emailId: command.emailId,
-                  email: p$7.email,
+                  email: p$8.email,
                   reissuedAt: requestedAt$2,
-                  invitedBy: p$7.invitedBy,
-                  language: p$7.language
+                  invitedBy: p$8.invitedBy,
+                  language: p$8.language
                 }]
+            };
+          } else if (Stdlib_Option.isSome(mayGrant)) {
+            return {
+              TAG: "Error",
+              _0: "ResendTooSoon"
             };
           } else {
             return {
@@ -520,6 +567,11 @@ function Make(App) {
               _0: []
             };
           }
+        } else if (Stdlib_Option.isSome(mayGrant)) {
+          return {
+            TAG: "Error",
+            _0: "ResendTooSoon"
+          };
         } else {
           return {
             TAG: "Ok",
@@ -527,8 +579,14 @@ function Make(App) {
           };
         }
       case "WithdrawRegistration" :
-        let match$2 = state.stage;
-        if (typeof match$2 !== "object") {
+        let match$4 = inviterRefusal(state, command.mayGrant);
+        let match$5 = state.stage;
+        if (match$4 !== undefined) {
+          return {
+            TAG: "Error",
+            _0: match$4
+          };
+        } else if (typeof match$5 !== "object") {
           return {
             TAG: "Ok",
             _0: []
@@ -539,14 +597,15 @@ function Make(App) {
             _0: [{
                 TAG: "RegistrationWithdrawn",
                 emailId: command.emailId,
-                withdrawnAt: command.withdrawnAt
+                withdrawnAt: command.withdrawnAt,
+                invitedBy: match$5._0.invitedBy
               }]
           };
         }
       case "ReleaseRegistration" :
-        let match$3 = state.stage;
-        if (typeof match$3 !== "object") {
-          if (match$3 === "Completed") {
+        let match$6 = state.stage;
+        if (typeof match$6 !== "object") {
+          if (match$6 === "Completed") {
             return {
               TAG: "Ok",
               _0: [{
@@ -602,6 +661,7 @@ export {
   isByInvitation,
   hasLapsed,
   refusalReason,
+  inviterRefusal,
   Make,
   moduleUrl,
 }

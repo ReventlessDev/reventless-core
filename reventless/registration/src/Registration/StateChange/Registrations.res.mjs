@@ -30,7 +30,8 @@ let consumedEventSchema = Sury.union([
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationExpired",
-    emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema))
+    emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
+    invitedBy: s.m(Sury.$option(Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationInvited",
@@ -52,7 +53,8 @@ let consumedEventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "RegistrationWithdrawn",
     emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
-    withdrawnAt: s.m(DateTime$Reventless.schema)
+    withdrawnAt: s.m(DateTime$Reventless.schema),
+    invitedBy: s.m(Sury.$option(Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationAttemptedOnTakenAddress",
@@ -73,7 +75,8 @@ let consumedEventSchema = Sury.union([
     emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
     email: s.m(Pii$Reventless.marked("emailId", undefined, Email$Reventless.schema)),
     roles: s.m(Sury.array(Sury.string)),
-    proofHash: s.m(Sury.string)
+    proofHash: s.m(Sury.string),
+    invitedBy: s.m(Sury.$option(Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationProofRefused",
@@ -131,12 +134,14 @@ let commandSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "ReissueRegistrationChallenge",
     emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
-    requestedAt: s.m(DateTime$Reventless.schema)
+    requestedAt: s.m(DateTime$Reventless.schema),
+    mayGrant: s.m(Sury.$option(Sury.array(Role$Reventless.nameSchema)))
   })),
   Sury.$schema(s => ({
     TAG: "WithdrawRegistration",
     emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
-    withdrawnAt: s.m(DateTime$Reventless.schema)
+    withdrawnAt: s.m(DateTime$Reventless.schema),
+    mayGrant: s.m(Sury.$option(Sury.array(Role$Reventless.nameSchema)))
   })),
   Sury.$schema(s => ({
     TAG: "ReleaseRegistration",
@@ -150,7 +155,11 @@ let errorSchema = Sury.union([
     TAG: "NotByInvitation",
     role: s.m(Sury.string)
   })),
-  Sury.literal("NoRoleToGrant")
+  Sury.literal("NoRoleToGrant"),
+  Sury.literal("NotAnInvitation"),
+  Sury.literal("MayNotGrantItsRoles"),
+  Sury.literal("AlreadyJoined"),
+  Sury.literal("ResendTooSoon")
 ]);
 
 let eventSchema = Sury.union([
@@ -164,7 +173,8 @@ let eventSchema = Sury.union([
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationExpired",
-    emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema))
+    emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
+    invitedBy: s.m(Sury.$option(Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationInvited",
@@ -186,7 +196,8 @@ let eventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "RegistrationWithdrawn",
     emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
-    withdrawnAt: s.m(DateTime$Reventless.schema)
+    withdrawnAt: s.m(DateTime$Reventless.schema),
+    invitedBy: s.m(Sury.$option(Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationAttemptedOnTakenAddress",
@@ -207,7 +218,8 @@ let eventSchema = Sury.union([
     emailId: s.m(DcbTag$Reventless.mark(ContactAddressId$ReventlessRegistration.schema)),
     email: s.m(Pii$Reventless.marked("emailId", undefined, Email$Reventless.schema)),
     roles: s.m(Sury.array(Sury.string)),
-    proofHash: s.m(Sury.string)
+    proofHash: s.m(Sury.string),
+    invitedBy: s.m(Sury.$option(Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "RegistrationProofRefused",

@@ -6,6 +6,8 @@ import * as QueryDb$ReventlessCore from "./QueryDb.res.mjs";
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
 import * as Component$ReventlessCore from "../Component.res.mjs";
 import * as ComponentType$ReventlessCore from "../../ComponentType.res.mjs";
+import * as Plugin_Helpers$ReventlessCore from "../../plugin/component/Plugin_Helpers.res.mjs";
+import * as Plugin_Structure$ReventlessCore from "../../plugin/component/Plugin_Structure.res.mjs";
 import * as QueryDb_Operations$ReventlessCore from "./QueryDb_Operations.res.mjs";
 
 function Make(Spec) {
@@ -32,7 +34,7 @@ function Make(Spec) {
           deleteBatch: Operations.deleteBatch
         };
       }));
-      let resolvers = Resolvers.make(none$1, api, apiRole, storage.dataSourceName, indexes, subIdField, Spec.config.idResolvers, Spec.config.idsResolvers, Authorization$Reventless.named(Spec.authorization), opts);
+      let resolvers = Resolvers.make(none$1, api, apiRole, storage.dataSourceName, indexes, subIdField, Spec.config.idResolvers, Spec.config.idsResolvers, Stdlib_Option.getOr(Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.currentStructureRef.contents, s => Plugin_Structure$ReventlessCore.admissionDoorRuleOf(s, Spec.name)), Authorization$Reventless.named(Spec.authorization)), opts);
       let outputs_resources = storage.resources.concat(resolvers.resources);
       let outputs_resolversMaker = resolvers.resourcesMaker;
       let outputs_dataSourceName = storage.dataSourceName;

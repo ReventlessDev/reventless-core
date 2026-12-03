@@ -883,6 +883,43 @@ let constructorPermissions = (
 let inboundDoorPermission = (~commandSchema, ~authorizationOf) =>
   constructorPermissions(~commandSchema, ~authorizationOf)->Reventless.Authorization.anyOf
 
+// The rule the doors an inviter uses (marked `Invite`, `Resend` and `Withdraw`)
+// and the view listing the invitations (`Invitations`) are gated by, derived from
+// the plugin's own admission table rather than their specs, which a package
+// cannot know: the roles that invite, and `DenyAll` where the table invites no
+// one. None for any other slice, and where the plugin declares no table, so the
+// spec's rule stands.
+let admissionDoorRule = (
+  ~admission: option<Reventless.Admission.t>=?,
+  ~admissionDoors: array<(string, Reventless.Admission.door)>,
+  component: string,
+): option<Reventless.Authorization.permission> =>
+  switch (admission, admissionDoors->Array.find(((c, _)) => c == component)) {
+  | (Some(table), Some((_, Invite | Resend | Withdraw | Invitations))) =>
+    Some(
+      switch Reventless.Admission.inviters(table) {
+      | [] => DenyAll
+      | roles => AllowRoles(roles)
+      },
+    )
+  | _ => None
+  }
+
+// The same, read off a published structure: its table and its marked doors.
+let admissionDoorRuleOf = (structure: Reventless.Plugin.pluginStructure, component: string) =>
+  admissionDoorRule(
+    ~admission=?switch structure.admission->Option.map(Reventless.Admission.fromDefs) {
+    | Some(Ok(table)) => Some(table)
+    | Some(Error(_)) | None => None
+    },
+    ~admissionDoors=structure.admissionDoors
+    ->Option.getOr([])
+    ->Array.filterMap(d =>
+      Reventless.Admission.doorOfName(d.part)->Option.map(door => (d.component, door))
+    ),
+    component,
+  )
+
 // Each mutation argument's GraphQL type onto its property, so a consumer declares
 // the variable the server expects. Mutates the freshly derived schema in place.
 let annotateArgTypes = (schema: JSON.t, argTypes: dict<string>): JSON.t => {
@@ -1786,8 +1823,16 @@ let make = (
           pluralSource: ?(qf.pluralDeclared->Option.map(d => d ? "declared" : "derived")),
           idField: ?(keyField->Option.map(((f, _)) => f)),
           idFieldSource: ?(keyField->Option.map(((_, rung)) => rung)),
-          requiredAccess: ?accessKeysFor(SVS.Spec.authorization->Reventless.Authorization.named),
-          requiredRoles: ?rolesFor(SVS.Spec.authorization->Reventless.Authorization.named),
+          requiredAccess: ?accessKeysFor(
+            admissionDoorRule(~admission?, ~admissionDoors, SVS.Spec.name)->Option.getOr(
+              SVS.Spec.authorization->Reventless.Authorization.named,
+            ),
+          ),
+          requiredRoles: ?rolesFor(
+            admissionDoorRule(~admission?, ~admissionDoors, SVS.Spec.name)->Option.getOr(
+              SVS.Spec.authorization->Reventless.Authorization.named,
+            ),
+          ),
         }: Reventless.Plugin.readSideDef
       )
     })
@@ -2014,11 +2059,17 @@ let make = (
       externalSystem: ?ITS.Spec.externalSystem,
       chapter: ?chapterOf(ITS.Spec.name),
       // Every role a constructor names: the door's, plus those only the
-      // per-command check reads, which must map to a group all the same.
+      // per-command check reads, which must map to a group all the same; and
+      // for the door that invites, the roles its table lets invite.
       requiredRoles: ?(
         constructorPermissions(
           ~commandSchema=ITS.Spec.commandSchema->S.castToUnknown,
           ~authorizationOf=name => ITS.Spec.authorizationOf(name)->Reventless.Authorization.named,
+        )
+        ->Array.concat(
+          admissionDoorRule(~admission?, ~admissionDoors, ITS.Spec.name)->Option.mapOr([], r => [
+            r,
+          ]),
         )
         ->Array.flatMap(Reventless.Authorization.rolesOf)
         ->Array.map(role => (role :> string))

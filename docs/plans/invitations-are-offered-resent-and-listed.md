@@ -1,8 +1,8 @@
 # Plan: an invitation is sent from a deployed app, offered to those who may send it, and can be resent, withdrawn and listed
 
 **Date:** 2026-12-03<br/>
-**Status:** 🚧 [INV1](#inv1-an-invitation-on-the-deployed-example)'s local part built 2026-12-03; its walk on the deployed stack is next.<br/>
-**Repos:** `reventless-core`; one check in `reventless-ui` ([INV2](#inv2-the-door-names-the-roles-it-may-grant)).<br/>
+**Status:** 🚧 [INV1](#inv1-an-invitation-on-the-deployed-example)'s local part and [INV2](#inv2-the-door-names-the-roles-it-may-grant) to [INV5](#inv5-the-open-invitations-view) built and walked locally 2026-12-03; one release and the deployed walk next ([§4](#4-order)).<br/>
+**Repo:** `reventless-core`.<br/>
 **Builds on:** [self-registration-is-a-chapter-not-a-trait.md](self-registration-is-a-chapter-not-a-trait.md),
 whose 2026-12-03 step ships the `Invite` door, and its
 [DW9](self-registration-is-a-chapter-not-a-trait.md#dw9-the-example-on-aws-and-the-walk) (the
@@ -16,13 +16,13 @@ example on AWS).
 >   neither resent, withdrawn nor seen in a list.
 > - *Does the package's surface change?* **Yes, additively.** Two doors and one view are new
 >   ([INV4](#inv4-a-door-to-resend-and-one-to-withdraw),
->   [INV5](#inv5-the-open-invitations-view)); the `Invite` door keeps its input, and what it
->   publishes gains its choices and its access ([INV2](#inv2-the-door-names-the-roles-it-may-grant),
+>   [INV5](#inv5-the-open-invitations-view)); the `Invite` door keeps its input, and the platform
+>   says its choices and gates it by the inviters
+>   ([INV2](#inv2-the-door-names-the-roles-it-may-grant),
 >   [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite)).
-> - *How does a packaged door learn the app's roles?* **From the functor it is already applied
->   through.** `Make(App)` has the table; today it only wraps `translate`. A translation module may
->   also say what it publishes: its input's choices and its access
->   ([INVQ1](#5-open-questions)).
+> - *How do the app's roles reach the form?* **From the table the platform already carries**, not
+>   from the door: the `selfRegistration` entry gains `invite`, with the roles one may invite to
+>   and the groups that invite, and the door is gated by them ([INVQ5](#5-open-questions)).
 > - *What comes first?* **The example invites, and is walked deployed** ([INV1](#inv1-an-invitation-on-the-deployed-example)):
 >   its table declares merchandisers invited by an administrator, which changes no API and shows
 >   what an invitation needs on AWS.
@@ -129,43 +129,63 @@ verified SES sender, then the walk above.
 
 ### INV2: the door names the roles it may grant
 
-The form asks for the roles as a list of choices: the roles the app's table declares by
-invitation, each in the app's word for it.
+A shell offers the roles as choices: the roles the app's table declares by invitation, which the
+platform says beside what it says for signing up ([INVQ5](#5-open-questions)).
 
 - **`Admission` gains two readers:** `invitable(table)` (the roles declared by invitation) and
-  `inviters(table)` (every role named in some `Invitation({by})`), beside `selfService`.
-- **The applied door publishes the choices.** `Invite_Translation.Make(App)` says that its input's
-  `roles` items are one of `invitable(App.table)`; the published input schema carries
-  `{type: array, items: {enum: [...]}}`, the shape the UI kit already draws as a box per member.
-  How a translation module says it is [INVQ1](#5-open-questions).
+  `inviters(table)` (every role named in some `Invitation({by})`, once), beside `selfService`.
+- **The `selfRegistration` entry gains `invite`**, where a plugin marks the `Invite` door and its
+  table declares a role by invitation: the door's mutation, `roles` (the groups of the invitable
+  roles, as the deployment maps them: the choices) and `by` (the groups of the inviters: who is
+  offered the form). Read off the plugin structure, on both platforms, as `start` and `complete`
+  are; on AWS in the file the plugin stack writes.
 - **The input stays `array<string>`** on the wire: an app's mutation, its tests and the ledger do
-  not change; the translation still refuses a role it may not grant, since a caller need not use
-  the form.
-- **The UI kit is checked, not changed**, unless the check fails: that the box for each role reads
-  the app's word for the role, as the sign-in page and the account menu do.
+  not change; the translation still refuses a role the inviter may not grant, since a caller need
+  not use the form.
 
-**Exit:** a test of the published schema under the example's two tables (choices for the
-invitation table, none for the other); the example's GraphQL schema regenerated; the UI kit's
-form shown the schema in its story.
+**Exit:** the readers' tests; `Platform_SelfRegistrationTest` with an entry under the example's
+two tables (choices and inviters for the invitation table, no `invite` for a table that invites
+no one); the example's `config.json` written with it locally.
+
+**As built (2026-12-03).** `Admission.invitable` and `Admission.inviters` in the spec, tested in
+`AdmissionTest`. `Platform_SelfRegistration.inviteOf` reads the plugin marking `Invite` against
+its own table and writes `invite: {mutation, roles, by}` into the entry, as groups; none where the
+table invites no one. Both platforms pass it on unchanged, the local one into `config.json`, AWS
+into the plugin stack's `self-registration.json`. The example's local `config.json` now carries
+`"invite": {"mutation": "Registration_Invite", "roles": ["Merchandiser"], "by": ["Admin"]}`.
 
 ### INV3: the door is offered only to those who may invite
 
-- **The applied door publishes its access:** `AllowRoles(inviters(App.table))`, and `DenyAll`
-  where the table declares no role by invitation. The platform enforces it before `translate`,
-  as for any door, so a person who may invite no one is refused without a reason, as for any
-  door they may not use; one who may invite to some roles keeps the translation's reason for the
-  others.
-- **An inbound door publishes `requiredAccess`** in its definition, as commands, read models and
-  views do, so the UI kit hides the form from everyone else under its `Hide` policy.
-- Same mechanism as [INV2](#inv2-the-door-names-the-roles-it-may-grant) ([INVQ1](#5-open-questions)).
+- **The door marked `Invite` is gated by the inviters**, derived from the plugin's own table:
+  `AllowRoles(inviters(table))`, and `DenyAll` where the table invites no one. It takes the place
+  of the rule its spec carries, at the same gate every door has: the local resolver's check
+  before `translate`, the deployed API's group directive. A person who may invite no one is
+  refused as for any door they may not use; one who may invite to some roles keeps the
+  translation's reason for the others. A plugin with no table keeps its spec's rule.
+- **The plugin structure's door says the same roles** (`requiredRoles`), so the deploy's role
+  coverage check reads the gate as it is.
+- A shell hides the form by the entry's `by` ([INV2](#inv2-the-door-names-the-roles-it-may-grant)).
 
-**Exit:** a test that a caller outside the inviting roles is refused at the door and that the
-door's definition carries the inviting roles' groups; the example's two tables again.
+**Exit:** a test that the door's rule follows the table (the inviters, `DenyAll` without an
+invited role, the spec's rule without a table); locally, a person outside the inviting roles
+refused at the door and an administrator's invitation sent, under the example's table.
+
+**As built (2026-12-03).** `Plugin_Structure.admissionDoorRule` (and `admissionDoorRuleOf`, off a
+published structure) gives the door marked `Invite` the rule its plugin's table derives;
+`Dcb_Builder.doorPermissionIn` uses it for both the local resolver's gate and the deployed field's
+group directive, and the structure's `requiredRoles` for the door include the inviters. Tested in
+`PluginStructureAccessTest`. Walked locally on the example: an administrator's invitation is sent;
+`merch` and a caller with no sign-in are refused at the door (`Forbidden`); the administrator
+asking for `Fulfilment` keeps the translation's reason. That settles the finding under
+[INV1](#inv1-an-invitation-on-the-deployed-example) about the caller with no sign-in. The
+example's suites (217), its flows (5), the AWS adapter's tests and the local door's tests pass
+unchanged.
 
 ### INV4: a door to resend and one to withdraw
 
-Two signed-in doors over the ledger's existing commands, offered as
-[INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite)'s is:
+Two signed-in doors over the ledger's existing commands, gated as
+[INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite)'s is and named in the `invite`
+entry beside it:
 
 - **`ResendInvitation`** relays `ReissueRegistrationChallenge`; **`WithdrawInvitation`** relays
   `WithdrawRegistration`.
@@ -182,6 +202,27 @@ Two signed-in doors over the ledger's existing commands, offered as
 scenarios for an inviter of another role refused; the README's *Inviting someone* without its
 *no door yet* sentence.
 
+**As built (2026-12-03).**
+
+- **Two door parts**, `Admission.Resend` and `Admission.Withdraw`, which the doors' specs bind as
+  `admissionDoor`. The platform gates them as it gates `Invite`
+  ([INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite)), and the `invite` entry names
+  their mutations (`resend`, `withdraw`).
+- **The ledger's commands gain `mayGrant`**, the roles the inviter may grant, which
+  `Invite_Translation.mayGrant` reads off the table (every invited role for an administrator).
+  Given, the ledger acts only on a pending invitation granting one of them, and says why not:
+  `NotAnInvitation`, `MayNotGrantItsRoles`, `AlreadyJoined`, and for a resend `ResendTooSoon`.
+  Without it, a command answers as before.
+- **The doors take `{invitation}`**, the id, and relay it as the key.
+- **Tests:** `ResendInvitation_Conformance_GWT` and `WithdrawInvitation_Conformance_GWT`, and seven
+  scenarios in the ledger's invitation suite; the example's suites run 255 tests (217 before).
+- **Walked locally:** a resend inside the minute is refused with `ResendTooSoon`; after it the
+  code is mailed again; `merch` is refused at the door; a withdrawal records it, a second one is
+  `NotAnInvitation`, and the withdrawn code makes no account.
+- **The README** lists the doors, says how the three are gated and what the shell is told, and
+  where each door runs on both platforms (the last lines [INV1](#inv1-an-invitation-on-the-deployed-example)
+  named).
+
 ### INV5: the open invitations view
 
 A view `Invitations`, folded from the ledger's events, one row per address an inviter claimed:
@@ -190,28 +231,66 @@ A view `Invitations`, folded from the ledger's events, one row per address an in
   status: *Waiting*, *Expired*, *Joined*, *Withdrawn*.
 - **The address is shown** as the `@pii` field it is on `RegistrationInvited`, under the subject
   `emailId`, so erasing the subject empties the row ([INVQ4](#5-open-questions)).
-- **Access:** the inviting roles, as [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite).
+- **Access:** the inviting roles, as [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite);
+  its list query is named in the `invite` entry ([INV2](#inv2-the-door-names-the-roles-it-may-grant)).
 - **Row actions:** resend and withdraw ([INV4](#inv4-a-door-to-resend-and-one-to-withdraw)), each
-  offered only in the states it acts on, as the UI kit's row actions honour a row's state.
+  offered only in the states it acts on.
 - A visitor's sign-up is not in it: it lists only what inviters did.
 
 **Exit:** the view's scenarios (invited, resent, expired, joined, withdrawn, erased); the example's
 schema; the walk of [INV1](#inv1-an-invitation-on-the-deployed-example) extended by the list and a
 withdrawal, locally.
 
+**As built (2026-12-03).**
+
+- **The view** `Invitations` (a `StateViewSliceStream`, `Internal`, door part
+  `Admission.Invitations`), one row per invitation keyed by its id, the address's fingerprint,
+  which the resend and withdraw doors take. `expiresAt` is the time sent plus the invitation's
+  code lifetime, a week. A row still *Waiting* past it is lapsed with no event to say so;
+  *Expired* is recorded once a new claim replaces it.
+- **The ledger's ending events say who invited.** `RegistrationExpired`, `RegistrationWithdrawn`
+  and `RegistrationProofAccepted` gain `invitedBy?`, stamped from the invitation they end, beside
+  the `RegistrationChallengeReissued` that had it. The view acts only on events that carry it, so a
+  visitor's own claim leaves no row and an update never meets a missing row. Without the field the
+  view would have had to update a row that might not exist, which the projection refuses.
+- **Access:** the platform gates it by the inviters, as
+  [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite)'s doors (the view's resolver
+  rule on both platforms), and the `invite` entry names it as `list`. Locally a caller who may not
+  read it gets an empty page, as every gated view answers there.
+- **The address** is copied into the row from the `@pii` field of the event, as other views keep a
+  person's details. An event whose subject was already erased gives an empty address. An erasure
+  after the row was written reaches it when the view is rebuilt, not before. This is narrower than
+  [INVQ4](#5-open-questions)'s recommendation, which assumed a row's field follows its subject.
+- **Row actions** are the shell's: the view says the status, and the doors refuse what a status
+  does not allow ([INV4](#inv4-a-door-to-resend-and-one-to-withdraw)).
+- **Tests:** `Invitations_Conformance_GWT`, seven scenarios: invited, resent, expired, joined,
+  withdrawn, erased, a visitor's claim. The ledger's scenarios now expect `invitedBy` on the three
+  events. The example's suites run 269 tests.
+- **Walked locally:** an administrator's invitation is a *Waiting* row with its expiry; `merch`
+  and a caller not signed in read an empty list; after a withdrawal the row is *Withdrawn*, and
+  after the invited person completes it is *Joined*; a visitor's sign-up adds no row.
+
 ## 4. Order
 
-1. [INV1](#inv1-an-invitation-on-the-deployed-example) first: no API changes, and its answer to
-   [INVQ2](#5-open-questions) shapes what an app on AWS must provide.
+1. [INV1](#inv1-an-invitation-on-the-deployed-example)'s local part first: no API changes, and
+   its answer to [INVQ2](#5-open-questions) shapes what an app on AWS must provide.
 2. [INV2](#inv2-the-door-names-the-roles-it-may-grant) and
-   [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite) together: one mechanism, one
-   release.
+   [INV3](#inv3-the-door-is-offered-only-to-those-who-may-invite) together: one mechanism.
 3. [INV4](#inv4-a-door-to-resend-and-one-to-withdraw), then
-   [INV5](#inv5-the-open-invitations-view), whose row actions are its doors; one release.
+   [INV5](#inv5-the-open-invitations-view), whose row actions are its doors.
+4. **One push, one release, one deploy**, then
+   [INV1](#inv1-an-invitation-on-the-deployed-example)'s walk on the deployed stack, extended by
+   the choices, the access, the list, a resend and a withdrawal.
+
+*Changed 2026-12-03:* the steps were three releases, each walked; they are one, walked once with
+everything in, since the later steps add to what the door publishes and add doors and a view the
+same on both platforms, and a fault the walk finds on AWS is most likely in the platform, not in
+them.
 
 ## 5. Open questions
 
-1. **INVQ1. How does an applied translation say what it publishes?** The spec's attributes are
+1. **INVQ1. How does an applied translation say what it publishes?** *Fallen away 2026-12-03 with
+   [INVQ5](#5-open-questions): nothing is published by the translation.* The spec's attributes are
    fixed in the package, and `Make(App)` only wraps `translate`. **Recommendation: a translation
    module may export an optional `published` record (`inputChoices` per field, `authorize`), which
    the generator reads where it reads the spec, the applied one winning.** It keeps the spec as
@@ -229,10 +308,86 @@ withdrawal, locally.
 4. **INVQ4. Should the list show the address?** It is personal data, kept today only on the
    ledger's events. **Recommendation: yes**, as a `@pii` field under the address's subject: the
    inviter typed it, the list is useless without it, and erasure already reaches it by the
-   subject. A list by fingerprint only would leave the administrator guessing.
+   subject. A list by fingerprint only would leave the administrator guessing. *Built 2026-12-03
+   as a copy in the row, as other views keep a person's details: an erasure reaches it when the
+   view is rebuilt ([INV5](#inv5-the-open-invitations-view)).*
+
+5. **INVQ5. How do the choices and the access reach the shell, now that no shell draws the
+   `Invite` form at all?** *Decided 2026-12-03: as recommended; the steps above follow it.* Read on 2026-12-03, before
+   [INV2](#inv2-the-door-names-the-roles-it-may-grant): an inbound door's definition carries no
+   input schema and no `requiredAccess` (`Plugin_Structure.res`, the inbound def), and the
+   ledger's `Invite` is `@noApi`, so nothing the platform publishes describes the form the steps
+   meant to give choices to. What a shell needs for signing up it reads instead from the
+   `selfRegistration` entry the platform writes into `config.json` off the marked doors
+   (`Platform_SelfRegistration.res`). Two more things the steps assumed do not hold: the door's
+   gate and its mutation's input are read from the static spec (`Spec.authorizationOf`,
+   `Spec.externalInputSchema`), on AWS by the command Lambda too, so a value only the applied
+   translation knows reaches neither; and a door [INV4](#inv4-a-door-to-resend-and-one-to-withdraw)
+   adds would be as invisible as `Invite` is.
+   **Recommendation: follow the visitors' doors.** The platform reads the plugin's admission table
+   it already carries and writes, beside `start` and `complete`, an `invite` entry: the mutation,
+   the groups of the roles one may invite to (the choices) and the groups that invite (who sees
+   it), and, with [INV4](#inv4-a-door-to-resend-and-one-to-withdraw) and
+   [INV5](#inv5-the-open-invitations-view), the resend and withdraw mutations and the list's
+   query. The door marked `Invite` is gated at the transport by those groups, on both platforms,
+   derived from the table rather than from its spec, so no translation module says anything new
+   and [INVQ1](#5-open-questions) falls away. A published schema per inbound door, which every
+   door would gain, is the larger change, and only this one needs it now.
 
 ## 6. Later
 
 - A visitor's own *send me a new code* door, over the same ledger command, for a sign-up.
 - A sender that stops on its own bounce rate (as
   [DW11](self-registration-is-a-chapter-not-a-trait.md#dw11-a-bounded-mail-sender) leaves open).
+- The mail settings change while the app runs ([§6.1](#61-the-mail-settings-change-while-the-app-runs)).
+
+### 6.1 The mail settings change while the app runs
+
+*Added 2026-12-03, from preparing the deployed walk.*
+
+**Today** the sender is read once, at deploy. `platform:messagingEmailSender` (or
+`REVENTLESS_MESSAGING_EMAIL_SENDER`) becomes an SES identity for that one address
+(`Capability_Messaging_Ses`). The platform stack exports it, and each plugin's Lambdas receive it
+as `MESSAGING_EMAIL_SENDER`. Their permission to send names that identity
+(`Util_SesPolicy_Runtime`). Changing the address, its display name, or `ses` against `log` means
+editing the stack's config and deploying again. An operator cannot stop the mail during an
+incident without a deploy.
+
+**Why it is not a plain setting:** an address is not just a string. SES must hold a verified
+identity for it, and the senders' permission names that identity. A new address at run time
+needs a new identity, a confirmation clicked in its inbox, and a wider permission.
+
+**Three ways:**
+
+- **A deploy in one step.** The settings stay deploy-time; an admin action writes the config and
+  starts the deploy. Least new machinery, but every change waits for a deploy and needs the
+  rights to make one.
+- **Settings in Parameter Store, any address.** The sender, its display name, sending on or off
+  and the daily mail cap move to an SSM parameter. The mailer reads it through a short cache, and
+  an admin-only mutation on the platform API writes it. A new address is taken in two phases: the
+  door creates its identity (SESv2 `CreateEmailIdentity`) and answers *waiting for confirmation*;
+  the mailer keeps the old sender until `GetEmailIdentity` says the new one is verified. The
+  platform's role then may create identities and send as any identity in the account.
+- **A domain verified at deploy, settings within it at run time.** The deploy verifies a domain
+  as the identity, with its DKIM records in DNS. Any address at the domain then sends without a
+  confirmation of its own, and the senders' permission names that one domain. What changes while
+  the app runs is only settings: the address at the domain, the display name, on or off, the
+  daily cap. They sit in Parameter Store behind an admin door, as above, with no verification
+  step and no wider permission. A domain with DKIM also passes the receiving side's DMARC check,
+  where a free-mail sender sent through SES often lands in spam or is refused.
+
+**Recommendation: the domain verified at deploy, and the settings within it at run time.** The
+domain is infrastructure: it needs DNS records and changes rarely, so it belongs in the deploy.
+What an operator wants to change while the app runs needs no verification, so it becomes a
+setting. The switch to stop the mail is worth it on its own: an incident, or a bounce rate
+climbing (the sender above that stops by itself would use the same switch), no longer waits for a
+deploy. The single-address identity stays for a stack without a domain, set at deploy as today.
+Addresses verified at run time are left out until an operator who cannot set DNS records needs
+them.
+
+**Scope:** separate from this plan's steps. The deployed walk of
+[INV1](#inv1-an-invitation-on-the-deployed-example) uses the stack's config as it is.
+
+**Open, for when it is planned:** where the admin door lives (the platform API, beside the
+registration policy), what it answers while the domain is still pending, and whether the local
+platform keeps the same settings in its own store so both behave alike.

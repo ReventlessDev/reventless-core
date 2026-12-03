@@ -38,6 +38,29 @@ describe("Admission", () => {
     expect(Admission.selfService(table))->toEqual([role(Shopper)])
   )
 
+  // What an invitation's form offers, and to whom: every inviter once, even where two roles
+  // name the same one.
+  testSync("the roles invited to, and the roles that invite, in declaration order", () => {
+    let two = Admission.declare([
+      (Roles.Merchandiser, Invitation({by: [Admin, Fulfilment]})),
+      (Fulfilment, Invitation({by: [Admin]})),
+      (Shopper, SelfService),
+    ])
+    expect((
+      Admission.invitable(table),
+      Admission.inviters(table),
+      Admission.invitable(two),
+      Admission.inviters(two),
+      Admission.inviters(Admission.declare([(Roles.Shopper, SelfService)])),
+    ))->toEqual((
+      [role(Merchandiser)],
+      [role(Admin)],
+      [role(Merchandiser), role(Fulfilment)],
+      [role(Admin), role(Fulfilment)],
+      [],
+    ))
+  })
+
   testSync("the JSON form round-trips", () =>
     expect(table->Admission.toJson->Admission.fromJson(~roles))->toEqual(Ok(table))
   )

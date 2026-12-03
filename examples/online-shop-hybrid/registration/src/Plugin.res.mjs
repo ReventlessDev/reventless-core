@@ -6,18 +6,24 @@ import * as Admission$RegistrationPlugin from "./Admission.res.mjs";
 import * as Invite$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/Invite.res.mjs";
 import * as SignUp$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/SignUp.res.mjs";
 import * as LifecycleModel$RegistrationPlugin from "./LifecycleModel.res.mjs";
+import * as Invitations$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateViewStream/Invitations.res.mjs";
 import * as Registrations$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateChange/Registrations.res.mjs";
 import * as ContactAddressId$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/ContactAddressId.res.mjs";
+import * as ResendInvitation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/ResendInvitation.res.mjs";
 import * as Invite_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/Invite_Translation.res.mjs";
 import * as RegistrationPolicy$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateChange/RegistrationPolicy.res.mjs";
 import * as SignUp_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/SignUp_Translation.res.mjs";
+import * as WithdrawInvitation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/WithdrawInvitation.res.mjs";
 import * as RegistrationWindows$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateViewStream/RegistrationWindows.res.mjs";
 import * as CompleteRegistration$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/CompleteRegistration.res.mjs";
+import * as Invitations_Projection$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateViewStream/Invitations_Projection.res.mjs";
 import * as Registrations_Decision$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateChange/Registrations_Decision.res.mjs";
 import * as CreateRegisteredPrincipal$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/CreateRegisteredPrincipal.res.mjs";
 import * as SendRegistrationChallenge$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/SendRegistrationChallenge.res.mjs";
 import * as RegistrationPolicy_Decision$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateChange/RegistrationPolicy_Decision.res.mjs";
+import * as ResendInvitation_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/ResendInvitation_Translation.res.mjs";
 import * as RegistrationWindows_Projection$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateViewStream/RegistrationWindows_Projection.res.mjs";
+import * as WithdrawInvitation_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/WithdrawInvitation_Translation.res.mjs";
 import * as CompleteRegistration_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/CompleteRegistration_Translation.res.mjs";
 import * as CreateRegisteredPrincipal_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/CreateRegisteredPrincipal_Translation.res.mjs";
 import * as SendRegistrationChallenge_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/SendRegistrationChallenge_Translation.res.mjs";
@@ -78,18 +84,46 @@ let Registrations_Decision = {
   moduleUrl: moduleUrl$2
 };
 
-let include$3 = SignUp_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+let include$3 = ResendInvitation_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
 
 let translate$1 = include$3.translate;
 
-let moduleUrl$3 = packagedModuleUrl + "#SignUp_Translation";
+let moduleUrl$3 = packagedModuleUrl + "#ResendInvitation_Translation";
 
-let SignUp_Translation_Spec = include$3.Spec;
+let ResendInvitation_Translation_Spec = include$3.Spec;
+
+let ResendInvitation_Translation = {
+  Spec: ResendInvitation_Translation_Spec,
+  translate: translate$1,
+  moduleUrl: moduleUrl$3
+};
+
+let include$4 = SignUp_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+
+let translate$2 = include$4.translate;
+
+let moduleUrl$4 = packagedModuleUrl + "#SignUp_Translation";
+
+let SignUp_Translation_Spec = include$4.Spec;
 
 let SignUp_Translation = {
   Spec: SignUp_Translation_Spec,
-  translate: translate$1,
-  moduleUrl: moduleUrl$3
+  translate: translate$2,
+  moduleUrl: moduleUrl$4
+};
+
+let include$5 = WithdrawInvitation_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+
+let translate$3 = include$5.translate;
+
+let moduleUrl$5 = packagedModuleUrl + "#WithdrawInvitation_Translation";
+
+let WithdrawInvitation_Translation_Spec = include$5.Spec;
+
+let WithdrawInvitation_Translation = {
+  Spec: WithdrawInvitation_Translation_Spec,
+  translate: translate$3,
+  moduleUrl: moduleUrl$5
 };
 
 let dcbSliceSchemas = [
@@ -143,6 +177,26 @@ function Make(Platform) {
     evolve: evolve$1,
     decide: decide$1,
     moduleUrl: moduleUrl$2
+  });
+  let InvitationsStreamSlice = Platform.StateViewSliceStream.Make({
+    name: Invitations$ReventlessRegistration.name,
+    moduleUrl: Invitations$ReventlessRegistration.moduleUrl,
+    stateSchema: Invitations$ReventlessRegistration.stateSchema,
+    Id: {
+      schema: Id$Reventless.StringPure.schema,
+      make: prim => prim,
+      makeFromString: prim => prim,
+      toString: prim => prim,
+      cmp: Id$Reventless.StringPure.cmp
+    },
+    consumedEventSchema: Invitations$ReventlessRegistration.consumedEventSchema,
+    config: Invitations$ReventlessRegistration.config,
+    subIdConfig: undefined,
+    authorization: Invitations$ReventlessRegistration.authorization,
+    visibility: Invitations$ReventlessRegistration.visibility
+  })({
+    project: Invitations_Projection$ReventlessRegistration.project,
+    moduleUrl: Invitations_Projection$ReventlessRegistration.moduleUrl
   });
   let RegistrationWindowsStreamSlice = Platform.StateViewSliceStream.Make({
     name: RegistrationWindows$ReventlessRegistration.name,
@@ -228,6 +282,20 @@ function Make(Platform) {
     translate: translate,
     moduleUrl: moduleUrl
   });
+  let ResendInvitationSlice = Platform.InboundTranslationSlice.Make({
+    name: ResendInvitation$ReventlessRegistration.name,
+    moduleUrl: ResendInvitation$ReventlessRegistration.moduleUrl,
+    externalInputSchema: ResendInvitation$ReventlessRegistration.externalInputSchema,
+    commandSchema: ResendInvitation$ReventlessRegistration.commandSchema,
+    targetName: ResendInvitation$ReventlessRegistration.targetName,
+    externalSystem: ResendInvitation$ReventlessRegistration.externalSystem,
+    authorizationOf: ResendInvitation$ReventlessRegistration.authorizationOf,
+    endpoint: undefined,
+    capabilityNeeds: ResendInvitation$ReventlessRegistration.capabilityNeeds
+  })({
+    translate: translate$1,
+    moduleUrl: moduleUrl$3
+  });
   let SignUpSlice = Platform.InboundTranslationSlice.Make({
     name: SignUp$ReventlessRegistration.name,
     moduleUrl: SignUp$ReventlessRegistration.moduleUrl,
@@ -239,10 +307,27 @@ function Make(Platform) {
     endpoint: undefined,
     capabilityNeeds: SignUp$ReventlessRegistration.capabilityNeeds
   })({
-    translate: translate$1,
-    moduleUrl: moduleUrl$3
+    translate: translate$2,
+    moduleUrl: moduleUrl$4
   });
-  let pluginStructure = Platform.Plugin.makePluginDefinition("Registration", undefined, undefined, [RegistrationWindowsStreamSlice], [
+  let WithdrawInvitationSlice = Platform.InboundTranslationSlice.Make({
+    name: WithdrawInvitation$ReventlessRegistration.name,
+    moduleUrl: WithdrawInvitation$ReventlessRegistration.moduleUrl,
+    externalInputSchema: WithdrawInvitation$ReventlessRegistration.externalInputSchema,
+    commandSchema: WithdrawInvitation$ReventlessRegistration.commandSchema,
+    targetName: WithdrawInvitation$ReventlessRegistration.targetName,
+    externalSystem: WithdrawInvitation$ReventlessRegistration.externalSystem,
+    authorizationOf: WithdrawInvitation$ReventlessRegistration.authorizationOf,
+    endpoint: undefined,
+    capabilityNeeds: WithdrawInvitation$ReventlessRegistration.capabilityNeeds
+  })({
+    translate: translate$3,
+    moduleUrl: moduleUrl$5
+  });
+  let pluginStructure = Platform.Plugin.makePluginDefinition("Registration", undefined, undefined, [
+    InvitationsStreamSlice,
+    RegistrationWindowsStreamSlice
+  ], [
     RegistrationPolicySlice,
     RegistrationsSlice
   ], undefined, [
@@ -251,7 +336,9 @@ function Make(Platform) {
   ], [
     CompleteRegistrationSlice,
     InviteSlice,
-    SignUpSlice
+    ResendInvitationSlice,
+    SignUpSlice,
+    WithdrawInvitationSlice
   ], undefined, undefined, Object.fromEntries([
     [
       "CompleteRegistration",
@@ -259,6 +346,10 @@ function Make(Platform) {
     ],
     [
       "CreateRegisteredPrincipal",
+      "Registration"
+    ],
+    [
+      "Invitations",
       "Registration"
     ],
     [
@@ -278,17 +369,29 @@ function Make(Platform) {
       "Registration"
     ],
     [
+      "ResendInvitation",
+      "Registration"
+    ],
+    [
       "SendRegistrationChallenge",
       "Registration"
     ],
     [
       "SignUp",
       "Registration"
+    ],
+    [
+      "WithdrawInvitation",
+      "Registration"
     ]
   ]), LifecycleModel$RegistrationPlugin.model, [ContactAddressId$ReventlessRegistration.key], Admission$RegistrationPlugin.table, [
     [
       CompleteRegistration$ReventlessRegistration.name,
       CompleteRegistration$ReventlessRegistration.admissionDoor
+    ],
+    [
+      Invitations$ReventlessRegistration.name,
+      Invitations$ReventlessRegistration.admissionDoor
     ],
     [
       Invite$ReventlessRegistration.name,
@@ -303,34 +406,50 @@ function Make(Platform) {
       RegistrationWindows$ReventlessRegistration.admissionDoor
     ],
     [
+      ResendInvitation$ReventlessRegistration.name,
+      ResendInvitation$ReventlessRegistration.admissionDoor
+    ],
+    [
       SendRegistrationChallenge$ReventlessRegistration.name,
       SendRegistrationChallenge$ReventlessRegistration.admissionDoor
     ],
     [
       SignUp$ReventlessRegistration.name,
       SignUp$ReventlessRegistration.admissionDoor
+    ],
+    [
+      WithdrawInvitation$ReventlessRegistration.name,
+      WithdrawInvitation$ReventlessRegistration.admissionDoor
     ]
   ]);
   let make = () => Platform.Plugin.make("Registration", 5, undefined, undefined, undefined, undefined, undefined, [
     RegistrationPolicySlice,
     RegistrationsSlice
-  ], [RegistrationWindowsStreamSlice], undefined, [
+  ], [
+    InvitationsStreamSlice,
+    RegistrationWindowsStreamSlice
+  ], undefined, [
     CreateRegisteredPrincipalSlice,
     SendRegistrationChallengeSlice
   ], [
     CompleteRegistrationSlice,
     InviteSlice,
-    SignUpSlice
+    ResendInvitationSlice,
+    SignUpSlice,
+    WithdrawInvitationSlice
   ], undefined, undefined, Stdlib_Option.map(process.env.REGISTRATION_UI_BUNDLE_URL, url => Platform.Plugin.makeAutoUIManifest(url, "Registration", pluginStructure, ["platform-summary"], ["resource-detail"])), pluginStructure, undefined);
   return {
     RegistrationPolicySlice: RegistrationPolicySlice,
     RegistrationsSlice: RegistrationsSlice,
+    InvitationsStreamSlice: InvitationsStreamSlice,
     RegistrationWindowsStreamSlice: RegistrationWindowsStreamSlice,
     CreateRegisteredPrincipalSlice: CreateRegisteredPrincipalSlice,
     SendRegistrationChallengeSlice: SendRegistrationChallengeSlice,
     CompleteRegistrationSlice: CompleteRegistrationSlice,
     InviteSlice: InviteSlice,
+    ResendInvitationSlice: ResendInvitationSlice,
     SignUpSlice: SignUpSlice,
+    WithdrawInvitationSlice: WithdrawInvitationSlice,
     pluginStructure: pluginStructure,
     make: make
   };
@@ -346,6 +465,10 @@ let CreateRegisteredPrincipal;
 
 let CreateRegisteredPrincipal_Translation;
 
+let Invitations;
+
+let Invitations_Projection;
+
 let Invite;
 
 let RegistrationPolicy;
@@ -356,11 +479,15 @@ let RegistrationWindows_Projection;
 
 let Registrations;
 
+let ResendInvitation;
+
 let SendRegistrationChallenge;
 
 let SendRegistrationChallenge_Translation;
 
 let SignUp;
+
+let WithdrawInvitation;
 
 export {
   packagedModuleUrl,
@@ -369,6 +496,8 @@ export {
   ContactAddressId,
   CreateRegisteredPrincipal,
   CreateRegisteredPrincipal_Translation,
+  Invitations,
+  Invitations_Projection,
   Invite,
   Invite_Translation,
   RegistrationPolicy,
@@ -377,10 +506,14 @@ export {
   RegistrationWindows_Projection,
   Registrations,
   Registrations_Decision,
+  ResendInvitation,
+  ResendInvitation_Translation,
   SendRegistrationChallenge,
   SendRegistrationChallenge_Translation,
   SignUp,
   SignUp_Translation,
+  WithdrawInvitation,
+  WithdrawInvitation_Translation,
   dcbSliceSchemas,
   Make,
 }

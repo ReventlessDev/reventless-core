@@ -187,6 +187,22 @@ let refusalReason = (r: Guards.refusal) =>
 
 /** The decision over the app's table, which says which roles are self-service
     and which are by invitation. */
+/** Why an inviter may not act on the claim at this address, where one sent the
+    command (`mayGrant` given): it must be a pending invitation granting one of
+    the roles they may grant. None where they may, or no inviter sent it. */
+let inviterRefusal = (state: state, ~mayGrant: option<array<Reventless.Role.name>>): option<
+  error,
+> =>
+  switch (mayGrant, state.stage) {
+  | (None, _) => None
+  | (Some(_), Unclaimed) | (Some(_), Pending({invitedBy: ?None})) => Some(NotAnInvitation)
+  | (Some(_), Verified | Completed) => Some(AlreadyJoined)
+  | (Some(grant), Pending({roles})) =>
+    roles->Array.some(r => grant->Array.some(g => (g :> string) == r))
+      ? None
+      : Some(MayNotGrantItsRoles)
+  }
+
 module Make = (App: Reventless.Admission.Declaration) => {
   module Spec = Spec
   let moduleUrl = moduleUrl
@@ -224,9 +240,9 @@ module Make = (App: Reventless.Admission.Declaration) => {
         | Verified => Ok([])
         // A visitor cannot take over a claim, an inviter's included, while it holds.
         | Pending(p) if !hasLapsed(p, ~now=requestedAt) => Ok([])
-        | Pending(_) =>
+        | Pending(p) =>
           Ok([
-            RegistrationExpired({emailId: emailId}),
+            RegistrationExpired({emailId, invitedBy: ?p.invitedBy}),
             RegistrationRequested({emailId, email: Value(email), roles, requestedAt, ?language}),
           ])
         | Unclaimed =>
@@ -255,7 +271,7 @@ module Make = (App: Reventless.Admission.Declaration) => {
         // twice; granting it roles is not registration.
         | Completed | Verified => Ok([])
         | Pending(p) if !hasLapsed(p, ~now=requestedAt) => Ok([])
-        | Pending(_) => Ok([RegistrationExpired({emailId: emailId}), invited])
+        | Pending(p) => Ok([RegistrationExpired({emailId, invitedBy: ?p.invitedBy}), invited])
         | Unclaimed => Ok([invited])
         }
       }
@@ -282,9 +298,10 @@ module Make = (App: Reventless.Admission.Declaration) => {
     // replaced by a second in flight, and the first to arrive would be the one
     // recorded. And not twice within the resend cooldown, so a door that
     // reaches this cannot be used to flood an inbox.
-    | ReissueRegistrationChallenge({emailId, requestedAt}) =>
-      switch state.stage {
-      | Pending({challenge: Some(c)} as p)
+    | ReissueRegistrationChallenge({emailId, requestedAt, ?mayGrant}) =>
+      switch (inviterRefusal(state, ~mayGrant), state.stage) {
+      | (Some(why), _) => Error(why)
+      | (None, Pending({challenge: Some(c)} as p))
         if Guards.elapsedSeconds(~from=c.issuedAt, ~to_=requestedAt) >=
         policyOf(p).resendCooldown =>
         Ok([
@@ -296,6 +313,8 @@ module Make = (App: Reventless.Admission.Declaration) => {
             language: ?p.language,
           }),
         ])
+      // An inviter is told; anyone else is answered alike.
+      | (None, Pending(_)) if mayGrant->Option.isSome => Error(ResendTooSoon)
       | _ => Ok([])
       }
 
@@ -309,7 +328,16 @@ module Make = (App: Reventless.Admission.Declaration) => {
           ~now=presentedAt,
           ~policy=policyOf(p),
         ) {
-        | Settle => Ok([RegistrationProofAccepted({emailId, email: p.email, roles, proofHash})])
+        | Settle =>
+          Ok([
+            RegistrationProofAccepted({
+              emailId,
+              email: p.email,
+              roles,
+              proofHash,
+              invitedBy: ?p.invitedBy,
+            }),
+          ])
         | Refuse(reason) => Ok([RegistrationProofRefused({emailId, reason: refusalReason(reason)})])
         }
       // No challenge to answer: nothing to count it against, and nothing to say.
@@ -318,10 +346,12 @@ module Make = (App: Reventless.Admission.Declaration) => {
 
     // Only a claim nobody has proved: once a proof settled, an account is on
     // its way, and withdrawing the claim would not stop it.
-    | WithdrawRegistration({emailId, withdrawnAt}) =>
-      switch state.stage {
-      | Pending(_) => Ok([RegistrationWithdrawn({emailId, withdrawnAt})])
-      | Unclaimed | Verified | Completed => Ok([])
+    | WithdrawRegistration({emailId, withdrawnAt, ?mayGrant}) =>
+      switch (inviterRefusal(state, ~mayGrant), state.stage) {
+      | (Some(why), _) => Error(why)
+      | (None, Pending(p)) =>
+        Ok([RegistrationWithdrawn({emailId, withdrawnAt, invitedBy: ?p.invitedBy})])
+      | (None, Unclaimed | Verified | Completed) => Ok([])
       }
 
     // Only an account: a claim nobody proved is withdrawn, and one being turned

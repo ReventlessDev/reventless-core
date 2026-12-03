@@ -103,6 +103,109 @@ describe("Platform_SelfRegistration", () => {
     )->toEqual(`{"start":"Registration_SignUp","complete":"Registration_CompleteRegistration","roles":["Shopper"],"openRoles":"Registration_RegistrationWindows","initially":"closed","policy":{"open":"Registration_OpenRegistration","close":"Registration_CloseRegistration"},"counts":"Registration_VisitorRequestCountsByIds"}`)
   )
 
+  // The door that invites, read against the plugin's own table: the groups one may invite to
+  // as the choices, and the groups that invite as who is offered the form. None where the
+  // table invites to no role, though the door is marked.
+  testSync("names the door that invites, its choices and who invites, under its table", () => {
+    let inviting = (admission): Reventless.Plugin.pluginStructure => {
+      ...registration,
+      admission,
+      admissionDoors: registration.admissionDoors
+      ->Option.getOr([])
+      ->Array.concat([{Reventless.Admission.component: "Invite", part: "invite"}]),
+    }
+    let inviteOf = admission =>
+      Platform_SelfRegistration.fromStructures(
+        [("Registration", inviting(admission))],
+        ~initially=InitiallyClosed,
+      )->Option.flatMap(c => c.invite)
+    let shop = [
+      {Reventless.Admission.role: "Shopper", strategy: SelfServiceWord},
+      {Reventless.Admission.role: "Merchandiser", strategy: InvitationWord, invitedBy: ["Admin"]},
+      {Reventless.Admission.role: "Fulfilment", strategy: ProvisionedWord},
+      {Reventless.Admission.role: "Admin", strategy: ProvisionedWord},
+    ]
+    let staff = [
+      {Reventless.Admission.role: "Shopper", strategy: SelfServiceWord},
+      {Reventless.Admission.role: "Merchandiser", strategy: InvitationWord, invitedBy: ["Admin"]},
+      {
+        Reventless.Admission.role: "Fulfilment",
+        strategy: InvitationWord,
+        invitedBy: ["Admin", "Merchandiser"],
+      },
+      {Reventless.Admission.role: "Admin", strategy: ProvisionedWord},
+    ]
+    expect((
+      inviteOf(shop),
+      inviteOf(staff),
+      inviteOf(registration.admission->Option.getOr([])),
+      Platform_SelfRegistration.fromStructures(
+        [("Registration", inviting(shop))],
+        ~initially=InitiallyClosed,
+      )
+      ->Option.map(c => c->Platform_SelfRegistration.configEntry->Pair.second->JSON.stringify)
+      ->Option.mapOr(
+        false,
+        t =>
+          t->String.includes(`"invite":{"mutation":"Registration_Invite","roles":["Merchandiser"],"by":["Admin"]}`),
+      ),
+    ))->toEqual((
+      Some({
+        Platform_SelfRegistration.mutation: "Registration_Invite",
+        roles: ["Merchandiser"],
+        by: ["Admin"],
+      }),
+      Some({
+        Platform_SelfRegistration.mutation: "Registration_Invite",
+        roles: ["Merchandiser", "Fulfilment"],
+        by: ["Admin", "Merchandiser"],
+      }),
+      None,
+      true,
+    ))
+  })
+
+  testSync(
+    "names the doors that resend and withdraw an invitation, and the list, where they are marked",
+    () =>
+      expect(
+        Platform_SelfRegistration.fromStructures(
+          [
+            (
+              "Registration",
+              {
+                ...registration,
+                admission: [
+                  {
+                    Reventless.Admission.role: "Merchandiser",
+                    strategy: InvitationWord,
+                    invitedBy: ["Admin"],
+                  },
+                ],
+                admissionDoors: registration.admissionDoors
+                ->Option.getOr([])
+                ->Array.concat([
+                  {Reventless.Admission.component: "Invite", part: "invite"},
+                  {Reventless.Admission.component: "ResendInvitation", part: "resend"},
+                  {Reventless.Admission.component: "WithdrawInvitation", part: "withdraw"},
+                  {Reventless.Admission.component: "Invitations", part: "invitations"},
+                ]),
+              },
+            ),
+          ],
+          ~initially=InitiallyClosed,
+        )
+        ->Option.flatMap(c => c.invite)
+        ->Option.map(i => (i.resend, i.withdraw, i.list)),
+      )->toEqual(
+        Some((
+          Some("Registration_ResendInvitation"),
+          Some("Registration_WithdrawInvitation"),
+          Some("Registration_Invitations"),
+        )),
+      ),
+  )
+
   let command = (name): Reventless.Plugin.commandDef => {
     name,
     schema: "{}",

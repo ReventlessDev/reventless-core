@@ -74,6 +74,7 @@ module Make = (App: Reventless.Admission.Declaration) => {
           email: personal,
           roles: staffNames,
           proofHash: secretHash,
+          invitedBy,
         }),
       )
     )
@@ -108,7 +109,7 @@ module Make = (App: Reventless.Admission.Declaration) => {
       givenEvents(challenged)
       ->whenCmd(invite(~at=eightDaysOn))
       ->thenEvents([
-        RegistrationExpired({emailId: emailId}),
+        RegistrationExpired({emailId, invitedBy}),
         RegistrationInvited({
           emailId,
           email: personal,
@@ -134,6 +135,66 @@ module Make = (App: Reventless.Admission.Declaration) => {
       )
     )
 
+    // An inviter's resend and withdrawal carry the roles they may grant; the ledger acts only on
+    // an invitation granting one of them, and says why not, since its caller is signed in.
+    let aMinuteOn = "2026-10-24T09:01:30.000Z"
+    let tenSecondsOn = "2026-10-24T09:00:15.000Z"
+    let resend = (~mayGrant=staff, ~at=aMinuteOn) => ReissueRegistrationChallenge({
+      emailId,
+      requestedAt: at,
+      mayGrant,
+    })
+    let withdraw = (~mayGrant=staff) => WithdrawRegistration({
+      emailId,
+      withdrawnAt: threeDaysOn,
+      mayGrant,
+    })
+    let joined = challenged->Array.concat([
+      RegistrationProofAccepted({
+        emailId,
+        email: personal,
+        roles: staffNames,
+        proofHash: secretHash,
+      }),
+      RegistrationCompleted({emailId: emailId}),
+    ])
+
+    // scenario-id: d90bf37f-36ec-41d8-853d-0707f4f2a596
+    test("an inviter who may grant its roles resends an invitation", () =>
+      givenEvents(challenged)
+      ->whenCmd(resend())
+      ->thenEvent(
+        RegistrationChallengeReissued({emailId, email: personal, reissuedAt: aMinuteOn, invitedBy}),
+      )
+    )
+
+    // scenario-id: e504b813-4a7a-4e57-a75b-3357d0412be0
+    test("an inviter's resend inside the cooldown is refused, saying so", () =>
+      givenEvents(challenged)->whenCmd(resend(~at=tenSecondsOn))->thenError(ResendTooSoon)
+    )
+
+    // scenario-id: 72a58ea8-19e0-4f73-a61b-07ecffcffef4
+    test("an inviter who may grant its roles withdraws an invitation", () =>
+      givenEvents(challenged)
+      ->whenCmd(withdraw())
+      ->thenEvent(RegistrationWithdrawn({emailId, withdrawnAt: threeDaysOn, invitedBy}))
+    )
+
+    // scenario-id: 96690900-5ce5-4b7d-9ba3-8e1dd2e082d4
+    test("an inviter who may grant none of its roles may not withdraw it", () =>
+      givenEvents(challenged)->whenCmd(withdraw(~mayGrant=[]))->thenError(MayNotGrantItsRoles)
+    )
+
+    // scenario-id: 36866afe-59b5-47ad-90a1-b355e8d36393
+    test("an invitation the person took up is not withdrawn", () =>
+      givenEvents(joined)->whenCmd(withdraw())->thenError(AlreadyJoined)
+    )
+
+    // scenario-id: 22dd56c6-b5d5-49de-8fe2-c8e80c5c3dcd
+    test("an address nothing claimed holds no invitation to resend", () =>
+      givenEvents([])->whenCmd(resend())->thenError(NotAnInvitation)
+    )
+
     let test = needing([aRoleByInvitation, aSelfServiceRole])
 
     // The table is the hard cap: a self-service role is signed up for, not invited to.
@@ -142,6 +203,21 @@ module Make = (App: Reventless.Admission.Declaration) => {
       givenEvents([])
       ->whenCmd(invite(~roles=staff->Array.concat([signUpRole])))
       ->thenError(NotByInvitation({role: nameOf(signUpRole)}))
+    )
+
+    // An inviter acts on what inviters did, not on a visitor's own sign-up.
+    // scenario-id: 0fa4c99d-1ea0-4e5a-94b5-aa90310b6f71
+    test("a visitor's sign-up is not an invitation an inviter may withdraw", () =>
+      givenEvents([
+        RegistrationRequested({
+          emailId,
+          email: personal,
+          roles: [nameOf(signUpRole)],
+          requestedAt: invitedAt,
+        }),
+      ])
+      ->whenCmd(WithdrawRegistration({emailId, withdrawnAt: threeDaysOn, mayGrant: staff}))
+      ->thenError(NotAnInvitation)
     )
 
     // 🚨 A visitor cannot take over an address someone was invited at.
