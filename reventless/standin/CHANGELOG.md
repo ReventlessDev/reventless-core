@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.11 (2026-12-03)
+
+### Features
+
+* **standin:** things begin and end their occasions by themselves ([adc0497](https://github.com/ReventlessDev/reventless-core/commit/adc049731e6ed6aa4c658806b217abc940134132))
+
+
 # 1.0.0-alpha.10 (2026-12-03)
 
 ### Features

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.224 (2026-12-03)
+
+### Features
+
+* **example:** the hybrid shop invites merchandisers, and a deploy asks an invitation-only plugin for what an invitation needs ([b7fb75c](https://github.com/ReventlessDev/reventless-core/commit/b7fb75c1babb6cc9538e22e39977dce8342eb491))
+* **registration:** invitations are gated by who may invite, can be resent and withdrawn, and are listed ([544c46b](https://github.com/ReventlessDev/reventless-core/commit/544c46bf356bbf9a1cfb52f641d8cae86066aa1c))
+
+
 # 3.0.0-alpha.223 (2026-12-03)
 
 ### Features

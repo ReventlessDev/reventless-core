@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.372 (2026-12-03)
+
+### Features
+
+* **example:** the hybrid shop invites merchandisers, and a deploy asks an invitation-only plugin for what an invitation needs ([b7fb75c](https://github.com/ReventlessDev/reventless-core/commit/b7fb75c1babb6cc9538e22e39977dce8342eb491))
+
+
 # 1.0.0-alpha.371 (2026-12-03)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-hybrid-platform-local
