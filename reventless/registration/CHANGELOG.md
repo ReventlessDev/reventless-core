@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.54 (2026-12-03)
+
+### Features
+
+* **registration:** the package ships an invitation door ([7815182](https://github.com/ReventlessDev/reventless-core/commit/78151829a096798082c13790ad8fdbc7f5a03557))
+
+
 # 1.0.0-alpha.53 (2026-12-03)
 
 ### Features

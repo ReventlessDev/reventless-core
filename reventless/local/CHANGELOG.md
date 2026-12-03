@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.357 (2026-12-03)
+
+### Features
+
+* **seed:** a play posts a device's step through its door ([62eb59d](https://github.com/ReventlessDev/reventless-core/commit/62eb59d4b1dccae252ede22c941f96a3f795505d))
+
+
 # 3.0.0-alpha.356 (2026-12-03)
 
 **Note:** Version bump only for package @reventlessdev/reventless-local
