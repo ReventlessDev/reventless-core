@@ -18,9 +18,10 @@ let tick = async (~seed, ~rates=Standin.Kind.exact, ids) => {
   let _ = kind.sync(~seed, [])
   let _ = kind.sync(~seed, rows(ids))
   let sent = []
-  await kind.fire(~timer="meter", ~now=at, async (~kind as _, ~id, send) =>
+  await kind.fire(~timer="meter", ~now=at, async (~kind as _, ~id, send) => {
     sent->Array.push((id, send.body))
-  )
+    Ok()
+  })
   sent->Array.toSorted(((a, _), (b, _)) => String.compare(a, b))
 }
 
@@ -45,7 +46,10 @@ describe("Standin.Kind:", () => {
     let _ = kind.sync(~seed=1, [])
     let _ = kind.sync(~seed=1, rows(["a"]))
     let sent = []
-    let to = async (~kind as _, ~id as _, send: Standin.send) => sent->Array.push(send)
+    let to = async (~kind as _, ~id as _, send: Standin.send) => {
+      sent->Array.push(send)
+      Ok()
+    }
     let fields = Dict.fromArray([("energyWh", JSON.Encode.float(5.))])
     expect(await kind.byHand(~id="a", ~message="reading", ~fields, ~now=at, to))->toEqual(Ok())
     expect(sent->Array.map(s => s.slice))->toEqual(["MeterCharger"])
@@ -84,8 +88,10 @@ describe("Standin.Kind:", () => {
         await kind.fire(
           ~timer="meter",
           ~now=at,
-          async (~kind as _, ~id as _, send) =>
-            sent->Array.push((i, send.body->ReventlessSeed.Seed.Commands.str("readingId"))),
+          async (~kind as _, ~id as _, send) => {
+            sent->Array.push((i, send.body->ReventlessSeed.Seed.Commands.str("readingId")))
+            Ok()
+          },
         )
       }
       sent
@@ -115,7 +121,10 @@ describe("Standin.Kind:", () => {
       ->Option.flatMap(((_, t)) => t->ReventlessSeed.Seed.Commands.get("silent"))
     expect(silent())->toEqual(Some(JSON.parseOrThrow(`{"ticks": 2, "onPurpose": true}`)))
     let sent = ref(0)
-    let to = async (~kind as _, ~id as _, _) => sent := sent.contents + 1
+    let to = async (~kind as _, ~id as _, _) => {
+      sent := sent.contents + 1
+      Ok()
+    }
     await kind.fire(~timer="meter", ~now=at, to)
     expect(sent.contents)->toBe(0)
     await kind.fire(~timer="meter", ~now=at, to)
@@ -141,8 +150,10 @@ describe("Standin.Kind:", () => {
     await kind.fire(
       ~timer="meter",
       ~now=at,
-      async (~kind as _, ~id as _, send) =>
-        written := send.body->ReventlessSeed.Seed.Commands.str("at")->Option.getOr(""),
+      async (~kind as _, ~id as _, send) => {
+        written := send.body->ReventlessSeed.Seed.Commands.str("at")->Option.getOr("")
+        Ok()
+      },
     )
     expect(Date.fromString(written.contents)->Date.getTime -. at->Date.getTime)->toBe(
       drift *. 1000.,

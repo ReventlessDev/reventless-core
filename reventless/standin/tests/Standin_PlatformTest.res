@@ -162,6 +162,27 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
   )
 
   testPromiseWithTimeout(
+    "each kind's occasions are served, and one it does not have cannot be set",
+    async () => {
+      let p = it(on)
+      let kinds = (await stateOf(p))->Seed.Commands.items("kinds")
+      expect(kinds->Array.map(k => k->Seed.Commands.get("occasions")))->toEqual([
+        Some(JSON.Encode.array([])),
+      ])
+      let (status, json) = await p->FixturePlatform.request(
+        ~method="POST",
+        ~path="/__inmemory/standins/occasion",
+        ~body=`{"kind": "Charger", "occasion": "session", "everyMinutes": 30}`,
+      )
+      expect((status, json->Seed.Commands.str("error")))->toEqual((
+        404,
+        Some("Charger has no occasion session"),
+      ))
+    },
+    120_000,
+  )
+
+  testPromiseWithTimeout(
     "with REVENTLESS_STANDINS=off the platform starts quiet, and a told thing is not reachable",
     async () => {
       let p = it(off)

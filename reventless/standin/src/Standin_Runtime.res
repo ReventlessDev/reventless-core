@@ -55,7 +55,22 @@ type t = {
   // The file the twins' states are kept in between runs, `{kind: {id: state}}`; none, they start
   // afresh each run.
   keepIn?: string,
+  // What the occasions draw from, as last read: each draw's values, by its view and field.
+  mutable drawn: dict<array<JSON.t>>,
+  // The twins' time of day, in milliseconds since the epoch: the true time when the run starts,
+  // and moved on with the occasions at the run's speed, so a window of hours passes in minutes at
+  // 60x. None before it starts.
+  mutable clockMs: option<float>,
 }
+
+/** How often the occasions are moved on, in simulated time. */
+let playEveryMs = 60_000.
+
+/** The key a draw's values are kept under. */
+let drawKey = (d: Standin_Kind.draw) => `${d.view} ${d.from}`
+
+/** Where the occasions' settings and places are kept in the run's file, beside the kinds'. */
+let playKey = "@occasions"
 
 let keep = 200
 
@@ -85,7 +100,12 @@ let make = (
   running: false,
   off: [],
   ?keepIn,
+  drawn: Dict.make(),
+  clockMs: None,
 }
+
+/** The twins' time of day: the simulated clock, or the true time before the run starts. */
+let clock = (r: t): Date.t => Date.fromTime(r.clockMs->Option.getOr(Date.now()))
 
 /** Writes every twin's state to the run's file; nothing where it keeps none, or it cannot be
     written (the next run then starts those twins afresh). */
@@ -94,6 +114,10 @@ let save = (r: t): unit =>
   | None => ()
   | Some(path) =>
     let all = r.kinds->Array.map(k => (k.name, JSON.Encode.object(k.kept())))->Dict.fromArray
+    all->Dict.set(
+      playKey,
+      r.kinds->Array.map(k => (k.name, k.keptPlay()))->Dict.fromArray->JSON.Encode.object,
+    )
     try {
       NodeFs.mkdirSync(NodePath.dirname(path), {recursive: true})
       NodeFs.writeFileSync(path, JSON.stringify(JSON.Encode.object(all)))
@@ -115,6 +139,11 @@ let load = (r: t): unit =>
         | _ => ()
         }
       )
+      switch all->Dict.get(playKey) {
+      | Some(Object(play)) =>
+        r.kinds->Array.forEach(k => play->Dict.get(k.name)->Option.forEach(k.restorePlay))
+      | _ => ()
+      }
     | _ => ()
     | exception _ => ()
     }
@@ -132,7 +161,8 @@ let check = (r: t, ~slices: array<string>): result<unit, string> =>
   | None => Ok()
   }
 
-/** Posts through the doors; `collect` also hears this call's records, which the
+/** Posts through the doors, and answers with whether the door took it, or why not (its refusal,
+    its status, or that it was not sent); `collect` also hears this call's records, which the
     kept list cannot say once it is full and every new one pushes out the oldest. */
 let send = (r: t, ~collect: sent => unit=_ => ()): Standin_Kind.sendTo =>
   (~kind, ~id, send) => {
@@ -143,7 +173,9 @@ let send = (r: t, ~collect: sent => unit=_ => ()): Standin_Kind.sendTo =>
       ) {
       | (Some(door), Some(field)) =>
         switch r.commands->Seed.Commands.checkBody(~field, send.body) {
-        | Error(why) => Console.error(`[Standin] ${kind} ${id}: not sent — ${why}`)
+        | Error(why) =>
+          Console.error(`[Standin] ${kind} ${id}: not sent — ${why}`)
+          Error(`not sent: ${why}`)
         | Ok() =>
           let now = Date.now()
           let answer = try await door->Standin_Doors.post(
@@ -168,13 +200,20 @@ let send = (r: t, ~collect: sent => unit=_ => ()): Standin_Kind.sendTo =>
             Console.error(
               `[Standin] ${kind} ${id}: ${send.slice} answered ${answer.status->Int.toString} ${answer.body}`,
             )
+            Error(record.error->Option.getOr(`answered ${answer.status->Int.toString}`))
+          } else {
+            Ok()
           }
         }
-      | _ => Console.error(`[Standin] ${kind} ${id}: no door for ${send.slice}`)
+      | _ =>
+        Console.error(`[Standin] ${kind} ${id}: no door for ${send.slice}`)
+        Error(`no door for ${send.slice}`)
       }
-    let p = work()
+    let answer = work()
+    let p = answer->Promise.thenResolve(_ => ())
     r.inFlight = r.inFlight->Array.concat([p])
-    p->Promise.thenResolve(() => r.inFlight = r.inFlight->Array.filter(q => q !== p))
+    p->Promise.thenResolve(() => r.inFlight = r.inFlight->Array.filter(q => q !== p))->ignore
+    answer
   }
 
 let rowId = (row: JSON.t, ~idField: string): option<string> =>
@@ -200,8 +239,34 @@ let refresh = async (r: t): unit => {
       }
     }
   )
-  let _ = await Promise.all(reads)
+  // What the occasions draw from: each view and field once, whatever kinds draw it.
+  let draws =
+    r.kinds
+    ->Array.flatMap(k => k.occasions()->Array.flatMap(o => o.draws->Option.getOr([])))
+    ->Array.reduce([], (acc, d) =>
+      acc->Array.some(x => drawKey(x) == drawKey(d)) ? acc : acc->Array.concat([d])
+    )
+  let drawing = draws->Array.map(async (d: Standin_Kind.draw) =>
+    switch await r.client->Seed.Client.queryAllNodes(~field=d.view, ~selection=d.from) {
+    | rows =>
+      r.drawn->Dict.set(
+        drawKey(d),
+        rows->Array.filterMap(row =>
+          switch row->Seed.Commands.get(d.from) {
+          | None | Some(Null) => None
+          | value => value
+          }
+        ),
+      )
+    | exception _ => Console.error(`[Standin] ${d.view} could not be read for its ${d.from}`)
+    }
+  )
+  let _ = await Promise.all(Array.concat(reads, drawing))
 }
+
+/** A draw's values as last read: none before the first read, or where its view has no rows. */
+let drawnFor = (r: t, d: Standin_Kind.draw): array<JSON.t> =>
+  r.drawn->Dict.get(drawKey(d))->Option.getOr([])
 
 /** Starts every kind's timers, at the run's speed, after a first read of the views. Each runs once
     at once, with no time elapsed, as a device reports when it starts: a heartbeat every quarter
@@ -209,6 +274,7 @@ let refresh = async (r: t): unit => {
 let start = async (r: t): unit =>
   if !r.running {
     r.running = true
+    r.clockMs = Some(Date.now())
     load(r)
     await refresh(r)
     r.kinds->Array.forEach(kind =>
@@ -233,12 +299,33 @@ let start = async (r: t): unit =>
         )
       )
     )
+    // The clock and the occasions, moved on every simulated minute: the clock always, the
+    // occasions of each kind that has any and is on.
+    let playing = r.kinds->Array.filter(kind => kind.occasions() != [])
+    let plays = [NodeTimers.setInterval(() =>
+        if r.running {
+          r.clockMs = Some(clock(r)->Date.getTime +. playEveryMs)
+          playing->Array.forEach(kind =>
+            if !(r.off->Array.includes(kind.name)) {
+              kind.play(
+                ~elapsedMs=playEveryMs,
+                ~now=Date.make(),
+                ~clock=clock(r),
+                ~drawn=d => drawnFor(r, d),
+                send(r),
+              )
+              ->Promise.thenResolve(() => save(r))
+              ->ignore
+            }
+          )
+        }
+      , Seed.Pace.realMs(r.speed, playEveryMs)->Math.Int.max(1))]
     let reread = NodeTimers.setInterval(() =>
       if r.running {
         refresh(r)->ignore
       }
     , r.refreshMs)
-    r.handles = timers->Array.concat([reread])
+    r.handles = timers->Array.concat(plays)->Array.concat([reread])
   }
 
 /** Ends every timer and waits for the sends already under way: none is left half done. */
@@ -304,6 +391,64 @@ let setRates = (r: t, ~kind: string, rates: Standin_Kind.rates): result<unit, st
   switch r.kinds->Array.find(k => k.name == kind) {
   | None => Error(`no kind ${kind}`)
   | Some(k) => Ok(k.setRates(rates))
+  }
+
+/** Sets how often a kind's occasion begins, how long it lasts, in which hours and in which
+    waves, while it runs; kept with the twins' states. */
+let setOccasion = (r: t, ~kind: string, ~name: string, settings: Standin_Kind.settings): result<
+  unit,
+  string,
+> =>
+  switch r.kinds->Array.find(k => k.name == kind) {
+  | None => Error(`no kind ${kind}`)
+  | Some(k) => k.setOccasion(~name, settings)->Result.map(() => save(r))
+  }
+
+/** Begins a kind's occasion now on `share` of a group's idle twins (of all, with no group), within
+    `spreadMs` of simulated time: what each door said to the beginnings made at once, and how many
+    twins were chosen. */
+let wave = async (r: t, ~kind: string, ~name: string, ~group=?, ~share=1., ~spreadMs=0.): result<
+  (int, array<sent>),
+  string,
+> =>
+  switch r.kinds->Array.find(k => k.name == kind) {
+  | None => Error(`no kind ${kind}`)
+  | Some(k) =>
+    let answers = []
+    let result = await k.wave(
+      ~name,
+      ~group?,
+      ~share,
+      ~spreadMs,
+      ~now=Date.make(),
+      ~clock=clock(r),
+      ~drawn=d => drawnFor(r, d),
+      send(r, ~collect=s => answers->Array.push(s)),
+    )
+    save(r)
+    result->Result.map(n => (n, answers))
+  }
+
+/** Ends a kind's occasion now on every twin of a group (of all, with no group) that is in one,
+    and calls off the beginnings a wave has yet to make: how many it ended, and what each door
+    said. */
+let endAll = async (r: t, ~kind: string, ~name: string, ~group=?): result<
+  (int, array<sent>),
+  string,
+> =>
+  switch r.kinds->Array.find(k => k.name == kind) {
+  | None => Error(`no kind ${kind}`)
+  | Some(k) =>
+    let answers = []
+    let result = await k.endAll(
+      ~name,
+      ~group?,
+      ~now=Date.make(),
+      ~clock=clock(r),
+      send(r, ~collect=s => answers->Array.push(s)),
+    )
+    save(r)
+    result->Result.map(n => (n, answers))
   }
 
 /** Silences one twin on purpose, for `ticks` of its timers. */

@@ -7,15 +7,18 @@ import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as Nodetimers from "node:timers";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as McpSdk_Helpers from "@reventlessdev/rescript-mcp-sdk/src/McpSdk_Helpers.res.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Logger$ReventlessCore from "@reventlessdev/reventless-core/src/util/Logger.res.mjs";
+import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Seed_Pace$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Pace.res.mjs";
 import * as LocalAuth$ReventlessLocal from "./adapter/Auth/LocalAuth.res.mjs";
 import * as Seed_Client$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Client.res.mjs";
 import * as BackendState$ReventlessLocal from "./adapter/BackendState.res.mjs";
 import * as Seed_Commands$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Commands.res.mjs";
 import * as LocalEventTap$ReventlessLocal from "./adapter/LocalEventTap.res.mjs";
+import * as Standin_Kind$ReventlessStandin from "@reventlessdev/reventless-standin/src/Standin_Kind.res.mjs";
 import * as DomainMCP_Server$ReventlessLocal from "./adapter/DomainMCP_Server.res.mjs";
 import * as LocalCapabilities$ReventlessLocal from "./adapter/LocalCapabilities.res.mjs";
 import * as Standin_Runtime$ReventlessStandin from "@reventlessdev/reventless-standin/src/Standin_Runtime.res.mjs";
@@ -41,14 +44,14 @@ let running = {
   contents: undefined
 };
 
-let identity_groups = [];
-
-let identity = {
-  userId: "local-standins",
-  username: "standins",
-  groups: identity_groups,
-  provider: "InMemory"
-};
+function identity() {
+  return {
+    userId: "local-standins",
+    username: "standins",
+    groups: OwnerScope$Reventless.elevatedGroups(),
+    provider: "InMemory"
+  };
+}
 
 let log = Logger$ReventlessCore.fromEnv();
 
@@ -138,7 +141,7 @@ async function start(config, domainPort, envOpt) {
   let client = Seed_Client$ReventlessSeed.make({
     endpoint: base + `/graphql`
   });
-  Seed_Client$ReventlessSeed.useToken(client, LocalAuth$ReventlessLocal.Login.mint(identity));
+  Seed_Client$ReventlessSeed.useToken(client, LocalAuth$ReventlessLocal.Login.mint(identity()));
   let commands;
   try {
     commands = await Seed_Commands$ReventlessSeed.fetch(client);
@@ -190,6 +193,50 @@ function ratesJson(r) {
   ]);
 }
 
+function occasionJson(o) {
+  return Object.fromEntries(Belt_Array.concatMany([
+    [
+      [
+        "name",
+        o.name
+      ],
+      [
+        "begins",
+        o.begins
+      ],
+      [
+        "ends",
+        o.ends
+      ],
+      [
+        "draws",
+        Stdlib_Option.getOr(o.draws, []).map(d => Object.fromEntries([
+          [
+            "field",
+            d.field
+          ],
+          [
+            "view",
+            d.view
+          ],
+          [
+            "from",
+            d.from
+          ]
+        ]))
+      ]
+    ],
+    Stdlib_Option.mapOr(o.groupBy, [], g => [[
+        "groupBy",
+        g
+      ]]),
+    [[
+        "settings",
+        Standin_Kind$ReventlessStandin.settingsJson(o.settings, 60000)
+      ]]
+  ]));
+}
+
 function sentJson(s) {
   return Object.fromEntries(Belt_Array.concatMany([
     [
@@ -232,6 +279,10 @@ function stateJson(r) {
       r.speed
     ],
     [
+      "clock",
+      Standin_Runtime$ReventlessStandin.clock(r).toISOString()
+    ],
+    [
       "kinds",
       r.kinds.map(k => Object.fromEntries([
         [
@@ -253,6 +304,10 @@ function stateJson(r) {
         [
           "rates",
           ratesJson(k.rates())
+        ],
+        [
+          "occasions",
+          k.occasions().map(occasionJson)
         ],
         [
           "instances",
@@ -414,6 +469,137 @@ function misbehave(r, d) {
   ];
 }
 
+function occasionOf(r, d) {
+  let match = field(d, "kind");
+  let match$1 = field(d, "occasion");
+  if (match === undefined) {
+    return {
+      TAG: "Error",
+      _0: [
+        400,
+        errorJson("give kind and occasion")
+      ]
+    };
+  }
+  if (match$1 === undefined) {
+    return {
+      TAG: "Error",
+      _0: [
+        400,
+        errorJson("give kind and occasion")
+      ]
+    };
+  }
+  let k = r.kinds.find(k => k.name === match);
+  if (k === undefined) {
+    return {
+      TAG: "Error",
+      _0: [
+        404,
+        errorJson(`no kind ` + match)
+      ]
+    };
+  }
+  let o = k.occasions().find(o => o.name === match$1);
+  if (o !== undefined) {
+    return {
+      TAG: "Ok",
+      _0: [
+        match,
+        o
+      ]
+    };
+  } else {
+    return {
+      TAG: "Error",
+      _0: [
+        404,
+        errorJson(match + ` has no occasion ` + match$1)
+      ]
+    };
+  }
+}
+
+function setOccasion(r, d) {
+  let answer = occasionOf(r, d);
+  if (answer.TAG !== "Ok") {
+    return answer._0;
+  }
+  let match = answer._0;
+  let o = match[1];
+  let kind = match[0];
+  let why = Stdlib_Result.flatMap(Standin_Kind$ReventlessStandin.settingsOf(d, o.settings, 60000), settings => Standin_Runtime$ReventlessStandin.setOccasion(r, kind, o.name, settings));
+  if (why.TAG === "Ok") {
+    return [
+      200,
+      stateJson(r)
+    ];
+  } else {
+    return [
+      400,
+      errorJson(why._0)
+    ];
+  }
+}
+
+async function wave(r, d) {
+  let answer = occasionOf(r, d);
+  if (answer.TAG !== "Ok") {
+    return answer._0;
+  }
+  let match = answer._0;
+  let why = await Standin_Runtime$ReventlessStandin.wave(r, match[0], match[1].name, field(d, "group"), Stdlib_Option.getOr(number(d, "share"), 1), Stdlib_Option.getOr(number(d, "spread"), 0) * 60000);
+  if (why.TAG !== "Ok") {
+    return [
+      400,
+      errorJson(why._0)
+    ];
+  }
+  let match$1 = why._0;
+  return [
+    200,
+    Object.fromEntries([
+      [
+        "chosen",
+        match$1[0]
+      ],
+      [
+        "sent",
+        match$1[1].map(sentJson)
+      ]
+    ])
+  ];
+}
+
+async function endAll(r, d) {
+  let answer = occasionOf(r, d);
+  if (answer.TAG !== "Ok") {
+    return answer._0;
+  }
+  let match = answer._0;
+  let why = await Standin_Runtime$ReventlessStandin.endAll(r, match[0], match[1].name, field(d, "group"));
+  if (why.TAG !== "Ok") {
+    return [
+      400,
+      errorJson(why._0)
+    ];
+  }
+  let match$1 = why._0;
+  return [
+    200,
+    Object.fromEntries([
+      [
+        "ended",
+        match$1[0]
+      ],
+      [
+        "sent",
+        match$1[1].map(sentJson)
+      ]
+    ])
+  ];
+}
+
 let prefix = "/__inmemory/standins";
 
 async function route(method, path, body) {
@@ -453,9 +639,23 @@ async function route(method, path, body) {
     case "POST" :
       let exit$1 = 0;
       switch (match) {
+        case "/end" :
+          if (parsed !== undefined) {
+            tmp = await endAll(r, parsed);
+          } else {
+            exit$1 = 2;
+          }
+          break;
         case "/misbehave" :
           if (parsed !== undefined) {
             tmp = misbehave(r, parsed);
+          } else {
+            exit$1 = 2;
+          }
+          break;
+        case "/occasion" :
+          if (parsed !== undefined) {
+            tmp = setOccasion(r, parsed);
           } else {
             exit$1 = 2;
           }
@@ -470,6 +670,13 @@ async function route(method, path, body) {
         case "/switch" :
           if (parsed !== undefined) {
             tmp = switchKind(r, parsed);
+          } else {
+            exit$1 = 2;
+          }
+          break;
+        case "/wave" :
+          if (parsed !== undefined) {
+            tmp = await wave(r, parsed);
           } else {
             exit$1 = 2;
           }
@@ -528,11 +735,17 @@ function registerTools() {
   tool("local_standin_send", "Sends one of a kind's messages for one instance now, through the door the real thing uses, and says what the door answered.", `{"kind": {"type": "string"}, "id": {"type": "string"}, "message": {"type": "string"}, "fields": {"type": "object"}}`, `["kind", "id", "message"]`, sendByHand);
   tool("local_standin_switch", "Switches a kind on or off: off, its instances send nothing by themselves.", `{"kind": {"type": "string"}, "on": {"type": "boolean"}}`, `["kind", "on"]`, switchKind);
   tool("local_standin_misbehave", "Changes how a kind misbehaves: the chance (0 to 1) of silence, repeats, late sends and clock drift; with silenceInstance and ticks, silences that instance on purpose.", `{"kind": {"type": "string"}, "silence": {"type": "number"}, "silenceInstance": {"type": "string"}, "repeats": {"type": "number"}, "late": {"type": "number"}, "drift": {"type": "number"}, "ticks": {"type": "number"}}`, `["kind"]`, misbehave);
+  let span = `{"oneOf": [{"type": "number"}, {"type": "object", "properties": {"from": {"type": "number"}, "to": {"type": "number"}}}]}`;
+  tool("local_standin_occasion", "Sets how one of a kind's occasions (such as a charging session) plays by itself, in simulated minutes and times of the day; each part given replaces the one it has. every: the wait before an instance begins one on its own, drawn from {from, to} (0 to 0: none on their own). lasts: how long one lasts, drawn from {from, to}. window: {from: \"07:00\", to: \"22:00\"}, the hours they begin in, or null for all day. waves: {every: {from, to}, share, spread}, one begun every so often on a share (0 to 1) of each group's idle instances (a charger's site), within spread minutes, or null for none. The kinds' occasions and their settings are listed by local_standins.", `{"kind": {"type": "string"}, "occasion": {"type": "string"}, "every": ` + span + `, "lasts": ` + span + `, "window": {"type": ["object", "null"]}, "waves": {"type": ["object", "null"]}}`, `["kind", "occasion"]`, setOccasion);
+  tool("local_standin_wave", "Begins one of a kind's occasions now on a share (0 to 1, default 1) of a group's idle instances (all instances with no group; a group is the value of the occasion's groupBy field, such as a site id), within spread simulated minutes (default 0: at once). Says how many it chose and what the doors answered.", `{"kind": {"type": "string"}, "occasion": {"type": "string"}, "group": {"type": "string"}, "share": {"type": "number"}, "spread": {"type": "number"}}`, `["kind", "occasion"]`, wave);
+  tool("local_standin_end", "Ends one of a kind's occasions now on every instance of a group (all with no group) that is in one, and calls off the beginnings a wave has yet to make.", `{"kind": {"type": "string"}, "occasion": {"type": "string"}, "group": {"type": "string"}}`, `["kind", "occasion"]`, endAll);
 }
 
 let Standin;
 
 let Seed;
+
+let minute = 60000;
 
 export {
   Standin,
@@ -553,6 +766,8 @@ export {
   start,
   str,
   ratesJson,
+  minute,
+  occasionJson,
   sentJson,
   stateJson,
   errorJson,
@@ -561,6 +776,10 @@ export {
   sendByHand,
   switchKind,
   misbehave,
+  occasionOf,
+  setOccasion,
+  wave,
+  endAll,
   prefix,
   route,
   tool,

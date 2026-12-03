@@ -25,11 +25,14 @@ let isOff = (~env=NodeProcess.env): bool =>
 
 let running: ref<option<Standin.Runtime.t>> = ref(None)
 
-/** The account the stand-ins read views as: their own, in no group. */
-let identity: Reventless.Identity.t = {
+/** The account the stand-ins read views as: their own, in the groups that see every owner's rows,
+    as a device's backend sees every account it serves. In no group, an owner-scoped view (the
+    drivers a session draws its token from) would show them nothing. Read when they start, once the
+    app has said which groups those are. */
+let identity = (): Reventless.Identity.t => {
   userId: "local-standins",
   username: "standins",
-  groups: [],
+  groups: Reventless.OwnerScope.elevatedGroups(),
   provider: InMemory,
 }
 
@@ -91,7 +94,7 @@ let start = async (config: config, ~domainPort: int, ~env=NodeProcess.env): unit
   } else {
     let base = `http://localhost:${domainPort->Int.toString}`
     let client = Seed.Client.make(~config={endpoint: `${base}/graphql`})
-    client->Seed.Client.useToken(LocalAuth.Login.mint(identity))
+    client->Seed.Client.useToken(LocalAuth.Login.mint(identity()))
     switch await Seed.Commands.fetch(client) {
     | exception _ => error("the API's description could not be read; the stand-ins do not run")
     | commands =>
@@ -146,6 +149,38 @@ let ratesJson = (r: Standin.Kind.rates): JSON.t =>
     ]),
   )
 
+let minute = 60_000.
+
+/** An occasion as served: its messages, what it draws and groups by, and its settings in minutes
+    and times of the day. */
+let occasionJson = (o: Standin.Kind.shown): JSON.t =>
+  JSON.Encode.object(
+    Dict.fromArray(
+      [
+        ("name", str(o.name)),
+        ("begins", str(o.begins)),
+        ("ends", str(o.ends)),
+        (
+          "draws",
+          o.draws
+          ->Option.getOr([])
+          ->Array.map(d =>
+            JSON.Encode.object(
+              Dict.fromArray([
+                ("field", str(d.field)),
+                ("view", str(d.view)),
+                ("from", str(d.from)),
+              ]),
+            )
+          )
+          ->JSON.Encode.array,
+        ),
+        ...o.groupBy->Option.mapOr([], g => [("groupBy", str(g))]),
+        ("settings", Standin.Kind.settingsJson(o.settings, ~unitMs=minute)),
+      ],
+    ),
+  )
+
 let sentJson = (s: Standin.Runtime.sent): JSON.t =>
   JSON.Encode.object(
     Dict.fromArray(
@@ -166,6 +201,7 @@ let stateJson = (r: Standin.Runtime.t): JSON.t =>
   JSON.Encode.object(
     Dict.fromArray([
       ("speed", JSON.Encode.float(r.speed)),
+      ("clock", str(r->Standin.Runtime.clock->Date.toISOString)),
       (
         "kinds",
         r.kinds
@@ -177,6 +213,7 @@ let stateJson = (r: Standin.Runtime.t): JSON.t =>
               ("byHandOnly", JSON.Encode.bool(k.timers == [])),
               ("messages", k.messages->Array.map(str)->JSON.Encode.array),
               ("rates", ratesJson(k.rates())),
+              ("occasions", k.occasions()->Array.map(occasionJson)->JSON.Encode.array),
               (
                 "instances",
                 k.twins()
@@ -265,6 +302,82 @@ let misbehave = (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
     }
   }
 
+let occasionOf = (r: Standin.Runtime.t, d: dict<JSON.t>) =>
+  switch (field(d, "kind"), field(d, "occasion")) {
+  | (Some(kind), Some(name)) =>
+    switch r.kinds->Array.find(k => k.name == kind) {
+    | None => Error((404, errorJson(`no kind ${kind}`)))
+    | Some(k) =>
+      switch k.occasions()->Array.find(o => o.name == name) {
+      | None => Error((404, errorJson(`${kind} has no occasion ${name}`)))
+      | Some(o) => Ok((kind, o))
+      }
+    }
+  | _ => Error((400, errorJson("give kind and occasion")))
+  }
+
+/** Changes an occasion's settings, in minutes and times of the day, each part given over the one
+    it has: `{kind, occasion, every: {from, to}, lasts: {from, to}, window: {from: "07:00", to:
+    "22:00"} | null, waves: {every: {from, to}, share, spread} | null}`. */
+let setOccasion = (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
+  switch occasionOf(r, d) {
+  | Error(answer) => answer
+  | Ok((kind, o)) =>
+    switch JSON.Encode.object(d)
+    ->Standin.Kind.settingsOf(~base=o.settings, ~unitMs=minute)
+    ->Result.flatMap(settings => r->Standin.Runtime.setOccasion(~kind, ~name=o.name, settings)) {
+    | Ok() => (200, stateJson(r))
+    | Error(why) => (400, errorJson(why))
+    }
+  }
+
+/** Begins an occasion now on a share of a group's idle instances (of all, with no group), within
+    `spread` simulated minutes: `{kind, occasion, group?, share?, spread?}`, share 1 and spread 0
+    when not given. */
+let wave = async (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
+  switch occasionOf(r, d) {
+  | Error(answer) => answer
+  | Ok((kind, o)) =>
+    switch await r->Standin.Runtime.wave(
+      ~kind,
+      ~name=o.name,
+      ~group=?field(d, "group"),
+      ~share=number(d, "share")->Option.getOr(1.),
+      ~spreadMs=number(d, "spread")->Option.getOr(0.) *. minute,
+    ) {
+    | Error(why) => (400, errorJson(why))
+    | Ok((n, sent)) => (
+        200,
+        JSON.Encode.object(
+          Dict.fromArray([
+            ("chosen", JSON.Encode.int(n)),
+            ("sent", sent->Array.map(sentJson)->JSON.Encode.array),
+          ]),
+        ),
+      )
+    }
+  }
+
+/** Ends an occasion now on every instance of a group (of all, with no group) that is in one:
+    `{kind, occasion, group?}`. */
+let endAll = async (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
+  switch occasionOf(r, d) {
+  | Error(answer) => answer
+  | Ok((kind, o)) =>
+    switch await r->Standin.Runtime.endAll(~kind, ~name=o.name, ~group=?field(d, "group")) {
+    | Error(why) => (400, errorJson(why))
+    | Ok((n, sent)) => (
+        200,
+        JSON.Encode.object(
+          Dict.fromArray([
+            ("ended", JSON.Encode.int(n)),
+            ("sent", sent->Array.map(sentJson)->JSON.Encode.array),
+          ]),
+        ),
+      )
+    }
+  }
+
 let prefix = "/__inmemory/standins"
 
 /** Answers a request under `/__inmemory/standins`, or `None` for any other path. */
@@ -284,6 +397,9 @@ let route = async (~method: string, ~path: string, ~body: string): option<(int, 
         | ("POST", "/send", Some(d)) => await sendByHand(r, d)
         | ("POST", "/switch", Some(d)) => switchKind(r, d)
         | ("POST", "/misbehave", Some(d)) => misbehave(r, d)
+        | ("POST", "/occasion", Some(d)) => setOccasion(r, d)
+        | ("POST", "/wave", Some(d)) => await wave(r, d)
+        | ("POST", "/end", Some(d)) => await endAll(r, d)
         | ("POST", _, None) => (400, errorJson("body is not a JSON object"))
         | _ => (404, errorJson(`no ${method} ${path}`))
         },
@@ -343,5 +459,27 @@ let registerTools = () => {
     ~properties=`{"kind": {"type": "string"}, "silence": {"type": "number"}, "silenceInstance": {"type": "string"}, "repeats": {"type": "number"}, "late": {"type": "number"}, "drift": {"type": "number"}, "ticks": {"type": "number"}}`,
     ~required=`["kind"]`,
     ~run=async (r, d) => misbehave(r, d),
+  )
+  let span = `{"oneOf": [{"type": "number"}, {"type": "object", "properties": {"from": {"type": "number"}, "to": {"type": "number"}}}]}`
+  tool(
+    ~name="local_standin_occasion",
+    ~description="Sets how one of a kind's occasions (such as a charging session) plays by itself, in simulated minutes and times of the day; each part given replaces the one it has. every: the wait before an instance begins one on its own, drawn from {from, to} (0 to 0: none on their own). lasts: how long one lasts, drawn from {from, to}. window: {from: \"07:00\", to: \"22:00\"}, the hours they begin in, or null for all day. waves: {every: {from, to}, share, spread}, one begun every so often on a share (0 to 1) of each group's idle instances (a charger's site), within spread minutes, or null for none. The kinds' occasions and their settings are listed by local_standins.",
+    ~properties=`{"kind": {"type": "string"}, "occasion": {"type": "string"}, "every": ${span}, "lasts": ${span}, "window": {"type": ["object", "null"]}, "waves": {"type": ["object", "null"]}}`,
+    ~required=`["kind", "occasion"]`,
+    ~run=async (r, d) => setOccasion(r, d),
+  )
+  tool(
+    ~name="local_standin_wave",
+    ~description="Begins one of a kind's occasions now on a share (0 to 1, default 1) of a group's idle instances (all instances with no group; a group is the value of the occasion's groupBy field, such as a site id), within spread simulated minutes (default 0: at once). Says how many it chose and what the doors answered.",
+    ~properties=`{"kind": {"type": "string"}, "occasion": {"type": "string"}, "group": {"type": "string"}, "share": {"type": "number"}, "spread": {"type": "number"}}`,
+    ~required=`["kind", "occasion"]`,
+    ~run=wave,
+  )
+  tool(
+    ~name="local_standin_end",
+    ~description="Ends one of a kind's occasions now on every instance of a group (all with no group) that is in one, and calls off the beginnings a wave has yet to make.",
+    ~properties=`{"kind": {"type": "string"}, "occasion": {"type": "string"}, "group": {"type": "string"}}`,
+    ~required=`["kind", "occasion"]`,
+    ~run=endAll,
   )
 }

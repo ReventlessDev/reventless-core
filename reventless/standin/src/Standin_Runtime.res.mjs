@@ -5,6 +5,8 @@ import * as Nodepath from "node:path";
 import * as Nodetimers from "node:timers";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Seed_Pace$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Pace.res.mjs";
 import * as Seed_Client$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Client.res.mjs";
 import * as Seed_Commands$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Commands.res.mjs";
@@ -36,6 +38,12 @@ function refusalOf(status, body) {
   }
 }
 
+function drawKey(d) {
+  return d.view + ` ` + d.from;
+}
+
+let playKey = "@occasions";
+
 function make(client, doors, commands, kinds, speedOpt, seedOpt, refreshMsOpt, onSentOpt, keepIn, param) {
   let speed = speedOpt !== undefined ? speedOpt : 1;
   let seed = seedOpt !== undefined ? seedOpt : 1;
@@ -55,8 +63,14 @@ function make(client, doors, commands, kinds, speedOpt, seedOpt, refreshMsOpt, o
     inFlight: [],
     running: false,
     off: [],
-    keepIn: keepIn
+    keepIn: keepIn,
+    drawn: {},
+    clockMs: undefined
   };
+}
+
+function clock(r) {
+  return new Date(Stdlib_Option.getOr(r.clockMs, Date.now()));
 }
 
 function save(r) {
@@ -67,6 +81,10 @@ function save(r) {
   let all = Object.fromEntries(r.kinds.map(k => [
     k.name,
     k.kept()
+  ]));
+  all[playKey] = Object.fromEntries(r.kinds.map(k => [
+    k.name,
+    k.keptPlay()
   ]));
   try {
     Nodefs.mkdirSync(Nodepath.dirname(path), {
@@ -100,6 +118,14 @@ function load(r) {
       return k.restore(match);
     }
   });
+  let match = all[playKey];
+  if (match === undefined) {
+    return;
+  }
+  if (typeof match !== "object" || match === null || Array.isArray(match)) {
+    return;
+  }
+  r.kinds.forEach(k => Stdlib_Option.forEach(match[k.name], k.restorePlay));
 }
 
 function check(r, slices) {
@@ -161,21 +187,37 @@ function send(r, collectOpt) {
           collect(record);
           if (answer.status >= 300 || answer.status === 0) {
             console.error(`[Standin] ` + kind + ` ` + id + `: ` + send.slice + ` answered ` + answer.status.toString() + ` ` + answer.body);
-            return;
+            return {
+              TAG: "Error",
+              _0: Stdlib_Option.getOr(record_error, `answered ` + answer.status.toString())
+            };
           } else {
-            return;
+            return {
+              TAG: "Ok",
+              _0: undefined
+            };
           }
         }
-        console.error(`[Standin] ` + kind + ` ` + id + `: not sent — ` + why._0);
-        return;
+        let why$1 = why._0;
+        console.error(`[Standin] ` + kind + ` ` + id + `: not sent — ` + why$1);
+        return {
+          TAG: "Error",
+          _0: `not sent: ` + why$1
+        };
       }
       console.error(`[Standin] ` + kind + ` ` + id + `: no door for ` + send.slice);
+      return {
+        TAG: "Error",
+        _0: `no door for ` + send.slice
+      };
     };
-    let p = work();
+    let answer = work();
+    let p = answer.then(param => {});
     r.inFlight = r.inFlight.concat([p]);
-    return p.then(() => {
+    p.then(() => {
       r.inFlight = r.inFlight.filter(q => q !== p);
     });
+    return answer;
   };
 }
 
@@ -207,7 +249,33 @@ async function refresh(r) {
     }
     kind.sync(r.seed, []);
   });
-  await Promise.all(reads);
+  let draws = Stdlib_Array.reduce(r.kinds.flatMap(k => k.occasions().flatMap(o => Stdlib_Option.getOr(o.draws, []))), [], (acc, d) => {
+    if (acc.some(x => drawKey(x) === drawKey(d))) {
+      return acc;
+    } else {
+      return acc.concat([d]);
+    }
+  });
+  let drawing = draws.map(async d => {
+    let rows;
+    try {
+      rows = await Seed_Client$ReventlessSeed.queryAllNodes(r.client, d.view, d.from, undefined);
+    } catch (exn) {
+      console.error(`[Standin] ` + d.view + ` could not be read for its ` + d.from);
+      return;
+    }
+    r.drawn[drawKey(d)] = Stdlib_Array.filterMap(rows, row => {
+      let value = Seed_Commands$ReventlessSeed.get(row, d.from);
+      if (value !== undefined && value !== null) {
+        return value;
+      }
+    });
+  });
+  await Promise.all(reads.concat(drawing));
+}
+
+function drawnFor(r, d) {
+  return Stdlib_Option.getOr(r.drawn[drawKey(d)], []);
 }
 
 async function start(r) {
@@ -215,6 +283,7 @@ async function start(r) {
     return;
   }
   r.running = true;
+  r.clockMs = Date.now();
   load(r);
   await refresh(r);
   r.kinds.forEach(kind => {
@@ -234,13 +303,26 @@ async function start(r) {
       }
     }, Math.max(Seed_Pace$ReventlessSeed.realMs(r.speed, param[1]), 1));
   }));
+  let playing = r.kinds.filter(kind => Primitive_object.notequal(kind.occasions(), []));
+  let plays = [Nodetimers.setInterval(() => {
+      if (r.running) {
+        r.clockMs = clock(r).getTime() + 60000;
+        playing.forEach(kind => {
+          if (!r.off.includes(kind.name)) {
+            kind.play(60000, new Date(), clock(r), d => drawnFor(r, d), send(r, undefined)).then(() => save(r));
+            return;
+          }
+        });
+        return;
+      }
+    }, Math.max(Seed_Pace$ReventlessSeed.realMs(r.speed, 60000), 1))];
   let reread = Nodetimers.setInterval(() => {
     if (r.running) {
       refresh(r);
       return;
     }
   }, r.refreshMs);
-  r.handles = timers.concat([reread]);
+  r.handles = timers.concat(plays).concat([reread]);
 }
 
 async function stop(r) {
@@ -316,6 +398,58 @@ function setRates(r, kind, rates) {
   }
 }
 
+function setOccasion(r, kind, name, settings) {
+  let k = r.kinds.find(k => k.name === kind);
+  if (k !== undefined) {
+    return Stdlib_Result.map(k.setOccasion(name, settings), () => save(r));
+  } else {
+    return {
+      TAG: "Error",
+      _0: `no kind ` + kind
+    };
+  }
+}
+
+async function wave(r, kind, name, group, shareOpt, spreadMsOpt) {
+  let share = shareOpt !== undefined ? shareOpt : 1;
+  let spreadMs = spreadMsOpt !== undefined ? spreadMsOpt : 0;
+  let k = r.kinds.find(k => k.name === kind);
+  if (k === undefined) {
+    return {
+      TAG: "Error",
+      _0: `no kind ` + kind
+    };
+  }
+  let answers = [];
+  let result = await k.wave(name, group, share, spreadMs, new Date(), clock(r), d => drawnFor(r, d), send(r, s => {
+    answers.push(s);
+  }));
+  save(r);
+  return Stdlib_Result.map(result, n => [
+    n,
+    answers
+  ]);
+}
+
+async function endAll(r, kind, name, group) {
+  let k = r.kinds.find(k => k.name === kind);
+  if (k === undefined) {
+    return {
+      TAG: "Error",
+      _0: `no kind ` + kind
+    };
+  }
+  let answers = [];
+  let result = await k.endAll(name, group, new Date(), clock(r), send(r, s => {
+    answers.push(s);
+  }));
+  save(r);
+  return Stdlib_Result.map(result, n => [
+    n,
+    answers
+  ]);
+}
+
 function silence(r, kind, id, ticks) {
   let k = r.kinds.find(k => k.name === kind);
   if (k !== undefined) {
@@ -352,24 +486,34 @@ function recent(r) {
   return r.recent;
 }
 
+let playEveryMs = 60000;
+
 let keep = 200;
 
 export {
   refusalOf,
+  playEveryMs,
+  drawKey,
+  playKey,
   keep,
   make,
+  clock,
   save,
   load,
   check,
   send,
   rowId,
   refresh,
+  drawnFor,
   start,
   stop,
   byHand,
   state,
   tell,
   setRates,
+  setOccasion,
+  wave,
+  endAll,
   silence,
   switchKind,
   isOn,
