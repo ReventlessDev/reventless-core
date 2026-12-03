@@ -9,6 +9,11 @@ module CompleteRegistration_Translation = ReventlessRegistration.CompleteRegistr
 module ContactAddressId = ReventlessRegistration.ContactAddressId
 module CreateRegisteredPrincipal = ReventlessRegistration.CreateRegisteredPrincipal
 module CreateRegisteredPrincipal_Translation = ReventlessRegistration.CreateRegisteredPrincipal_Translation
+module Invite = ReventlessRegistration.Invite
+module Invite_Translation = {
+  include ReventlessRegistration.Invite_Translation.Make(Admission)
+  let moduleUrl = packagedModuleUrl ++ "#Invite_Translation"
+}
 module RegistrationPolicy = ReventlessRegistration.RegistrationPolicy
 module RegistrationPolicy_Decision = {
   include ReventlessRegistration.RegistrationPolicy_Decision.Make(Admission)
@@ -75,6 +80,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     CompleteRegistration,
     CompleteRegistration_Translation,
   )
+  module InviteSlice = Platform.InboundTranslationSlice.Make(Invite, Invite_Translation)
   module SignUpSlice = Platform.InboundTranslationSlice.Make(SignUp, SignUp_Translation)
 
   let pluginStructure = Platform.Plugin.makePluginDefinition(
@@ -85,10 +91,15 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       module(CreateRegisteredPrincipalSlice),
       module(SendRegistrationChallengeSlice),
     ],
-    ~inboundTranslationSlices=[module(CompleteRegistrationSlice), module(SignUpSlice)],
+    ~inboundTranslationSlices=[
+      module(CompleteRegistrationSlice),
+      module(InviteSlice),
+      module(SignUpSlice),
+    ],
     ~componentChapters=Dict.fromArray([
       ("CompleteRegistration", "Registration"),
       ("CreateRegisteredPrincipal", "Registration"),
+      ("Invite", "Registration"),
       ("RegistrationPolicy", "Registration"),
       ("RegistrationWindows", "Registration"),
       ("Registrations", "Registration"),
@@ -100,6 +111,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     ~admission=Admission.table,
     ~admissionDoors=[
       (CompleteRegistration.name, CompleteRegistration.admissionDoor),
+      (Invite.name, Invite.admissionDoor),
       (RegistrationPolicy.name, RegistrationPolicy.admissionDoor),
       (RegistrationWindows.name, RegistrationWindows.admissionDoor),
       (SendRegistrationChallenge.name, SendRegistrationChallenge.admissionDoor),
@@ -117,7 +129,11 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
         module(CreateRegisteredPrincipalSlice),
         module(SendRegistrationChallengeSlice),
       ],
-      ~inboundTranslationSlices=[module(CompleteRegistrationSlice), module(SignUpSlice)],
+      ~inboundTranslationSlices=[
+        module(CompleteRegistrationSlice),
+        module(InviteSlice),
+        module(SignUpSlice),
+      ],
       ~pluginStructure,
       ~uiFragments=?uiBundleUrl->Option.map(url =>
         Platform.Plugin.makeAutoUIManifest(

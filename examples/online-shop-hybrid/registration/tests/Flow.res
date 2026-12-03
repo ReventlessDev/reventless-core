@@ -33,6 +33,7 @@ module CompleteRegistration = ReventlessGwt.Flow_GWT.InboundStep(
   Plugin.CompleteRegistration,
   Plugin.CompleteRegistration_Translation,
 )
+module Invite = ReventlessGwt.Flow_GWT.InboundStep(Plugin.Invite, Plugin.Invite_Translation)
 module SignUp = ReventlessGwt.Flow_GWT.InboundStep(Plugin.SignUp, Plugin.SignUp_Translation)
 
 // What reacts and what decides, for `thenNothingElseReacts` and `whenSettled`.

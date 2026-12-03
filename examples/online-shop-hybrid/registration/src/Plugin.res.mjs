@@ -3,10 +3,12 @@
 import * as Id$Reventless from "@reventlessdev/reventless-spec/src/types/Id.res.mjs";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Admission$RegistrationPlugin from "./Admission.res.mjs";
+import * as Invite$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/Invite.res.mjs";
 import * as SignUp$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/SignUp.res.mjs";
 import * as LifecycleModel$RegistrationPlugin from "./LifecycleModel.res.mjs";
 import * as Registrations$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateChange/Registrations.res.mjs";
 import * as ContactAddressId$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/ContactAddressId.res.mjs";
+import * as Invite_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/Invite_Translation.res.mjs";
 import * as RegistrationPolicy$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateChange/RegistrationPolicy.res.mjs";
 import * as SignUp_Translation$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/SignUp_Translation.res.mjs";
 import * as RegistrationWindows$ReventlessRegistration from "@reventlessdev/reventless-registration/src/Registration/StateViewStream/RegistrationWindows.res.mjs";
@@ -22,58 +24,72 @@ import * as SendRegistrationChallenge_Translation$ReventlessRegistration from "@
 
 let packagedModuleUrl = import.meta.url;
 
-let include = RegistrationPolicy_Decision$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+let include = Invite_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
 
-let initialState = include.initialState;
+let translate = include.translate;
 
-let evolve = include.evolve;
+let moduleUrl = packagedModuleUrl + "#Invite_Translation";
 
-let decide = include.decide;
+let Invite_Translation_Spec = include.Spec;
 
-let moduleUrl = packagedModuleUrl + "#RegistrationPolicy_Decision";
+let Invite_Translation = {
+  Spec: Invite_Translation_Spec,
+  translate: translate,
+  moduleUrl: moduleUrl
+};
 
-let RegistrationPolicy_Decision_Spec = include.Spec;
+let include$1 = RegistrationPolicy_Decision$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+
+let initialState = include$1.initialState;
+
+let evolve = include$1.evolve;
+
+let decide = include$1.decide;
+
+let moduleUrl$1 = packagedModuleUrl + "#RegistrationPolicy_Decision";
+
+let RegistrationPolicy_Decision_Spec = include$1.Spec;
 
 let RegistrationPolicy_Decision = {
   Spec: RegistrationPolicy_Decision_Spec,
   initialState: initialState,
   evolve: evolve,
   decide: decide,
-  moduleUrl: moduleUrl
+  moduleUrl: moduleUrl$1
 };
 
-let include$1 = Registrations_Decision$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+let include$2 = Registrations_Decision$ReventlessRegistration.Make(Admission$RegistrationPlugin);
 
-let initialState$1 = include$1.initialState;
+let initialState$1 = include$2.initialState;
 
-let evolve$1 = include$1.evolve;
+let evolve$1 = include$2.evolve;
 
-let decide$1 = include$1.decide;
+let decide$1 = include$2.decide;
 
-let moduleUrl$1 = packagedModuleUrl + "#Registrations_Decision";
+let moduleUrl$2 = packagedModuleUrl + "#Registrations_Decision";
 
-let Registrations_Decision_Spec = include$1.Spec;
+let Registrations_Decision_Spec = include$2.Spec;
 
 let Registrations_Decision = {
   Spec: Registrations_Decision_Spec,
   initialState: initialState$1,
   evolve: evolve$1,
   decide: decide$1,
-  moduleUrl: moduleUrl$1
+  moduleUrl: moduleUrl$2
 };
 
-let include$2 = SignUp_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
+let include$3 = SignUp_Translation$ReventlessRegistration.Make(Admission$RegistrationPlugin);
 
-let translate = include$2.translate;
+let translate$1 = include$3.translate;
 
-let moduleUrl$2 = packagedModuleUrl + "#SignUp_Translation";
+let moduleUrl$3 = packagedModuleUrl + "#SignUp_Translation";
 
-let SignUp_Translation_Spec = include$2.Spec;
+let SignUp_Translation_Spec = include$3.Spec;
 
 let SignUp_Translation = {
   Spec: SignUp_Translation_Spec,
-  translate: translate,
-  moduleUrl: moduleUrl$2
+  translate: translate$1,
+  moduleUrl: moduleUrl$3
 };
 
 let dcbSliceSchemas = [
@@ -109,7 +125,7 @@ function Make(Platform) {
     initialState: initialState,
     evolve: evolve,
     decide: decide,
-    moduleUrl: moduleUrl
+    moduleUrl: moduleUrl$1
   });
   let RegistrationsSlice = Platform.StateChangeSlice.Make({
     name: Registrations$ReventlessRegistration.name,
@@ -126,7 +142,7 @@ function Make(Platform) {
     initialState: initialState$1,
     evolve: evolve$1,
     decide: decide$1,
-    moduleUrl: moduleUrl$1
+    moduleUrl: moduleUrl$2
   });
   let RegistrationWindowsStreamSlice = Platform.StateViewSliceStream.Make({
     name: RegistrationWindows$ReventlessRegistration.name,
@@ -198,6 +214,20 @@ function Make(Platform) {
     translate: CompleteRegistration_Translation$ReventlessRegistration.translate,
     moduleUrl: CompleteRegistration_Translation$ReventlessRegistration.moduleUrl
   });
+  let InviteSlice = Platform.InboundTranslationSlice.Make({
+    name: Invite$ReventlessRegistration.name,
+    moduleUrl: Invite$ReventlessRegistration.moduleUrl,
+    externalInputSchema: Invite$ReventlessRegistration.externalInputSchema,
+    commandSchema: Invite$ReventlessRegistration.commandSchema,
+    targetName: Invite$ReventlessRegistration.targetName,
+    externalSystem: Invite$ReventlessRegistration.externalSystem,
+    authorizationOf: Invite$ReventlessRegistration.authorizationOf,
+    endpoint: undefined,
+    capabilityNeeds: Invite$ReventlessRegistration.capabilityNeeds
+  })({
+    translate: translate,
+    moduleUrl: moduleUrl
+  });
   let SignUpSlice = Platform.InboundTranslationSlice.Make({
     name: SignUp$ReventlessRegistration.name,
     moduleUrl: SignUp$ReventlessRegistration.moduleUrl,
@@ -209,8 +239,8 @@ function Make(Platform) {
     endpoint: undefined,
     capabilityNeeds: SignUp$ReventlessRegistration.capabilityNeeds
   })({
-    translate: translate,
-    moduleUrl: moduleUrl$2
+    translate: translate$1,
+    moduleUrl: moduleUrl$3
   });
   let pluginStructure = Platform.Plugin.makePluginDefinition("Registration", undefined, undefined, [RegistrationWindowsStreamSlice], [
     RegistrationPolicySlice,
@@ -220,6 +250,7 @@ function Make(Platform) {
     SendRegistrationChallengeSlice
   ], [
     CompleteRegistrationSlice,
+    InviteSlice,
     SignUpSlice
   ], undefined, undefined, Object.fromEntries([
     [
@@ -228,6 +259,10 @@ function Make(Platform) {
     ],
     [
       "CreateRegisteredPrincipal",
+      "Registration"
+    ],
+    [
+      "Invite",
       "Registration"
     ],
     [
@@ -256,6 +291,10 @@ function Make(Platform) {
       CompleteRegistration$ReventlessRegistration.admissionDoor
     ],
     [
+      Invite$ReventlessRegistration.name,
+      Invite$ReventlessRegistration.admissionDoor
+    ],
+    [
       RegistrationPolicy$ReventlessRegistration.name,
       RegistrationPolicy$ReventlessRegistration.admissionDoor
     ],
@@ -280,6 +319,7 @@ function Make(Platform) {
     SendRegistrationChallengeSlice
   ], [
     CompleteRegistrationSlice,
+    InviteSlice,
     SignUpSlice
   ], undefined, undefined, Stdlib_Option.map(process.env.REGISTRATION_UI_BUNDLE_URL, url => Platform.Plugin.makeAutoUIManifest(url, "Registration", pluginStructure, ["platform-summary"], ["resource-detail"])), pluginStructure, undefined);
   return {
@@ -289,6 +329,7 @@ function Make(Platform) {
     CreateRegisteredPrincipalSlice: CreateRegisteredPrincipalSlice,
     SendRegistrationChallengeSlice: SendRegistrationChallengeSlice,
     CompleteRegistrationSlice: CompleteRegistrationSlice,
+    InviteSlice: InviteSlice,
     SignUpSlice: SignUpSlice,
     pluginStructure: pluginStructure,
     make: make
@@ -304,6 +345,8 @@ let ContactAddressId;
 let CreateRegisteredPrincipal;
 
 let CreateRegisteredPrincipal_Translation;
+
+let Invite;
 
 let RegistrationPolicy;
 
@@ -326,6 +369,8 @@ export {
   ContactAddressId,
   CreateRegisteredPrincipal,
   CreateRegisteredPrincipal_Translation,
+  Invite,
+  Invite_Translation,
   RegistrationPolicy,
   RegistrationPolicy_Decision,
   RegistrationWindows,

@@ -526,6 +526,7 @@ type Mutation {
   Platform_Plugin_Retire(id: ID!, version: String!): CommandResult!
   Registration_CloseRegistration(role: ID!): CommandResult!
   Registration_CompleteRegistration(email: String!, password: String!, proof: String!): CommandResult!
+  Registration_Invite(email: String!, language: String, roles: [String!]!): CommandResult!
   Registration_OpenRegistration(role: ID!, until: String): CommandResult!
   Registration_SignUp(email: String!, language: String, personCheck: String, role: String): CommandResult!
   Upload_Presign(contentType: String, fileName: String!, store: ID!): Upload_Ticket
@@ -1923,6 +1924,10 @@ type Query {
   Registration_CreateRegisteredPrincipalTodos(after: String, before: String, filter: Registration_CreateRegisteredPrincipalTodoFilter, first: Int, includeRetired: Boolean, last: Int): Registration_CreateRegisteredPrincipalTodoConnection!
   Registration_CreateRegisteredPrincipalTodosByIds(ids: [String!]!, includeRetired: Boolean): [Registration_CreateRegisteredPrincipalTodo!]!
   Registration_CreateRegisteredPrincipalTodosRefs(ids: [ID!]!): [Registration_CreateRegisteredPrincipalTodoRef!]!
+  Registration_InviteAudit(id: ID!, includeRetired: Boolean): Registration_InviteAudit
+  Registration_InviteAudits(after: String, before: String, filter: Registration_InviteAuditFilter, first: Int, includeRetired: Boolean, last: Int): Registration_InviteAuditConnection!
+  Registration_InviteAuditsByIds(ids: [String!]!, includeRetired: Boolean): [Registration_InviteAudit!]!
+  Registration_InviteAuditsRefs(ids: [ID!]!): [Registration_InviteAuditRef!]!
   Registration_RegistrationEventHistory(after: String, before: String, filter: Registration_RegistrationEventHistoryFilter, first: Int, last: Int): Registration_RegistrationEventRecordConnection!
   Registration_RegistrationWindow(id: ID!, includeRetired: Boolean): Registration_RegistrationWindow
   Registration_RegistrationWindows(after: String, before: String, filter: Registration_RegistrationWindowFilter, first: Int, includeRetired: Boolean, last: Int, orderBy: Registration_RegistrationWindowOrderBy): Registration_RegistrationWindowConnection!
@@ -2021,6 +2026,68 @@ enum Registration_CreateRegisteredPrincipalTodoStatus {
   Failed
   Pending
   Processing
+}
+
+type Registration_InviteAudit implements Node {
+  _change: RowChange
+  caller: String
+  commandCount: Int
+  door: Registration_InviteAuditDoor
+  error: String
+  id: ID!
+  input: String!
+  receivedAt: String!
+  status: Registration_InviteAuditStatus!
+  targetIds: [ID!]
+}
+
+type Registration_InviteAuditConnection {
+  edges: [Registration_InviteAuditEdge!]!
+  pageInfo: PageInfo!
+}
+
+enum Registration_InviteAuditDoor {
+  Mutation
+  Webhook
+}
+
+type Registration_InviteAuditEdge {
+  cursor: String!
+  node: Registration_InviteAudit!
+}
+
+input Registration_InviteAuditFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+input Registration_InviteAuditOrderBy {
+  direction: SortOrder!
+  field: Registration_InviteAuditOrderField!
+}
+
+enum Registration_InviteAuditOrderField {
+  caller
+  commandCount
+  door
+  error
+  input
+  receivedAt
+  status
+}
+
+type Registration_InviteAuditRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+enum Registration_InviteAuditStatus {
+  Failure
+  Success
 }
 
 input Registration_RegistrationEventHistoryFilter {
@@ -2278,6 +2345,7 @@ type Subscription {
   onRegistrationEventLog_eventAppended: RegistrationEventLogEvent
   onRegistration_CloseRegistration(id: ID): CommandResult
   onRegistration_CompleteRegistration(id: ID): CommandResult
+  onRegistration_Invite(id: ID): CommandResult
   onRegistration_OpenRegistration(id: ID): CommandResult
   onRegistration_SignUp(id: ID): CommandResult
 }

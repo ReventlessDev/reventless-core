@@ -168,8 +168,9 @@ let table = Reventless.Admission.declare([
 and chooses a password; `Provisioned` means an administrator makes the account by
 hand, from the accounts manifest locally and with `provision-accounts` on AWS; a
 role the table does not name is provisioned. `Invitation` declares that someone
-already inside invites; the framework ships no door for it, so a plugin that
-provides one marks it. The declaration is the hard cap: no runtime state opens a
+already inside invites: a signed-in caller in the group of a role in `by`. The
+registration package's `Invite` door honors it, and the person invited finishes at
+the same completion door as a visitor. The declaration is the hard cap: no runtime state opens a
 role it does not declare self-service. Whether a self-service role is open *right
 now* is domain state an administrator changes with a command, and such a role is
 open until one closes it.

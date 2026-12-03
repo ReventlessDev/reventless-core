@@ -28,9 +28,10 @@ dependencies. The generator composes the slices as the plugin's own, under the
 | Slice | Kind | What it does |
 |---|---|---|
 | `RegistrationPolicy` | StateChange, administrators only | Opens and closes a self-service role, optionally until a time |
-| `Registrations` | StateChange, relayed commands only | The ledger, partitioned by address. Besides a sign-up's arms, it takes an invitation (`Invite`), a reissued code and a withdrawal, which no door here reaches |
+| `Registrations` | StateChange, relayed commands only | The ledger, partitioned by address. Besides a sign-up's arms, it takes an invitation, a reissued code and a withdrawal; no door here reaches the last two |
 | `RegistrationWindows` | StateViewStream, anonymous | Which self-service roles are open now |
 | `SignUp` | Inbound, anonymous | Starts a registration for a role |
+| `Invite` | Inbound, signed in | Starts an invitation for the roles the table lets the inviter grant ([Inviting someone](#inviting-someone)) |
 | `CompleteRegistration` | Inbound, anonymous | Takes the proof and the password; the password goes to the stash, never to the log |
 | `SendRegistrationChallenge` | Outbound, `Messaging` | Sends the code, or tells a registered address someone tried |
 | `CreateRegisteredPrincipal` | Outbound, `Stash` + `IdentityProvider` | Makes the account once the proof is accepted |
@@ -72,7 +73,7 @@ whether an address is registered.
 | `Register` | `SignUp` | `RegistrationRequested` | Unclaimed, and the policy admits the role |
 | | | `RegistrationExpired`, `RegistrationRequested` | Pending, but the claim has lapsed |
 | | | `RegistrationAttemptedOnTakenAddress` | Completed, at most once an hour |
-| `Invite` | an invitation door the app provides | `RegistrationInvited` | Unclaimed |
+| `Invite` | `Invite` | `RegistrationInvited` | Unclaimed |
 | | | `RegistrationExpired`, `RegistrationInvited` | Pending, but the claim has lapsed |
 | | | error `NotByInvitation` or `NoRoleToGrant` | a role not declared by invitation, or no role |
 | `IssueRegistrationChallenge` | `SendRegistrationChallenge` | `RegistrationChallengeIssued` | Pending, with no code out |
@@ -105,12 +106,6 @@ names the scenario of `conformance/…/Registrations_Conformance_GWT.res` that p
    `RecordRegistrationCompleted`. The ledger records `RegistrationCompleted`. *"an account
    made for a settled proof completes the registration"*
 
-The package ships the doors a visitor uses and no invitation door. A plugin that
-provides one lists it beside these slices, marks it `let admissionDoor =
-Reventless.Admission.Invite`, checks the inviter's roles, and relays `Invite` to the
-ledger. The ledger refuses any role the app's table does not declare by invitation.
-An invitation's code holds a week; a sign-up's holds a day.
-
 The mails are written in the recipient's language where the deployment has the words:
 their keys are `registration.*`, and `i18n/en.json` holds their English. A deployment
 lists `node_modules/@reventlessdev/reventless-registration/i18n` among its catalogue
@@ -120,6 +115,35 @@ mails go out in that English. A sign-up may say which language the visitor reads
 where the deployment offers it, unless the address already holds an account, whose
 own language wins. The ledger records the language and the key of the mail each code
 went out in.
+
+## Inviting someone
+
+`Invite` is the door for a person someone else lets in. A signed-in inviter names an
+address and the roles to grant it, and the person invited finishes at
+`CompleteRegistration`, as a visitor does. An invitation's code holds a week; a sign-up's
+holds a day.
+
+The table says who may invite as what:
+
+```rescript
+// src/Admission.res
+let table = Reventless.Admission.declare([
+  (Roles.Shopper, SelfService),
+  (Merchandiser, Invitation({by: [Admin]})),
+  (Admin, Provisioned),
+])
+```
+
+The door relays `Invite` to the ledger only when every role named is declared by
+invitation and the inviter is in the group of one of the roles that may invite to it.
+Otherwise it answers with the reason, naming the role: unlike a visitor, an inviter is
+signed in and is owed it. The ledger checks the table again (`NotByInvitation`,
+`NoRoleToGrant`), records nothing for an address that already holds an account, and does
+not take over a claim that still holds.
+
+A table that declares no role by invitation leaves the door in place with nothing it may
+grant: every invitation is refused. Resending a code (`ReissueRegistrationChallenge`) and
+taking an invitation back (`WithdrawRegistration`) are ledger commands with no door yet.
 
 ## Testing the slices against your table
 
@@ -134,6 +158,7 @@ module Policy = RegistrationPolicy_Conformance_GWT.Make(Admission)
 module Windows = RegistrationWindows_Conformance_GWT.Make(Admission)
 module SignUpDoor = SignUp_Conformance_GWT.Make(Admission)
 module CompletionDoor = CompleteRegistration_Conformance_GWT.Make(Admission)
+module InvitationDoor = Invite_Conformance_GWT.Make(Admission)
 module Mail = SendRegistrationChallenge_Conformance_GWT.Make(Admission)
 module Account = CreateRegisteredPrincipal_Conformance_GWT.Make(Admission)
 ```
@@ -146,5 +171,5 @@ commands take part in your plugin's lifecycle model. The example host in this re
 `examples/online-shop-hybrid/registration`, runs them under its own table and under one that
 admits staff by invitation.
 
-The doors admit anonymous callers, which only the local platform does today, so a
+The visitors' doors admit anonymous callers, which only the local platform does today, so a
 plugin listing these slices is hosted by the local platform only.

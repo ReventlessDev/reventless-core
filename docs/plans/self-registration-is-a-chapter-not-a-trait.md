@@ -20,8 +20,9 @@ guards a public URL needs before any role opens on it). **2026-10-25: the chapte
 package `@reventlessdev/reventless-registration` an app's plugin lists
 ([Making the chapter reusable](#making-the-chapter-reusable--planned-2026-10-25), steps
 [R1](#r1-a-plugin-lists-slices-an-installed-package-provides) to [R4](#r4-the-chapter-is-published-as-a-library-of-slices),
-all built). **Next:** an invitation door, now that
-[a door is handed its caller](done/a-door-is-handed-its-caller.md) (done 2026-10-25). Filed 2026-09-10; revised
+all built). **2026-12-03: the package ships an invitation door**, `Invite`, now that
+[a door is handed its caller](done/a-door-is-handed-its-caller.md) (done 2026-10-25): a signed-in
+inviter grants the roles the table declares by invitation to them. Filed 2026-09-10; revised
 2026-09-11 when the AWS door was deferred and the first requirement arrived.
 **Repos:** `reventless-core` only.
 **Blocks on:** [identity-is-a-capability-not-a-cognito-handle.md](./identity-is-a-capability-not-a-cognito-handle.md)
@@ -333,7 +334,7 @@ signed-in inviter), and *what a settled proof grants* is the role's group.
 | Strategy | Who starts it | The account lands in | Door |
 |---|---|---|---|
 | `SelfService` | anyone, not signed in | the role's group | `SignUp(email, role)` |
-| `Invitation({by})` | a signed-in caller holding one of the roles in `by` | the invited role's group | provided and marked by a plugin of its own; it completes through the same completion door |
+| `Invitation({by})` | a signed-in caller holding one of the roles in `by` | the invited role's group | the package's `Invite` door (since 2026-12-03); it completes through the same completion door |
 | `Provisioned` | an administrator, outside this chapter | — | none: the accounts file locally, `provision-accounts` on AWS |
 
 ### Decisions
@@ -348,9 +349,9 @@ signed-in inviter), and *what a settled proof grants* is the role's group.
   be a trap. Closing and reopening needs no redeploy, on either platform.
 - **One completion door.** A sign-up's code and an invitation's code look the same at the door: an
   address, a code, a password. The ledger knows which roles each registration grants.
-- **The declaration may name a door this repository does not ship.** `Invitation` is in the type so
-  that one table serves the deploy check, an authoring tool and whichever plugin provides the door;
-  what this repository guarantees is that the declaration is never silently unmet.
+- **One table serves every reader.** `Invitation` is in the type so that one table serves the
+  deploy check, an authoring tool and the door; what this repository guarantees is that the
+  declaration is never silently unmet. The package's `Invite` door honors it since 2026-12-03.
 - **The shell is told, not configured.** The platform writes the doors and the self-service roles
   into the shell's `config.json` from the plugin structure, so nobody names a mutation by hand, and
   visitors read which self-service roles are open through a public query.
