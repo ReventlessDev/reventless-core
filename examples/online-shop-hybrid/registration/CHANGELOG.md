@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.61 (2026-12-03)
+
+### Features
+
+* **spec:** a plugin names the outside system of a packaged translation ([940992e](https://github.com/ReventlessDev/reventless-core/commit/940992eedc12593c0d16e6eedcc86c2888338622))
+
+
 # 1.0.0-alpha.60 (2026-12-02)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-hybrid-registration

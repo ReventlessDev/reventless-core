@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.223 (2026-12-03)
+
+### Features
+
+* **spec:** a plugin names the outside system of a packaged translation ([940992e](https://github.com/ReventlessDev/reventless-core/commit/940992eedc12593c0d16e6eedcc86c2888338622))
+
+
 # 3.0.0-alpha.222 (2026-12-02)
 
 ### Features
