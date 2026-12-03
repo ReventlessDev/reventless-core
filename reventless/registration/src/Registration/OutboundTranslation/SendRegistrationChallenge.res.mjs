@@ -72,11 +72,11 @@ let maxRetries = 3;
 
 let targetName = "Registrations";
 
+let externalSystem = "Mail";
+
 let admissionDoor = "mail";
 
 let moduleUrl = "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/SendRegistrationChallenge.res.mjs";
-
-let externalSystem;
 
 export {
   name,
@@ -86,11 +86,11 @@ export {
   inboundCommandSchema,
   maxRetries,
   targetName,
+  externalSystem,
   sourceNames,
   capabilityNeeds,
   admissionDoor,
   moduleUrl,
-  externalSystem,
   traits,
 }
 /* consumedEventSchema Not a pure module */

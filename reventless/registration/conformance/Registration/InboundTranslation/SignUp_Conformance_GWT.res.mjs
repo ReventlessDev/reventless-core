@@ -19,7 +19,7 @@ function Make(App) {
     externalInputSchema: SignUp$ReventlessRegistration.externalInputSchema,
     commandSchema: SignUp$ReventlessRegistration.commandSchema,
     targetName: SignUp$ReventlessRegistration.targetName,
-    externalSystem: undefined,
+    externalSystem: SignUp$ReventlessRegistration.externalSystem,
     authorizationOf: SignUp$ReventlessRegistration.authorizationOf,
     endpoint: undefined,
     capabilityNeeds: SignUp$ReventlessRegistration.capabilityNeeds

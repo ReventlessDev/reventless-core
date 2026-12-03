@@ -171,6 +171,35 @@ describe("a flow's steps, written for the plugin's tests", () => {
   })
 })
 
+describe("a packaged translation the plugin names an outside system for", () => {
+  let root = fixture(
+    ~pluginJson=`{"name": "Registration", "slicesFrom": [{"package": "${package}", "with": "Admission", "externalSystems": {"SignUp": "Person \\"registering\\""}}]}`,
+    (),
+  )
+  let source = generate(root)
+  NodeFs.rmSync(root, {recursive: true, force: true})
+  let has = needle => source->String.includes(needle)
+
+  testSync("is aliased with the name as its externalSystem, the package's shadowed", () =>
+    expect(
+      has(
+        "module SignUp = {\n  include RegistrationSlices.SignUp\n  let externalSystem = Some(\"Person \\\"registering\\\"\")\n}",
+      ),
+    )->toBe(true)
+  )
+
+  testSync("its body and the package's other modules are aliased as before", () => {
+    expect(has("module SignUp_Translation = RegistrationSlices.SignUp_Translation\n"))->toBe(true)
+    expect(has("module Policy = RegistrationSlices.Policy\n"))->toBe(true)
+  })
+
+  testSync("its slice is composed from the named module", () =>
+    expect(
+      has("module SignUpSlice = Platform.InboundTranslationSlice.Make(SignUp, SignUp_Translation)"),
+    )->toBe(true)
+  )
+})
+
 describe("a plugin listing no package", () => {
   let root = fixture(~pluginJson=`{"name": "Registration"}`, ())
   let source = generate(root)
@@ -223,6 +252,34 @@ describe("a listing that cannot be honored is refused", () => {
 
   testSync("an entry naming no package", () =>
     refused(~pluginJson=`{"slicesFrom": [{"with": "Admission"}]}`, ~mentions=["names a package"])
+  )
+
+  testSync("an outside system for a translation the package does not provide", () =>
+    refused(
+      ~pluginJson=`{"slicesFrom": [{"package": "${package}", "with": "Admission", "externalSystems": {"SignUpp": "Mail"}}]}`,
+      ~mentions=["SignUpp", "does not provide as a translation", "SignUp"],
+    )
+  )
+
+  testSync("an outside system named for a part that is no translation", () =>
+    refused(
+      ~pluginJson=`{"slicesFrom": [{"package": "${package}", "with": "Admission", "externalSystems": {"Policy": "Mail"}}]}`,
+      ~mentions=["Policy", "does not provide as a translation"],
+    )
+  )
+
+  testSync("an outside system with an empty name", () =>
+    refused(
+      ~pluginJson=`{"slicesFrom": [{"package": "${package}", "with": "Admission", "externalSystems": {"SignUp": " "}}]}`,
+      ~mentions=["externalSystems", "not the name of an outside system"],
+    )
+  )
+
+  testSync("outside systems not given as names", () =>
+    refused(
+      ~pluginJson=`{"slicesFrom": [{"package": "${package}", "with": "Admission", "externalSystems": ["Mail"]}]}`,
+      ~mentions=["externalSystems", package],
+    )
   )
 
   testSync("a stem the plugin and the package both use", () =>

@@ -29,6 +29,9 @@ type command =
     })
 
 let targetName = "Registrations"
+// The other party, who comes back with the code from the mail: the person registering, or the one invited. An app names its own in plugin.json's
+// `slicesFrom` entry (`externalSystems`), which takes this one's place.
+let externalSystem = Some("Person registering")
 let capabilityNeeds = [Reventless.CapabilityNeed.Stash]
 
 /** This door completes a registration; the platform tells the shell so. */

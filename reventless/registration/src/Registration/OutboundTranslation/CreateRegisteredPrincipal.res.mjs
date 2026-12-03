@@ -44,9 +44,9 @@ let maxRetries = 3;
 
 let targetName = "Registrations";
 
-let moduleUrl = "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/CreateRegisteredPrincipal.res.mjs";
+let externalSystem = "Identity provider";
 
-let externalSystem;
+let moduleUrl = "@reventlessdev/reventless-registration/src/Registration/OutboundTranslation/CreateRegisteredPrincipal.res.mjs";
 
 export {
   name,
@@ -56,10 +56,10 @@ export {
   inboundCommandSchema,
   maxRetries,
   targetName,
+  externalSystem,
   sourceNames,
   capabilityNeeds,
   moduleUrl,
-  externalSystem,
   traits,
 }
 /* consumedEventSchema Not a pure module */

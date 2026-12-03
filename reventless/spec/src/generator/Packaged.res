@@ -2,7 +2,8 @@
 // `slicesFrom`. The package's `src/` is scanned as the plugin's own is, and each
 // module is aliased at the top of the generated Plugin.res, so the rest of the
 // composition reads the bare names it reads for the plugin's own files and the
-// compiler checks every one.
+// compiler checks every one. A translation the entry's `externalSystems` names is
+// aliased with that name as its `externalSystem`, the package's own shadowed.
 
 /** The kinds a package may provide. A plugin is per app and a package is not,
     so only the slices travel: an aggregate, a read model, a task or an extension
@@ -17,6 +18,21 @@ let isSliceKind = (kind: Discovery.componentType) =>
   | OutboundTranslationSlice => true
   | Aggregate | ReadModel | ReadModelStream | Task | ExtensionPoint | Extension => false
   }
+
+/** Whether a file is a translation's spec, the module a slice is made from, rather than its
+    `_Translation` body. */
+let isTranslationSpec = (d: Discovery.discoveredFile) =>
+  switch d.componentType {
+  | InboundTranslationSlice | OutboundTranslationSlice => !(d.stem->String.endsWith("_Translation"))
+  | _ => false
+  }
+
+/** A translation's spec with the outside system the app names for it: the package's module,
+    its `externalSystem` shadowed. */
+let named = (~namespace: string, ~stem: string, ~externalSystem: string): string =>
+  `module ${stem} = {\n  include ${namespace}.${stem}\n  let externalSystem = Some(${JSON.stringify(
+      JSON.String(externalSystem),
+    )})\n}`
 
 /** The package's directory, found the way Node finds it: in the nearest
     `node_modules` from the plugin upwards. */
@@ -51,6 +67,7 @@ let namespaceOf = (~packageDir: string, package: string): string => {
 type source = {
   origin: Discovery.origin,
   with_?: string,
+  externalSystems?: dict<string>,
   files: array<Discovery.discoveredFile>,
   identities: array<string>,
 }
@@ -82,9 +99,28 @@ let scan = (~pluginDir: string, ~exclude: array<string>, entry: Config.sliceSour
       `Generator: plugin.json lists slices from ${package}, which provides none.`,
     )
   }
+  // A name for a translation the package does not provide would draw nothing: refused, naming it.
+  let specs =
+    files
+    ->Array.filter(d => isTranslationSpec(d))
+    ->Array.map(d => d.stem)
+  entry.externalSystems->Option.forEach(names =>
+    names
+    ->Dict.keysToArray
+    ->Array.forEach(stem =>
+      if !(specs->Array.includes(stem)) {
+        JsError.throwWithMessage(
+          `Generator: plugin.json names an outside system for ${stem}, which ${package} does not provide as a translation. It provides ${specs->Array.length == 0
+              ? "none"
+              : specs->Array.join(", ")}.`,
+        )
+      }
+    )
+  )
   {
     origin,
     with_: ?entry.with_,
+    externalSystems: ?entry.externalSystems,
     files,
     identities: Discovery.scanIdentities(~srcDir=origin.srcDir, ~exclude),
   }
@@ -116,7 +152,7 @@ is applied, the file's own address comes first.
 */
 let aliases = (sources: array<source>): array<string> =>
   sources
-  ->Array.flatMap(({origin, ?with_, files, identities}) => {
+  ->Array.flatMap(({origin, ?with_, ?externalSystems, files, identities}) => {
     let alias = stem => `module ${stem} = ${origin.namespace}.${stem}`
     let modules =
       files
@@ -131,7 +167,11 @@ let aliases = (sources: array<source>): array<string> =>
             )
           }
         } else {
-          alias(d.stem)
+          switch externalSystems->Option.flatMap(names => names->Dict.get(d.stem)) {
+          | Some(externalSystem) if isTranslationSpec(d) =>
+            named(~namespace=origin.namespace, ~stem=d.stem, ~externalSystem)
+          | _ => alias(d.stem)
+          }
         }
       })
       ->Array.concat(identities->Array.map(alias))

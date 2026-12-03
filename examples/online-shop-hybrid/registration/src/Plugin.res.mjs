@@ -157,7 +157,7 @@ function Make(Platform) {
     maxRetries: CreateRegisteredPrincipal$ReventlessRegistration.maxRetries,
     targetName: CreateRegisteredPrincipal$ReventlessRegistration.targetName,
     sourceNames: CreateRegisteredPrincipal$ReventlessRegistration.sourceNames,
-    externalSystem: undefined,
+    externalSystem: CreateRegisteredPrincipal$ReventlessRegistration.externalSystem,
     capabilityNeeds: CreateRegisteredPrincipal$ReventlessRegistration.capabilityNeeds,
     traits: CreateRegisteredPrincipal$ReventlessRegistration.traits
   })({
@@ -175,7 +175,7 @@ function Make(Platform) {
     maxRetries: SendRegistrationChallenge$ReventlessRegistration.maxRetries,
     targetName: SendRegistrationChallenge$ReventlessRegistration.targetName,
     sourceNames: SendRegistrationChallenge$ReventlessRegistration.sourceNames,
-    externalSystem: undefined,
+    externalSystem: SendRegistrationChallenge$ReventlessRegistration.externalSystem,
     capabilityNeeds: SendRegistrationChallenge$ReventlessRegistration.capabilityNeeds,
     traits: SendRegistrationChallenge$ReventlessRegistration.traits
   })({
@@ -190,7 +190,7 @@ function Make(Platform) {
     externalInputSchema: CompleteRegistration$ReventlessRegistration.externalInputSchema,
     commandSchema: CompleteRegistration$ReventlessRegistration.commandSchema,
     targetName: CompleteRegistration$ReventlessRegistration.targetName,
-    externalSystem: undefined,
+    externalSystem: CompleteRegistration$ReventlessRegistration.externalSystem,
     authorizationOf: CompleteRegistration$ReventlessRegistration.authorizationOf,
     endpoint: undefined,
     capabilityNeeds: CompleteRegistration$ReventlessRegistration.capabilityNeeds
@@ -204,7 +204,7 @@ function Make(Platform) {
     externalInputSchema: SignUp$ReventlessRegistration.externalInputSchema,
     commandSchema: SignUp$ReventlessRegistration.commandSchema,
     targetName: SignUp$ReventlessRegistration.targetName,
-    externalSystem: undefined,
+    externalSystem: SignUp$ReventlessRegistration.externalSystem,
     authorizationOf: SignUp$ReventlessRegistration.authorizationOf,
     endpoint: undefined,
     capabilityNeeds: SignUp$ReventlessRegistration.capabilityNeeds

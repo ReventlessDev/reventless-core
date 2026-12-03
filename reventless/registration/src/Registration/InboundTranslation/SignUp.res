@@ -40,6 +40,9 @@ type command =
     })
 
 let targetName = "Registrations"
+// The other party, who asks to register: a person, through the app's own screens. An app names its own in plugin.json's
+// `slicesFrom` entry (`externalSystems`), which takes this one's place.
+let externalSystem = Some("Person registering")
 let capabilityNeeds = [Reventless.CapabilityNeed.PersonCheck]
 
 /** This door starts a registration; the platform tells the shell so. */

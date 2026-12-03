@@ -76,6 +76,9 @@ type inboundCommand =
 // leaves the registration to lapse and the address free to try again.
 let maxRetries = 3
 let targetName = Some("Registrations")
+// The other party, where the challenge goes: the address the registration names. An app names its own in plugin.json's
+// `slicesFrom` entry (`externalSystems`), which takes this one's place.
+let externalSystem = Some("Mail")
 let sourceNames: array<string> = []
 let capabilityNeeds = [Reventless.CapabilityNeed.Messaging]
 

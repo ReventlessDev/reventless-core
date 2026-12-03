@@ -2,6 +2,7 @@
 
 import * as Nodefs from "node:fs";
 import * as Nodepath from "node:path";
+import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.js";
 import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
@@ -42,6 +43,23 @@ function getComponentRuntime(json) {
   return result;
 }
 
+function getExternalSystems($$package, entry) {
+  return Stdlib_Option.map(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(entry), d => d["externalSystems"]), value => {
+    let names = Stdlib_JSON.Decode.object(value);
+    if (names !== undefined) {
+      return Stdlib_Dict.mapValues(names, name => {
+        let n = Stdlib_JSON.Decode.string(name);
+        if (n !== undefined && n.trim() !== "") {
+          return n;
+        }
+        return Stdlib_JsError.throwWithMessage(`plugin.json: \`externalSystems\` of ` + $$package + ` gives ` + JSON.stringify(name) + `, not the name of an outside system`);
+      });
+    } else {
+      return Stdlib_JsError.throwWithMessage(`plugin.json: \`externalSystems\` of ` + $$package + ` maps a translation to the name of its outside system`);
+    }
+  });
+}
+
 function getSlicesFrom(json) {
   return Stdlib_Option.map(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), d => d["slicesFrom"]), value => {
     let entries = Stdlib_JSON.Decode.array(value);
@@ -51,7 +69,8 @@ function getSlicesFrom(json) {
         if ($$package !== undefined && $$package !== "") {
           return {
             package: $$package,
-            with: getStrField(entry, "with")
+            with: getStrField(entry, "with"),
+            externalSystems: getExternalSystems($$package, entry)
           };
         }
         return Stdlib_JsError.throwWithMessage(`plugin.json: each \`slicesFrom\` entry names a package, got ` + JSON.stringify(entry));
@@ -86,6 +105,7 @@ export {
   getIntField,
   getStrArrayField,
   getComponentRuntime,
+  getExternalSystems,
   getSlicesFrom,
   read,
 }

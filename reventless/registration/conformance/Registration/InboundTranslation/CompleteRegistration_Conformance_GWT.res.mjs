@@ -15,7 +15,7 @@ function Make(App) {
     externalInputSchema: CompleteRegistration$ReventlessRegistration.externalInputSchema,
     commandSchema: CompleteRegistration$ReventlessRegistration.commandSchema,
     targetName: CompleteRegistration$ReventlessRegistration.targetName,
-    externalSystem: undefined,
+    externalSystem: CompleteRegistration$ReventlessRegistration.externalSystem,
     authorizationOf: CompleteRegistration$ReventlessRegistration.authorizationOf,
     endpoint: undefined,
     capabilityNeeds: CompleteRegistration$ReventlessRegistration.capabilityNeeds

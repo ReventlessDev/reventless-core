@@ -36,5 +36,8 @@ type inboundCommand = RecordRegistrationCompleted({emailId: ContactAddressId.t})
 // retry finds it; once the budget is spent, it expires.
 let maxRetries = 3
 let targetName = Some("Registrations")
+// The other party, where the registered principal is created. An app names its own in plugin.json's
+// `slicesFrom` entry (`externalSystems`), which takes this one's place.
+let externalSystem = Some("Identity provider")
 let sourceNames: array<string> = []
 let capabilityNeeds = [Reventless.CapabilityNeed.Stash, Reventless.CapabilityNeed.IdentityProvider]

@@ -22,6 +22,21 @@ function isSliceKind(kind) {
   }
 }
 
+function isTranslationSpec(d) {
+  let match = d.componentType;
+  switch (match) {
+    case "InboundTranslation" :
+    case "OutboundTranslation" :
+      return !d.stem.endsWith("_Translation");
+    default:
+      return false;
+  }
+}
+
+function named(namespace, stem, externalSystem) {
+  return `module ` + stem + ` = {\n  include ` + namespace + `.` + stem + `\n  let externalSystem = Some(` + JSON.stringify(externalSystem) + `)\n}`;
+}
+
 function locate(pluginDir, $$package) {
   let _dir = pluginDir;
   while (true) {
@@ -76,9 +91,20 @@ function scan(pluginDir, exclude, entry) {
   if (files.length === 0) {
     Stdlib_JsError.throwWithMessage(`Generator: plugin.json lists slices from ` + $$package + `, which provides none.`);
   }
+  let specs = files.filter(isTranslationSpec).map(d => d.stem);
+  Stdlib_Option.forEach(entry.externalSystems, names => {
+    Object.keys(names).forEach(stem => {
+      if (!specs.includes(stem)) {
+        return Stdlib_JsError.throwWithMessage(`Generator: plugin.json names an outside system for ` + stem + `, which ` + $$package + ` does not provide as a translation. It provides ` + (
+          specs.length === 0 ? "none" : specs.join(", ")
+        ) + `.`);
+      }
+    });
+  });
   return {
     origin: origin,
     with_: entry.with,
+    externalSystems: entry.externalSystems,
     files: files,
     identities: Discovery$Reventless.scanIdentities(origin_srcDir, exclude)
   };
@@ -96,6 +122,7 @@ function applied(namespace, stem, declaration) {
 
 function aliases(sources) {
   let lines = sources.flatMap(param => {
+    let externalSystems = param.externalSystems;
     let with_ = param.with_;
     let origin = param.origin;
     let alias = stem => `module ` + stem + ` = ` + origin.namespace + `.` + stem;
@@ -107,6 +134,10 @@ function aliases(sources) {
         } else {
           return Stdlib_JsError.throwWithMessage(`Generator: ` + origin.package + `'s ` + d.relPath + ` is applied to the app's declaration, but plugin.json's entry for it says no "with": name the module to apply it to.`);
         }
+      }
+      let externalSystem = Stdlib_Option.flatMap(externalSystems, names => names[d.stem]);
+      if (externalSystem !== undefined && isTranslationSpec(d)) {
+        return named(origin.namespace, d.stem, externalSystem);
       } else {
         return alias(d.stem);
       }
@@ -122,6 +153,8 @@ function aliases(sources) {
 
 export {
   isSliceKind,
+  isTranslationSpec,
+  named,
   locate,
   namespaceOf,
   scan,

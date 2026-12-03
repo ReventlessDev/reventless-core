@@ -12,11 +12,17 @@ type runtimeHints = {
   timeout?: int,
 }
 
+// `externalSystems` names the party on the other side of a packaged translation, by its spec's
+// module name: the package cannot know who that is in a given app.
 /** A package whose slices the plugin composes as its own, from plugin.json's
     `slicesFrom`. `with` names the plugin's module that a functor-shaped body in
     the package is applied to (`Admission`, say), so the package reads the app's
     declaration without importing it. */
-type sliceSource = {package: string, @as("with") with_?: string}
+type sliceSource = {
+  package: string,
+  @as("with") with_?: string,
+  externalSystems?: dict<string>,
+}
 
 type config = {
   name: string,
@@ -85,6 +91,34 @@ let getComponentRuntime = (json: JSON.t): dict<runtimeHints> => {
   result
 }
 
+// Parse an entry's optional `externalSystems`: `{"SignUp": "Person registering"}`. A
+// name that is not a non-empty string is refused: the box it was meant to draw would
+// silently be missing.
+let getExternalSystems = (~package: string, entry: JSON.t): option<dict<string>> =>
+  entry
+  ->JSON.Decode.object
+  ->Option.flatMap(d => d->Dict.get("externalSystems"))
+  ->Option.map(value =>
+    switch value->JSON.Decode.object {
+    | None =>
+      JsError.throwWithMessage(
+        `plugin.json: \`externalSystems\` of ${package} maps a translation to the name of its outside system`,
+      )
+    | Some(names) =>
+      names->Dict.mapValues(name =>
+        switch name->JSON.Decode.string {
+        | Some(n) if n->String.trim != "" => n
+        | _ =>
+          JsError.throwWithMessage(
+            `plugin.json: \`externalSystems\` of ${package} gives ${JSON.stringify(
+                name,
+              )}, not the name of an outside system`,
+          )
+        }
+      )
+    }
+  )
+
 // Parse the optional `slicesFrom` array: `[{"package": "...", "with": "..."}]`.
 // An entry without a package is refused rather than skipped: a slice the author
 // listed and the generator silently left out would surface only as a missing
@@ -103,7 +137,11 @@ let getSlicesFrom = (json: JSON.t): option<array<sliceSource>> =>
           JsError.throwWithMessage(
             `plugin.json: each \`slicesFrom\` entry names a package, got ${JSON.stringify(entry)}`,
           )
-        | Some(package) => {package, with_: ?getStrField(entry, "with")}
+        | Some(package) => {
+            package,
+            with_: ?getStrField(entry, "with"),
+            externalSystems: ?getExternalSystems(~package, entry),
+          }
         }
       )
     }

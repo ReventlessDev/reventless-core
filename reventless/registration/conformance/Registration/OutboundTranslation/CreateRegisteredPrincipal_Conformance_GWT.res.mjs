@@ -15,7 +15,7 @@ function Make(App) {
     maxRetries: CreateRegisteredPrincipal$ReventlessRegistration.maxRetries,
     targetName: CreateRegisteredPrincipal$ReventlessRegistration.targetName,
     sourceNames: CreateRegisteredPrincipal$ReventlessRegistration.sourceNames,
-    externalSystem: undefined,
+    externalSystem: CreateRegisteredPrincipal$ReventlessRegistration.externalSystem,
     capabilityNeeds: CreateRegisteredPrincipal$ReventlessRegistration.capabilityNeeds,
     traits: CreateRegisteredPrincipal$ReventlessRegistration.traits
   })({

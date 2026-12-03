@@ -41,11 +41,11 @@ let Id;
 
 let targetName = "Registrations";
 
+let externalSystem = "Person registering";
+
 let admissionDoor = "start";
 
 let moduleUrl = "@reventlessdev/reventless-registration/src/Registration/InboundTranslation/SignUp.res.mjs";
-
-let externalSystem;
 
 let endpoint;
 
@@ -55,11 +55,11 @@ export {
   externalInputSchema,
   commandSchema,
   targetName,
+  externalSystem,
   capabilityNeeds,
   admissionDoor,
   moduleUrl,
   authorizationOf,
-  externalSystem,
   traits,
   endpoint,
 }

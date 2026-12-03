@@ -20,7 +20,7 @@ function Make(App) {
     maxRetries: SendRegistrationChallenge$ReventlessRegistration.maxRetries,
     targetName: SendRegistrationChallenge$ReventlessRegistration.targetName,
     sourceNames: SendRegistrationChallenge$ReventlessRegistration.sourceNames,
-    externalSystem: undefined,
+    externalSystem: SendRegistrationChallenge$ReventlessRegistration.externalSystem,
     capabilityNeeds: SendRegistrationChallenge$ReventlessRegistration.capabilityNeeds,
     traits: SendRegistrationChallenge$ReventlessRegistration.traits
   })({
