@@ -11,6 +11,7 @@ import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
+import * as Seed_Doors$ReventlessSeed from "./Seed_Doors.res.mjs";
 import * as Seed_Types$ReventlessSeed from "./Seed_Types.res.mjs";
 import * as Seed_Client$ReventlessSeed from "./Seed_Client.res.mjs";
 import * as Seed_Prompt$ReventlessSeed from "./Seed_Prompt.res.mjs";
@@ -136,16 +137,74 @@ function stepOf(json, index) {
       _0: at + `: as names nobody`
     };
   }
-  if (match !== undefined) {
+  if (Stdlib_Option.isSome(Seed_Commands$ReventlessSeed.get(json, "post"))) {
+    let match$3 = Seed_Commands$ReventlessSeed.str(json, "post");
+    let match$4 = Seed_Commands$ReventlessSeed.get(json, "body");
     let exit = 0;
-    if (!(match$1 !== undefined && (typeof match$1 !== "object" || match$1 === null || Array.isArray(match$1)))) {
+    if (as_ !== undefined) {
+      return {
+        TAG: "Error",
+        _0: at + `: a step that posts is a device's, and acts as nobody`
+      };
+    }
+    if (match$3 !== undefined) {
+      let exit$1 = 0;
+      if (match$4 !== undefined && (typeof match$4 !== "object" || match$4 === null || Array.isArray(match$4))) {
+        exit = 2;
+      } else {
+        exit$1 = 3;
+      }
+      if (exit$1 === 3) {
+        if (match$3 !== "") {
+          let match$5 = expectOf(json, at);
+          let match$6 = rowOf(json, at);
+          if (match$5.TAG === "Ok") {
+            if (match$6.TAG === "Ok") {
+              return {
+                TAG: "Ok",
+                _0: {
+                  TAG: "Post",
+                  slice: match$3,
+                  body: Stdlib_Option.getOr(match$4, {}),
+                  id: id,
+                  expect: match$5._0,
+                  row: match$6._0
+                }
+              };
+            } else {
+              return {
+                TAG: "Error",
+                _0: match$6._0
+              };
+            }
+          } else {
+            return {
+              TAG: "Error",
+              _0: match$5._0
+            };
+          }
+        }
+        exit = 2;
+      }
+    } else {
       exit = 2;
     }
-    if (exit === 2 && match$2 === undefined) {
-      let match$3 = expectOf(json, at);
-      let match$4 = rowOf(json, at);
-      if (match$3.TAG === "Ok") {
-        if (match$4.TAG === "Ok") {
+    if (exit === 2) {
+      return {
+        TAG: "Error",
+        _0: at + `: post names an inbound translation, and its body is an object`
+      };
+    }
+  } else if (match !== undefined) {
+    let exit$2 = 0;
+    if (!(match$1 !== undefined && (typeof match$1 !== "object" || match$1 === null || Array.isArray(match$1)))) {
+      exit$2 = 2;
+    }
+    if (exit$2 === 2 && match$2 === undefined) {
+      let match$7 = expectOf(json, at);
+      let match$8 = rowOf(json, at);
+      if (match$7.TAG === "Ok") {
+        if (match$8.TAG === "Ok") {
           return {
             TAG: "Ok",
             _0: {
@@ -154,35 +213,35 @@ function stepOf(json, index) {
               args: Stdlib_Option.getOr(match$1, {}),
               as_: as_,
               id: id,
-              expect: match$3._0,
-              row: match$4._0
+              expect: match$7._0,
+              row: match$8._0
             }
           };
         } else {
           return {
             TAG: "Error",
-            _0: match$4._0
+            _0: match$8._0
           };
         }
       } else {
         return {
           TAG: "Error",
-          _0: match$3._0
+          _0: match$7._0
         };
       }
     }
   } else if (match$1 === undefined) {
     if (match$2 !== undefined) {
-      let match$5 = Seed_Commands$ReventlessSeed.str(match$2, "field");
-      let match$6 = Seed_Commands$ReventlessSeed.items(match$2, "ids");
-      if (match$5 !== undefined) {
-        if (match$6.length !== 0) {
+      let match$9 = Seed_Commands$ReventlessSeed.str(match$2, "field");
+      let match$10 = Seed_Commands$ReventlessSeed.items(match$2, "ids");
+      if (match$9 !== undefined) {
+        if (match$10.length !== 0) {
           return {
             TAG: "Ok",
             _0: {
               TAG: "WaitFor",
-              field: match$5,
-              ids: Stdlib_Array.filterMap(match$6, id => {
+              field: match$9,
+              ids: Stdlib_Array.filterMap(match$10, id => {
                 if (typeof id === "string") {
                   return id;
                 }
@@ -283,6 +342,12 @@ function expects(file) {
         } else {
           return Stdlib_Option.isSome(step.row);
         }
+      case "Post" :
+        if (Stdlib_Option.isSome(step.expect)) {
+          return true;
+        } else {
+          return Stdlib_Option.isSome(step.row);
+        }
       case "WaitFor" :
         return false;
       case "Read" :
@@ -294,6 +359,7 @@ function expects(file) {
 function stepName(file, index) {
   let match = file.steps[index];
   if (match !== undefined) {
+    let exit = 0;
     switch (match.TAG) {
       case "Send" :
         let id = match.id;
@@ -303,12 +369,16 @@ function stepName(file, index) {
         break;
       case "WaitFor" :
         break;
+      case "Post" :
       case "Read" :
-        let id$1 = match.id;
-        if (id$1 !== undefined) {
-          return id$1;
-        }
+        exit = 2;
         break;
+    }
+    if (exit === 2) {
+      let id$1 = match.id;
+      if (id$1 !== undefined) {
+        return id$1;
+      }
     }
   }
   return `step ` + (index + 1 | 0).toString();
@@ -353,21 +423,30 @@ function strings(json) {
 }
 
 function valuesOf(step) {
+  let values;
+  let row;
   switch (step.TAG) {
     case "Send" :
-      return strings(step.args).concat(Stdlib_Option.mapOr(step.row, [], r => Belt_Array.concatMany([
-        [r.key],
-        strings(r.has)
-      ])));
+      values = step.args;
+      row = step.row;
+      break;
+    case "Post" :
+      values = step.body;
+      row = step.row;
+      break;
     case "WaitFor" :
       return step.ids;
     case "Read" :
-      let row = step.row;
+      let row$1 = step.row;
       return Belt_Array.concatMany([
-        [row.key],
-        strings(row.has)
+        [row$1.key],
+        strings(row$1.has)
       ]);
   }
+  return strings(values).concat(Stdlib_Option.mapOr(row, [], r => Belt_Array.concatMany([
+    [r.key],
+    strings(r.has)
+  ])));
 }
 
 function idNames(file) {
@@ -386,6 +465,8 @@ function idNames(file) {
 function people(file) {
   return Stdlib_Array.reduce(Stdlib_Array.filterMap(file.steps, step => {
     switch (step.TAG) {
+      case "Post" :
+        return;
       case "Send" :
       case "WaitFor" :
         return step.as_;
@@ -502,10 +583,63 @@ function rowWords(r, read) {
   }
 }
 
-async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, rowTimeoutMsOpt) {
+function doorAnswer(a) {
+  if (a.status >= 200 && a.status < 300) {
+    return {
+      TAG: "Ok",
+      _0: {
+        accepted: true
+      }
+    };
+  }
+  if (a.status === 0 || a.status >= 500) {
+    return {
+      TAG: "Error",
+      _0: `answered ` + a.status.toString() + ` ` + a.body
+    };
+  }
+  let said;
+  try {
+    said = JSON.parse(a.body);
+  } catch (exn) {
+    said = undefined;
+  }
+  let text = key => Stdlib_Option.flatMap(said, j => Seed_Commands$ReventlessSeed.str(j, key));
+  return {
+    TAG: "Ok",
+    _0: {
+      accepted: false,
+      code: Stdlib_Option.getOr(text("errorCode"), `HTTP ` + a.status.toString()),
+      detail: text("error")
+    }
+  };
+}
+
+function doorsFromEnv() {
+  let match = Seed_Prompt$ReventlessSeed.envValue("REVENTLESS_WEBHOOK_BASE");
+  let match$1 = Seed_Prompt$ReventlessSeed.envValue("REVENTLESS_WEBHOOK_SECRETS");
+  if (match !== undefined) {
+    if (match$1 !== undefined) {
+      return Seed_Doors$ReventlessSeed.read(match$1, match);
+    } else {
+      return {
+        TAG: "Ok",
+        _0: []
+      };
+    }
+  } else {
+    return {
+      TAG: "Ok",
+      _0: []
+    };
+  }
+}
+
+async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, rowTimeoutMsOpt, doorsOpt) {
   let clientOf = clientOfOpt !== undefined ? clientOfOpt : async param => client;
   let results = resultsOpt !== undefined ? resultsOpt : [];
   let rowTimeoutMs = rowTimeoutMsOpt !== undefined ? rowTimeoutMsOpt : 60000;
+  let doors = doorsOpt !== undefined ? doorsOpt : [];
   for (let i = 0, i_finish = file.steps.length; i < i_finish; ++i) {
     let clientAs = async as_ => {
       if (as_ !== undefined) {
@@ -623,6 +757,83 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
             }
           }
           break;
+        case "Post" :
+          let row$1 = match.row;
+          let slice = match.slice;
+          let now = new Date().toISOString();
+          let body = fill(match.body, Belt_Array.concatMany([
+            [[
+                "now",
+                now
+              ]],
+            vars
+          ]));
+          let door = Seed_Doors$ReventlessSeed.find(doors, slice);
+          let door$1;
+          if (door !== undefined) {
+            door$1 = door;
+          } else {
+            throw {
+              RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+              _1: name + `: the platform publishes no door for ` + slice,
+              Error: new Error()
+            };
+          }
+          await Seed_Client$ReventlessSeed.paced(client);
+          let answer$1;
+          let exit$1 = 0;
+          let a;
+          try {
+            a = await Seed_Doors$ReventlessSeed.post(door$1, JSON.stringify(body), Date.now() / 1000);
+            exit$1 = 1;
+          } catch (exn) {
+            answer$1 = doorAnswer({
+              status: 0,
+              body: "unreachable"
+            });
+          }
+          if (exit$1 === 1) {
+            answer$1 = doorAnswer(a);
+          }
+          let answer$2;
+          if (answer$1.TAG === "Ok") {
+            answer$2 = answer$1._0;
+          } else {
+            throw {
+              RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+              _1: name + `: ` + slice + ` ` + answer$1._0,
+              Error: new Error()
+            };
+          }
+          let expected$1 = Stdlib_Option.getOr(match.expect, "Accepted");
+          let base$1 = [
+            [
+              "post",
+              slice
+            ],
+            [
+              "expected",
+              Seed_Client$ReventlessSeed.expectedWords(expected$1)
+            ],
+            [
+              "came",
+              answerJson(answer$2)
+            ]
+          ];
+          if (!Seed_Client$ReventlessSeed.meets(answer$2, expected$1)) {
+            said(base$1);
+            throw {
+              RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+              _1: name + `: ` + slice + ` was expected to be ` + Seed_Client$ReventlessSeed.expectedWords(expected$1) + `, and was ` + Seed_Client$ReventlessSeed.answerWords(answer$2) + Stdlib_Option.mapOr(answer$2.detail, "", d => ` (` + d + `)`),
+              Error: new Error()
+            };
+          }
+          if (row$1 !== undefined) {
+            await readTheRow(client, row$1, base$1);
+          } else {
+            said(base$1);
+          }
+          break;
         case "WaitFor" :
           let client$2 = await clientAs(match.as_);
           let ids = match.ids.map(id => {
@@ -667,25 +878,32 @@ function namedOf(_t) {
 
 async function rowProblems(file, client, path) {
   let rows = Stdlib_Array.filterMapWithIndex(file.steps, (step, i) => {
+    let r;
     switch (step.TAG) {
       case "Send" :
-        let r = step.row;
-        if (r !== undefined) {
-          return [
-            stepName(file, i),
-            r
-          ];
-        } else {
+        let r$1 = step.row;
+        if (r$1 === undefined) {
           return;
         }
+        r = r$1;
+        break;
+      case "Post" :
+        let r$2 = step.row;
+        if (r$2 === undefined) {
+          return;
+        }
+        r = r$2;
+        break;
       case "WaitFor" :
         return;
       case "Read" :
-        return [
-          stepName(file, i),
-          step.row
-        ];
+        r = step.row;
+        break;
     }
+    return [
+      stepName(file, i),
+      r
+    ];
   });
   if (Primitive_object.equal(rows, [])) {
     return [];
@@ -788,6 +1006,9 @@ function dataSet(path, nameOpt) {
   let commands = {
     contents: undefined
   };
+  let doors = {
+    contents: []
+  };
   return {
     name: name,
     label: name + ` — ` + file$1.steps.length.toString() + ` steps from ` + path,
@@ -847,7 +1068,7 @@ function dataSet(path, nameOpt) {
               ]
             ],
             ids
-          ]), results, rowTimeoutMs());
+          ]), results, rowTimeoutMs(), doors.contents);
         } catch (raw_exn) {
           let exn = Primitive_exceptions.internalToException(raw_exn);
           if (exn.RE_EXN_ID === Seed_Types$ReventlessSeed.Failed) {
@@ -889,6 +1110,18 @@ function dataSet(path, nameOpt) {
         }
       }
       let read = await Seed_Commands$ReventlessSeed.fetch(connection.client);
+      let found = doorsFromEnv();
+      let tmp;
+      if (found.TAG === "Ok") {
+        tmp = found._0;
+      } else {
+        throw {
+          RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+          _1: path + `: ` + found._0,
+          Error: new Error()
+        };
+      }
+      doors.contents = tmp;
       people(file$1).forEach(name => {
         let match = Seed_Accounts$ReventlessSeed.playing(connection.accounts, name);
         if (match !== undefined) {
@@ -933,6 +1166,46 @@ function dataSet(path, nameOpt) {
               console.log(`  note: ` + stepName(file$1, i) + `: ` + id + ` carries no {run}: it names something that is there before the play`);
             });
             return;
+          case "Post" :
+            let slice = step.slice;
+            let match = Seed_Doors$ReventlessSeed.find(doors.contents, slice);
+            if (match !== undefined) {
+              let field$1 = Seed_Commands$ReventlessSeed.fieldForSlice(read, slice);
+              if (field$1 !== undefined) {
+                let message$1 = Seed_Commands$ReventlessSeed.checkBody(read, field$1, fill(step.body, [
+                  [
+                    "run",
+                    run
+                  ],
+                  [
+                    "rep",
+                    "1"
+                  ],
+                  [
+                    "now",
+                    "2026-01-01T00:00:00.000Z"
+                  ]
+                ]));
+                if (message$1.TAG === "Ok") {
+                  return;
+                }
+                throw {
+                  RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+                  _1: path + `: ` + stepName(file$1, i) + `: ` + message$1._0,
+                  Error: new Error()
+                };
+              }
+              throw {
+                RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+                _1: path + `: the API has no mutation of the inbound translation ` + slice,
+                Error: new Error()
+              };
+            }
+            throw {
+              RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+              _1: path + `: ` + stepName(file$1, i) + ` posts through the door of ` + slice + `, and the platform publishes none (REVENTLESS_WEBHOOK_BASE, REVENTLESS_WEBHOOK_SECRETS)`,
+              Error: new Error()
+            };
           case "WaitFor" :
           case "Read" :
             return;
@@ -973,6 +1246,8 @@ export {
   answerJson,
   rowJson,
   rowWords,
+  doorAnswer,
+  doorsFromEnv,
   playOnce,
   queryFieldsQuery,
   namedOf,

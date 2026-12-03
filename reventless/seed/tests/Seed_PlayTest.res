@@ -45,6 +45,7 @@ steps:
         step =>
           switch step {
           | Send({?as_}) | WaitFor({?as_}) | Read({?as_}) => as_
+          | Post(_) => None
           },
       ),
       Seed_Play.people(file),
@@ -398,5 +399,120 @@ steps:
       ~vars=[("run", "R"), ("id:ada", "sub-123")],
     )
     expect(sent->Array.map(q => q->String.includes(`orderId: "o-sub-123"`)))->toEqual([true])
+  })
+})
+
+// A device's step: posted through its door, signed, never as a person. The Amperia walk's
+// example story sent a charger's *start session* as Ada, and the decision, which only the
+// charger's door may feed, refused her.
+describe("Seed_Play, a step a device posts:", () => {
+  afterEach(() => restoreFetch(realFetch))
+
+  testSync("reads the door and body it names, and acts as nobody", () => {
+    let file = parsed(`
+steps:
+  - id: bay-1-starts
+    post: TakeStartSessionFromCharger
+    body: {sessionId: "s-{run}"}
+    expect: {refused: UnknownCharger}
+`)
+    expect((
+      switch file.steps {
+      | [Post({slice, ?expect})] => Some((slice, expect))
+      | _ => None
+      },
+      Seed_Play.people(file),
+      Seed_Play.expects(file),
+      Seed_Play.parse(`steps: [{post: TakeStartSessionFromCharger, as: ada}]`)->Result.isError,
+    ))->toEqual((
+      Some(("TakeStartSessionFromCharger", Some(Seed_Client.Refused("UnknownCharger")))),
+      [],
+      true,
+      true,
+    ))
+  })
+
+  let door: Seed_Doors.door = {
+    slice: "TakeStartSessionFromCharger",
+    url: "http://door.test/webhooks/take-start-session-from-charger",
+    method: "POST",
+    signing: {header: "X-Signature-256", prefix: "sha256=", secret: "s3cret"},
+  }
+  // A door that refuses a second start of the same session, and keeps what was posted to it.
+  let fakeDoor: array<(string, JSON.t)> => unit = %raw(`function (posted) {
+    const seen = new Set();
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      posted.push([init.headers["X-Signature-256"] || "", body]);
+      const again = seen.has(body.sessionId);
+      seen.add(body.sessionId);
+      const text = again
+        ? JSON.stringify({requestId: "r", error: "already started", errorCode: "SessionAlreadyStarted"})
+        : JSON.stringify({requestId: "r", commandCount: 1});
+      return { ok: !again, status: again ? 422 : 200, text: async () => text, json: async () => JSON.parse(text) };
+    };
+  }`)
+
+  testPromise(
+    "posts the body signed, its time the moment it is played, and reads the refusal's code",
+    async () => {
+      let posted = []
+      fakeDoor(posted)
+      let results = []
+      let stopped = try {
+        await Seed_Play.playOnce(
+          parsed(`
+steps:
+  - {id: starts, post: TakeStartSessionFromCharger, body: {sessionId: "s-{run}", startedAt: "{now}"}, expect: accepted}
+  - {id: again, post: TakeStartSessionFromCharger, body: {sessionId: "s-{run}"}, expect: {refused: SessionAlreadyStarted}}
+  - {id: third, post: TakeStartSessionFromCharger, body: {sessionId: "s-{run}"}, expect: accepted}
+`),
+          ~commands,
+          ~client=client(),
+          ~vars=[("run", "R")],
+          ~results,
+          ~doors=[door],
+        )
+        None
+      } catch {
+      | Seed_Types.Failed(message) => Some(message)
+      }
+      let first = posted->Array.get(0)
+      expect((
+        first->Option.mapOr(false, ((signature, _)) => signature->String.startsWith("sha256=")),
+        first->Option.flatMap(((_, body)) => body->Seed_Commands.str("sessionId")),
+        first
+        ->Option.flatMap(((_, body)) => body->Seed_Commands.str("startedAt"))
+        ->Option.mapOr(false, t => !(t->String.includes("{now}"))),
+        Array.length(results),
+        stopped,
+      ))->toEqual((
+        true,
+        Some("s-R"),
+        true,
+        3,
+        Some(
+          "third: TakeStartSessionFromCharger was expected to be accepted, and was refused with SessionAlreadyStarted (already started)",
+        ),
+      ))
+    },
+  )
+
+  testPromise("stops on a door the platform does not publish", async () => {
+    let stopped = try {
+      await Seed_Play.playOnce(
+        parsed(`steps: [{id: starts, post: TakeEndSessionFromCharger, body: {}}]`),
+        ~commands,
+        ~client=client(),
+        ~vars=[],
+        ~doors=[door],
+      )
+      None
+    } catch {
+    | Seed_Types.Failed(message) => Some(message)
+    }
+    expect(stopped)->toEqual(
+      Some("starts: the platform publishes no door for TakeEndSessionFromCharger"),
+    )
   })
 })

@@ -17,11 +17,22 @@
 //     - id: ada-looks                   # a step that only reads a row, as its person
 //       as: ada
 //       row: {view: Ordering_OrdersByIds, key: "o-{run}-{rep}", has: {ownerId: "{id:ada}"}}
+//     - id: bay-1-starts                # a step a device sends: posted through the door
+//       post: TakeStartSessionFromCharger   #   of that inbound translation, signed as the
+//       body: {sessionId: "s-{run}", startedAt: "{now}"}   #   device signs it
+//       expect: accepted
 //
 // `{rep}` is the repetition's number in this run, `{run}` names the run
 // (`SEED_RUN_TAG`, else the start time), so ids differ between runs and repeat
 // within one when the tag is given. `{id:ada}` is the id of the account that
 // plays ada on the platform the file is played into.
+//
+// A step that `post`s is what a device sends, not a person: its body goes through the
+// door of the inbound translation it names, signed with the door's secret, as the
+// platform the play runs on publishes its doors (`REVENTLESS_WEBHOOK_BASE`, the URL
+// they are served under, and `REVENTLESS_WEBHOOK_SECRETS`, the file that lists them
+// with their secrets). `{now}` is the moment the step is played: a device sends its
+// own time. A row a posting step expects is read as the run's caller.
 //
 // A step with `as` is sent, or waited for, as the account that plays that
 // person: the account whose `demoOwner` is the name, else the one whose
@@ -48,6 +59,8 @@ type step =
       expect?: Seed_Client.expected,
       row?: row,
     })
+  /** A step a device sends: `body` posted through the door of the inbound translation `slice`. */
+  | Post({slice: string, body: JSON.t, id?: string, expect?: Seed_Client.expected, row?: row})
   | WaitFor({field: string, ids: array<string>, as_?: string})
   /** A step that sends nothing and reads a row, as its person: someone looks at a view. */
   | Read({row: row, as_?: string, id?: string})
@@ -94,6 +107,26 @@ let stepOf = (json: JSON.t, ~index: int): result<step, string> => {
   ) {
   | _ if json->Seed_Commands.get("as")->Option.isSome && as_ == Some("") =>
     Error(`${at}: as names nobody`)
+  // A device's step: no person sends it, so it names none.
+  | _ if json->Seed_Commands.get("post")->Option.isSome =>
+    switch (json->Seed_Commands.str("post"), json->Seed_Commands.get("body"), as_) {
+    | (_, _, Some(_)) => Error(`${at}: a step that posts is a device's, and acts as nobody`)
+    | (Some(slice), (Some(Object(_)) | None) as body, None) if slice != "" =>
+      switch (expectOf(json, ~at), rowOf(json, ~at)) {
+      | (Error(e), _) | (_, Error(e)) => Error(e)
+      | (Ok(expect), Ok(row)) =>
+        Ok(
+          Post({
+            slice,
+            body: body->Option.getOr(JSON.Encode.object(Dict.make())),
+            ?id,
+            ?expect,
+            ?row,
+          }),
+        )
+      }
+    | _ => Error(`${at}: post names an inbound translation, and its body is an object`)
+    }
   | (Some(field), (Some(Object(_)) | None) as args, None) =>
     switch (expectOf(json, ~at), rowOf(json, ~at)) {
     | (Error(e), _) | (_, Error(e)) => Error(e)
@@ -162,7 +195,7 @@ let parse = (text: string): result<file, string> =>
 let expects = (file: file): bool =>
   file.steps->Array.some(step =>
     switch step {
-    | Send({?expect, ?row}) => expect->Option.isSome || row->Option.isSome
+    | Send({?expect, ?row}) | Post({?expect, ?row}) => expect->Option.isSome || row->Option.isSome
     | Read(_) => true
     | WaitFor(_) => false
     }
@@ -171,7 +204,7 @@ let expects = (file: file): bool =>
 /** How a step is named in what is said about it: its `id`, else its number. */
 let stepName = (file: file, index: int): string =>
   switch file.steps[index] {
-  | Some(Send({id: ?Some(id)})) | Some(Read({id: ?Some(id)})) => id
+  | Some(Send({id: ?Some(id)})) | Some(Read({id: ?Some(id)})) | Some(Post({id: ?Some(id)})) => id
   | _ => `step ${(index + 1)->Int.toString}`
   }
 
@@ -205,8 +238,11 @@ let rec strings = (json: JSON.t): array<string> =>
 /** Every value a step's command or row is written with. */
 let valuesOf = (step: step): array<string> =>
   switch step {
-  | Send({args, ?row}) =>
-    Array.concat(strings(args), row->Option.mapOr([], r => [r.key, ...strings(JSON.Object(r.has))]))
+  | Send({args: values, ?row}) | Post({body: values, ?row}) =>
+    Array.concat(
+      strings(values),
+      row->Option.mapOr([], r => [r.key, ...strings(JSON.Object(r.has))]),
+    )
   | Read({row}) => [row.key, ...strings(JSON.Object(row.has))]
   | WaitFor({ids}) => ids
   }
@@ -230,6 +266,7 @@ let people = (file: file): array<string> =>
   ->Array.filterMap(step =>
     switch step {
     | Send({?as_}) | WaitFor({?as_}) | Read({?as_}) => as_
+    | Post(_) => None
     }
   )
   ->Array.concat(idNames(file))
@@ -316,6 +353,37 @@ let rowWords = (r: row, read: Seed_Client.rowRead): string =>
     }
   }
 
+/** A door's answer as a command's: accepted on a 2xx, else refused with the code it says
+    (`errorCode`), or its status where it says none, the error its detail. A door that cannot be
+    reached, or whose platform failed (5xx), gives no answer: the play stops on it. */
+let doorAnswer = (a: Seed_Doors.answer): result<Seed_Client.answer, string> =>
+  if a.status >= 200 && a.status < 300 {
+    Ok({accepted: true})
+  } else if a.status == 0 || a.status >= 500 {
+    Error(`answered ${a.status->Int.toString} ${a.body}`)
+  } else {
+    let said = try Some(JSON.parseOrThrow(a.body)) catch {
+    | _ => None
+    }
+    let text = key => said->Option.flatMap(j => j->Seed_Commands.str(key))
+    Ok({
+      accepted: false,
+      code: text("errorCode")->Option.getOr(`HTTP ${a.status->Int.toString}`),
+      detail: ?text("error"),
+    })
+  }
+
+/** The doors the platform a play runs on publishes: served under `REVENTLESS_WEBHOOK_BASE`,
+    listed with their secrets in `REVENTLESS_WEBHOOK_SECRETS`. None when it names no file. */
+let doorsFromEnv = (): result<array<Seed_Doors.door>, string> =>
+  switch (
+    Seed_Prompt.envValue("REVENTLESS_WEBHOOK_BASE"),
+    Seed_Prompt.envValue("REVENTLESS_WEBHOOK_SECRETS"),
+  ) {
+  | (Some(base), Some(path)) => Seed_Doors.read(~path, ~base)
+  | _ => Ok([])
+  }
+
 /** Sends one repetition of `file`'s steps, each as its person's client (`clientOf`), else as
     `client`. What came of each step is pushed to `results`; a step that went otherwise than it
     expects stops the repetition there. */
@@ -327,6 +395,7 @@ let playOnce = async (
   ~vars,
   ~results: array<JSON.t>=[],
   ~rowTimeoutMs: int=60000,
+  ~doors: array<Seed_Doors.door>=[],
 ) =>
   for i in 0 to file.steps->Array.length - 1 {
     let clientAs = async (as_: option<string>) =>
@@ -396,6 +465,47 @@ let playOnce = async (
         | Some(r) => await readTheRow(client, r, ~base)
         }
       }
+    | Some(Post({slice, body, ?expect, ?row})) =>
+      let now = Date.make()->Date.toISOString
+      let body = fill(body, ~vars=[("now", now), ...vars])
+      let door = switch doors->Seed_Doors.find(~slice) {
+      | Some(door) => door
+      | None => throw(Failed(`${name}: the platform publishes no door for ${slice}`))
+      }
+      await Seed_Client.paced(client)
+      let answer = switch await door->Seed_Doors.post(
+        ~body=JSON.stringify(body),
+        ~nowSeconds=Date.now() /. 1000.,
+      ) {
+      | a => doorAnswer(a)
+      | exception _ => doorAnswer({status: 0, body: "unreachable"})
+      }
+      let answer = switch answer {
+      | Ok(a) => a
+      | Error(why) => throw(Failed(`${name}: ${slice} ${why}`))
+      }
+      let expected = expect->Option.getOr(Seed_Client.Accepted)
+      let base = [
+        ("post", str(slice)),
+        ("expected", str(Seed_Client.expectedWords(expected))),
+        ("came", answerJson(answer)),
+      ]
+      if !Seed_Client.meets(answer, expected) {
+        said(base)
+        throw(
+          Failed(
+            `${name}: ${slice} was expected to be ${Seed_Client.expectedWords(
+                expected,
+              )}, and was ${Seed_Client.answerWords(answer)}${answer.detail->Option.mapOr("", d =>
+                ` (${d})`
+              )}`,
+          ),
+        )
+      }
+      switch row {
+      | None => said(base)
+      | Some(r) => await readTheRow(client, r, ~base)
+      }
     | Some(Read({row, ?as_})) =>
       let client = await clientAs(as_)
       await readTheRow(client, row, ~base=as_->Option.mapOr([], a => [("as", str(a))]))
@@ -429,7 +539,7 @@ let rec namedOf = (t: Seed_Commands.typeRef): string =>
 let rowProblems = async (file: file, ~client: Seed_Client.t, ~path: string): array<string> => {
   let rows = file.steps->Array.filterMapWithIndex((step, i) =>
     switch step {
-    | Send({row: ?Some(r)}) | Read({row: r}) => Some((stepName(file, i), r))
+    | Send({row: ?Some(r)}) | Post({row: ?Some(r)}) | Read({row: r}) => Some((stepName(file, i), r))
     | _ => None
     }
   )
@@ -529,6 +639,7 @@ let dataSet = (~path: string, ~name="file"): Seed_DataSet.t => {
   let run = runTag()
   let repetition = ref(0)
   let commands = ref(None)
+  let doors = ref([])
   {
     name,
     label: `${name} — ${file.steps->Array.length->Int.toString} steps from ${path}`,
@@ -551,6 +662,11 @@ let dataSet = (~path: string, ~name="file"): Seed_DataSet.t => {
         }
       }
       let read = await Seed_Commands.fetch(connection.client)
+      doors :=
+        switch doorsFromEnv() {
+        | Ok(found) => found
+        | Error(message) => throw(Failed(`${path}: ${message}`))
+        }
       // Every person a step acts as, or whose id it names, is played by an account, before
       // anything is sent.
       people(file)->Array.forEach(name =>
@@ -588,6 +704,33 @@ let dataSet = (~path: string, ~name="file"): Seed_DataSet.t => {
                 )
               )
             | Error(_) => ()
+            }
+          }
+        // A device's body is what its door's inbound translation takes: the API's mutation of
+        // that translation says so, before it is posted.
+        | Post({slice, body}) =>
+          switch doors.contents->Seed_Doors.find(~slice) {
+          | None =>
+            throw(
+              Failed(
+                `${path}: ${stepName(
+                    file,
+                    i,
+                  )} posts through the door of ${slice}, and the platform publishes none (REVENTLESS_WEBHOOK_BASE, REVENTLESS_WEBHOOK_SECRETS)`,
+              ),
+            )
+          | Some(_) =>
+            switch read->Seed_Commands.fieldForSlice(~slice) {
+            | None =>
+              throw(Failed(`${path}: the API has no mutation of the inbound translation ${slice}`))
+            | Some(field) =>
+              switch read->Seed_Commands.checkBody(
+                ~field,
+                fill(body, ~vars=[("run", run), ("rep", "1"), ("now", "2026-01-01T00:00:00.000Z")]),
+              ) {
+              | Error(message) => throw(Failed(`${path}: ${stepName(file, i)}: ${message}`))
+              | Ok() => ()
+              }
             }
           }
         | WaitFor(_) | Read(_) => ()
@@ -639,6 +782,7 @@ let dataSet = (~path: string, ~name="file"): Seed_DataSet.t => {
           ~vars=[("run", run), ("rep", rep), ...ids],
           ~results,
           ~rowTimeoutMs=rowTimeoutMs(),
+          ~doors=doors.contents,
         ) catch {
         | Failed(message) as exn =>
           writeResult(~connection, ~run, ~repetition=rep, ~results, ~stopped=Some(message))

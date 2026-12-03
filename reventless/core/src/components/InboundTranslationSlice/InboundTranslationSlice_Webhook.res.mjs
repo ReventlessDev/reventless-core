@@ -220,7 +220,10 @@ function respond(result) {
         "error",
         match$1.error
       ]
-    ]);
+    ].concat(Stdlib_Option.mapOr(match$1.errorCode, [], code => [[
+        "errorCode",
+        code
+      ]])));
   }
   return {
     status: statusOf(result),

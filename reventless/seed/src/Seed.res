@@ -16,6 +16,7 @@ module Connect = Seed_Connect
 module Pace = Seed_Pace
 module Commands = Seed_Commands
 module Play = Seed_Play
+module Doors = Seed_Doors
 
 exception Failed = Seed_Types.Failed
 

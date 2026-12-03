@@ -165,8 +165,15 @@ let respond = (result: ReventlessInfra.InboundTranslationSlice.receiveResult): r
       ("requestId", JSON.Encode.string(requestId)),
       ("commandCount", JSON.Encode.int(commandCount)),
     ])
-  | Error({requestId, error}) =>
-    json([("requestId", JSON.Encode.string(requestId)), ("error", JSON.Encode.string(error))])
+  // The refusal's code too, where there is one (`UnknownCharger`): a sender, or a play that
+  // expects a refusal, tells one refusal from another by it.
+  | Error({requestId, error, ?errorCode}) =>
+    json(
+      Array.concat(
+        [("requestId", JSON.Encode.string(requestId)), ("error", JSON.Encode.string(error))],
+        errorCode->Option.mapOr([], code => [("errorCode", JSON.Encode.string(code))]),
+      ),
+    )
   },
 }
 

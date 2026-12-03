@@ -235,6 +235,12 @@ describe("webhook door", () => {
     let response = await post(~headers=signedHeaders(text), text)
     expect(response.status)->toBe(403)
     expect(published.contents)->toEqual([])
+    // The refusal's code is in the answer, so a play that expects one can tell it.
+    expect(
+      JSON.parseOrThrow(response.body)
+      ->JSON.Decode.object
+      ->Option.flatMap(d => d->Dict.get("errorCode")),
+    )->toEqual(Some(JSON.String("Forbidden")))
   })
 
   testPromise("a bad signature is refused before the body is read, with an audit row", async () => {

@@ -22,6 +22,8 @@ let Commands;
 
 let Play;
 
+let Doors;
+
 let Failed = Seed_Types$ReventlessSeed.Failed;
 
 let mutation = Seed_Types$ReventlessSeed.mutation;
@@ -43,6 +45,7 @@ export {
   Pace,
   Commands,
   Play,
+  Doors,
   Failed,
   mutation,
   ids,
