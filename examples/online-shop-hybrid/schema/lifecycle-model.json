@@ -361,27 +361,11 @@
   },
   {
     "component": "Registrations",
-    "command": "IssueRegistrationChallenge",
-    "level": "",
-    "allowedStates": [],
-    "targets": [],
-    "scenarios": 3
-  },
-  {
-    "component": "Registrations",
-    "command": "RecordRegistrationCompleted",
-    "level": "",
-    "allowedStates": [],
-    "targets": [],
-    "scenarios": 2
-  },
-  {
-    "component": "Registrations",
     "command": "Register",
-    "level": "",
+    "level": "Collection",
     "allowedStates": [],
     "targets": [],
-    "scenarios": 19
+    "scenarios": 1
   },
   {
     "component": "Registrations",
@@ -389,31 +373,7 @@
     "level": "",
     "allowedStates": [],
     "targets": [],
-    "scenarios": 4
-  },
-  {
-    "component": "Registrations",
-    "command": "ReleaseRegistration",
-    "level": "",
-    "allowedStates": [],
-    "targets": [],
-    "scenarios": 2
-  },
-  {
-    "component": "Registrations",
-    "command": "SubmitRegistrationProof",
-    "level": "",
-    "allowedStates": [],
-    "targets": [],
-    "scenarios": 8
-  },
-  {
-    "component": "Registrations",
-    "command": "WithdrawRegistration",
-    "level": "",
-    "allowedStates": [],
-    "targets": [],
-    "scenarios": 2
+    "scenarios": 1
   },
   {
     "component": "RenameCategory",
