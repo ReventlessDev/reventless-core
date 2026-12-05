@@ -10,12 +10,14 @@ import * as LocalFeed$ReventlessLocal from "./LocalFeed.res.mjs";
 import * as LocalLogFeed$ReventlessLocal from "./LocalLogFeed.res.mjs";
 import * as LocalMetrics$ReventlessLocal from "./LocalMetrics.res.mjs";
 import * as LocalEventTap$ReventlessLocal from "./LocalEventTap.res.mjs";
+import * as LocalCapabilities$ReventlessLocal from "./LocalCapabilities.res.mjs";
 import * as LocalEventLogRead$ReventlessLocal from "./LocalEventLogRead.res.mjs";
 import * as LocalViewChangeLog$ReventlessLocal from "./ViewChangeLog/LocalViewChangeLog.res.mjs";
 import * as ViewChangeLogEntry$ReventlessLocal from "./ViewChangeLog/ViewChangeLogEntry.res.mjs";
 import * as Auth_GraphqlContext$ReventlessLocal from "./Auth/Auth_GraphqlContext.res.mjs";
 import * as CommandOutcomeLogEntry$ReventlessLocal from "./CommandOutcomeLog/CommandOutcomeLogEntry.res.mjs";
 import * as LocalCommandOutcomeLog$ReventlessLocal from "./CommandOutcomeLog/LocalCommandOutcomeLog.res.mjs";
+import * as Platform_ProvisionedApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_ProvisionedApi.res.mjs";
 
 let eventLogTypes = [
   "scalar AWSJSON",
@@ -402,6 +404,10 @@ async function metrics(_root, args, _ctx) {
   return LocalMetrics$ReventlessLocal.read(Stdlib_Option.map(Stdlib_Option.flatMap(arg(args, "plugins"), Stdlib_JSON.Decode.array), a => Stdlib_Array.filterMap(a, Stdlib_JSON.Decode.string)));
 }
 
+function provisioned(structures) {
+  return Auth_GraphqlContext$ReventlessLocal.requireGroup(Role$Reventless.adminGroup(), async (_root, _args, _ctx) => Platform_ProvisionedApi$ReventlessCore.encode(LocalCapabilities$ReventlessLocal.answer(Platform_ProvisionedApi$ReventlessCore.declaredBy(structures()))));
+}
+
 function adminOnly(resolvers) {
   return Object.fromEntries(resolvers.map(param => [
     param[0],
@@ -618,6 +624,7 @@ export {
   feedSubscription,
   feedField,
   metrics,
+  provisioned,
   adminOnly,
   registerGraphQL,
   recentLogsUri,

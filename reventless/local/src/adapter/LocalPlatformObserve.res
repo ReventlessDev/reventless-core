@@ -403,6 +403,21 @@ let metrics: GQL.resolverFn = async (_root, args, _ctx) =>
     ->Option.map(a => a->Array.filterMap(JSON.Decode.string)),
   )
 
+/** `Platform_Provisioned`: what this platform provisions, and the needs the plugins
+    `structures` returns declare that it does not meet. Its SDL is the admin base's. */
+let provisioned = (
+  structures: unit => array<(string, Reventless.Plugin.pluginStructure)>,
+): GQL.resolverFn =>
+  Auth_GraphqlContext.requireGroup(~group=Reventless.Role.adminGroup(), async (
+    _root,
+    _args,
+    _ctx,
+  ) =>
+    LocalCapabilities.answer(
+      ~declared=ReventlessCore.Platform_ProvisionedApi.declaredBy(structures()),
+    )->ReventlessCore.Platform_ProvisionedApi.encode
+  )
+
 let adminOnly = (resolvers: array<(string, GQL.resolverFn)>): dict<GQL.resolverFn> =>
   resolvers
   ->Array.map(((name, resolver)) => (

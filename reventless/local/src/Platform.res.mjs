@@ -109,6 +109,7 @@ import * as EventLogStorage_Sqlite$ReventlessLocal from "./adapter/EventLog/Even
 import * as ExtensionPoint_Builder$ReventlessLocal from "./components/ExtensionPoint_Builder.res.mjs";
 import * as LocalCommandOutcomeLog$ReventlessLocal from "./adapter/CommandOutcomeLog/LocalCommandOutcomeLog.res.mjs";
 import * as PlatformGraphQL_Server$ReventlessLocal from "./adapter/PlatformGraphQL_Server.res.mjs";
+import * as Platform_ProvisionedApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_ProvisionedApi.res.mjs";
 import * as Platform_UIFragmentsApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_UIFragmentsApi.res.mjs";
 import * as StateViewSlice_Builder$ReventlessLocal from "./components/StateViewSlice_Builder.res.mjs";
 import * as AutomationSlice_Builder$ReventlessLocal from "./components/AutomationSlice_Builder.res.mjs";
@@ -1638,6 +1639,7 @@ function MakeWithConfig(Config) {
     };
     queryResolvers["Platform_ComponentDefinitions"] = async (_root, _args, _ctx) => connectedLatestStructures().map(param => Platform_ComponentDefinitionsApi$ReventlessCore.encodePluginStructureEntry(param[0], undefined, param[1]));
     queryResolvers["Platform_PluginStructures"] = async (_root, _args, _ctx) => connectedLatestStructures().map(param => Platform_PluginStructuresApi$ReventlessCore.encodePluginStructureEntry(param[0], param[1]));
+    queryResolvers[Platform_ProvisionedApi$ReventlessCore.field] = LocalPlatformObserve$ReventlessLocal.provisioned(connectedLatestStructures);
     queryResolvers["Platform_UIFragments"] = async (_root, _args, _ctx) => {
       let scanAll = Bus.getQueryDbScan(UiFragments$ReventlessCore.name);
       let items = scanAll !== undefined ? scanAll() : [];
@@ -1846,6 +1848,7 @@ function MakeWithConfig(Config) {
     queryResolvers[adminQueryEntry.singleFieldName] = async (_root, _args, _ctx) => null;
     queryResolvers[adminQueryEntry.listFieldName] = async (_root, _args, _ctx) => connectionResponse([]);
     queryResolvers["Platform_UIFragments"] = async (_root, _args, _ctx) => [];
+    queryResolvers[Platform_ProvisionedApi$ReventlessCore.field] = LocalPlatformObserve$ReventlessLocal.provisioned(() => []);
     registerAdminItemsAndIndexResolvers(queryResolvers, false);
     adminGraphQL.registerQueries(baseParts.queries, queryResolvers);
     let mutationResolvers = {};
@@ -1981,6 +1984,7 @@ function MakeWithConfig(Config) {
         });
       };
       queryResolvers["Platform_ComponentDefinitions"] = async (_root, _args, _ctx) => Object.entries(pluginStructuresStore.contents).map(param => Platform_ComponentDefinitionsApi$ReventlessCore.encodePluginStructureEntry(param[0], undefined, param[1]));
+      queryResolvers[Platform_ProvisionedApi$ReventlessCore.field] = LocalPlatformObserve$ReventlessLocal.provisioned(() => Object.entries(pluginStructuresStore.contents));
       registerAdminItemsAndIndexResolvers(queryResolvers, true);
       adminGraphQL.registerQueries(baseParts.queries, queryResolvers);
       let mutationResolvers = {};
@@ -3524,6 +3528,7 @@ function Make($star) {
     };
     queryResolvers["Platform_ComponentDefinitions"] = async (_root, _args, _ctx) => connectedLatestStructures().map(param => Platform_ComponentDefinitionsApi$ReventlessCore.encodePluginStructureEntry(param[0], undefined, param[1]));
     queryResolvers["Platform_PluginStructures"] = async (_root, _args, _ctx) => connectedLatestStructures().map(param => Platform_PluginStructuresApi$ReventlessCore.encodePluginStructureEntry(param[0], param[1]));
+    queryResolvers[Platform_ProvisionedApi$ReventlessCore.field] = LocalPlatformObserve$ReventlessLocal.provisioned(connectedLatestStructures);
     queryResolvers["Platform_UIFragments"] = async (_root, _args, _ctx) => {
       let scanAll = Bus.getQueryDbScan(UiFragments$ReventlessCore.name);
       let items = scanAll !== undefined ? scanAll() : [];
@@ -3721,6 +3726,7 @@ function Make($star) {
     queryResolvers[adminQueryEntry.singleFieldName] = async (_root, _args, _ctx) => null;
     queryResolvers[adminQueryEntry.listFieldName] = async (_root, _args, _ctx) => connectionResponse([]);
     queryResolvers["Platform_UIFragments"] = async (_root, _args, _ctx) => [];
+    queryResolvers[Platform_ProvisionedApi$ReventlessCore.field] = LocalPlatformObserve$ReventlessLocal.provisioned(() => []);
     registerAdminItemsAndIndexResolvers(queryResolvers, false);
     adminGraphQL.registerQueries(baseParts.queries, queryResolvers);
     let mutationResolvers = {};
@@ -3854,6 +3860,7 @@ function Make($star) {
         });
       };
       queryResolvers["Platform_ComponentDefinitions"] = async (_root, _args, _ctx) => Object.entries(pluginStructuresStore.contents).map(param => Platform_ComponentDefinitionsApi$ReventlessCore.encodePluginStructureEntry(param[0], undefined, param[1]));
+      queryResolvers[Platform_ProvisionedApi$ReventlessCore.field] = LocalPlatformObserve$ReventlessLocal.provisioned(() => Object.entries(pluginStructuresStore.contents));
       registerAdminItemsAndIndexResolvers(queryResolvers, true);
       adminGraphQL.registerQueries(baseParts.queries, queryResolvers);
       let mutationResolvers = {};

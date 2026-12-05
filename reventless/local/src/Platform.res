@@ -2257,6 +2257,11 @@ module MakeWithConfig = (
       ->JSON.Encode.array
     )
 
+    queryResolvers->Dict.set(
+      ReventlessCore.Platform_ProvisionedApi.field,
+      LocalPlatformObserve.provisioned(connectedLatestStructures),
+    )
+
     // Platform_UIFragments resolver — reads the UiFragments StateViewSlice
     // QueryDb (populated by the UiFragmentRegistry slice's projection) and
     // encodes via the shared Platform_UIFragmentsApi encoder so AWS and
@@ -2603,6 +2608,10 @@ module MakeWithConfig = (
     queryResolvers->Dict.set("Platform_UIFragments", async (_root, _args, _ctx): JSON.t =>
       JSON.Encode.array([])
     )
+    queryResolvers->Dict.set(
+      ReventlessCore.Platform_ProvisionedApi.field,
+      LocalPlatformObserve.provisioned(() => []),
+    )
     // Composite-key / index admin query fields — empty stubs in the platform-only
     // path (no plugins connected → no QueryDb seeded).
     registerAdminItemsAndIndexResolvers(~queryResolvers, ~live=false)
@@ -2843,6 +2852,10 @@ module MakeWithConfig = (
           ReventlessCore.Platform_ComponentDefinitionsApi.encodePluginStructureEntry(~pluginId, def)
         )
         ->JSON.Encode.array
+      )
+      queryResolvers->Dict.set(
+        ReventlessCore.Platform_ProvisionedApi.field,
+        LocalPlatformObserve.provisioned(() => pluginStructuresStore.contents->Dict.toArray),
       )
       // Composite-key / index admin query fields.
       // Live loads from the seeded QueryDb stores (empty when not yet seeded).

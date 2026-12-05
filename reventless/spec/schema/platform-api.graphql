@@ -378,6 +378,19 @@ type Platform_PluginStructureEntry {
   values: [Platform_ValueDef!]
 }
 
+type Platform_Provision {
+  detail: String
+  missing: String
+  need: String!
+  provider: String!
+  setUp: Boolean!
+}
+
+type Platform_Provisioned {
+  provisions: [Platform_Provision!]!
+  unmet: [Platform_UnmetNeed!]!
+}
+
 type Platform_PublishedEventDef {
   fromEventTypes: [String!]!
   name: String!
@@ -476,6 +489,12 @@ type Platform_UIPanel {
   title: String!
 }
 
+type Platform_UnmetNeed {
+  component: String!
+  need: String!
+  plugin: String!
+}
+
 type Platform_ValueDef {
   base: String!
   name: String!
@@ -553,6 +572,7 @@ type Query {
   Platform_Plugins(after: String, before: String, filter: Platform_PluginFilter, first: Int, includeRetired: Boolean, last: Int, orderBy: Platform_PluginOrderBy): Platform_PluginConnection!
   Platform_PluginsByIds(ids: [String!]!, includeRetired: Boolean): [Platform_Plugin!]!
   Platform_PluginsRefs(ids: [ID!]!): [Platform_PluginRef!]!
+  Platform_Provisioned: Platform_Provisioned!
   Platform_UIFragments: [Platform_UIFragmentEntry!]!
   Platform_ViewChanges(after: String, filter: Platform_ViewChangeFilter, first: Int): Platform_ViewChangeConnection!
 }

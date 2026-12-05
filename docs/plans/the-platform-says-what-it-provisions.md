@@ -75,6 +75,11 @@ the component that declares it. `unmetWarning` is written from the same answer.
 **Test.** A platform with a messaging sender and no places file answers Messaging set up through
 `log`, and Geocoding declared by a plugin and not met.
 
+**Built 2026-12-05.** The SDL and encoder are core's `Platform_ProvisionedApi`, carried by the
+admin base fragment, so the AWS platform API declares the same field and it is admin-only there by
+the base's directive. The local resolver is `LocalPlatformObserve.provisioned`, admin-checked like
+the other observe fields; the platform-api golden moved with it.
+
 ### PV3. A deployed platform answers
 
 The same read on the AWS platform API, admin only, from the configuration the deploy used. The

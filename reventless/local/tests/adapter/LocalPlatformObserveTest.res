@@ -354,3 +354,57 @@ describe("the platform API's watching fields", () => {
     let _ = GraphqlYoga.createSchema({"typeDefs": sdl, "resolvers": Dict.make()})
   })
 })
+
+describe("Platform_Provisioned", () => {
+  let structure: Reventless.Plugin.pluginStructure = {
+    readModels: [],
+    stateViewSlices: [],
+    stateChangeSlices: [],
+    aggregates: [],
+    automationSlices: [],
+    outboundTranslationSlices: [],
+    inboundTranslationSlices: [],
+    extensions: [],
+    requiredCapabilities: [
+      {capability: "Geocoding", component: "GeocodeAddress"},
+      {capability: "Messaging", component: "SendNotification"},
+    ],
+  }
+  let read = LocalPlatformObserve.provisioned(() => [("Ordering@1.0.0", structure)])
+
+  testPromise(
+    "answers what is provisioned through which provider, and which need is unmet",
+    async () => {
+      LocalCapabilities.unregisterGeocoder()
+      LocalCapabilities.registerMessagingSender("Shop <shop@example.test>")
+      let answer = await read(JSON.Encode.null, JSON.Encode.null, admin())
+      LocalCapabilities.registerMessagingSender("")
+      let messaging =
+        answer
+        ->field("provisions")
+        ->JSON.Decode.array
+        ->Option.getOr([])
+        ->Array.find(p => p->field("need") == JSON.Encode.string("Messaging"))
+      expect(messaging)->toEqual(
+        Some(
+          JSON.parseOrThrow(`{"need":"Messaging","provider":"log","setUp":true,"detail":"Shop <shop@example.test>"}`),
+        ),
+      )
+      expect(answer->field("unmet"))->toEqual(
+        JSON.parseOrThrow(`[{"need":"Geocoding","plugin":"Ordering","component":"GeocodeAddress"}]`),
+      )
+    },
+  )
+
+  testPromise("is refused to a caller without the admin group", async () => {
+    let refused = switch await read(
+      JSON.Encode.null,
+      JSON.Encode.null,
+      context(~groups=["Customer"]),
+    ) {
+    | _ => false
+    | exception _ => true
+    }
+    expect(refused)->toBe(true)
+  })
+})
