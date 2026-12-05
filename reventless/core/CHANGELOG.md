@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.364 (2026-12-05)
+
+### Features
+
+* **core:** a logged message is a record with stated fields ([9bad8f8](https://github.com/ReventlessDev/reventless-core/commit/9bad8f825a142bed6f0640edd192717709e5569d))
+* **local:** the platform API says what the platform provisions ([1b57da0](https://github.com/ReventlessDev/reventless-core/commit/1b57da0638de626e6f40998e0d87226939146cd1))
+
+
 # 3.0.0-alpha.363 (2026-12-03)
 
 ### Features

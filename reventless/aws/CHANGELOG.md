@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.458 (2026-12-05)
+
+### Bug Fixes
+
+* **aws:** one unreadable plugin no longer fails the provisioned read ([958c573](https://github.com/ReventlessDev/reventless-core/commit/958c573d8db815bcb4c6c5b0d83d1f27f2350633))
+### Features
+
+* **aws:** the deployed platform API says what the platform provisions ([c020f21](https://github.com/ReventlessDev/reventless-core/commit/c020f21fdd95f81be911765956d46c1e6fac2a4d))
+* **spec:** a record per provisioned capability ([edaac4f](https://github.com/ReventlessDev/reventless-core/commit/edaac4f54a5a829f2bdd946256acd61e81878245))
+
+
 # 3.0.0-alpha.457 (2026-12-03)
 
 ### Features
