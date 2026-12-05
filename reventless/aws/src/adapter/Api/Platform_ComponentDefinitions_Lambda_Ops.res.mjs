@@ -15,8 +15,10 @@ import * as ClientS3 from "@aws-sdk/client-s3";
 import * as Offload$Reventless from "@reventlessdev/reventless-spec/src/semantic/Offload.res.mjs";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as BakeRegistrationState$ReventlessAws from "./BakeRegistrationState.res.mjs";
+import * as Capability_Provisions$ReventlessAws from "../../capability/Capability_Provisions.res.mjs";
 import * as Platform_AdminScan_Ops$ReventlessAws from "./Platform_AdminScan_Ops.res.mjs";
 import * as Platform_BakedManifest$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_BakedManifest.res.mjs";
+import * as Platform_ProvisionedApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_ProvisionedApi.res.mjs";
 
 function str(item, key) {
   return Stdlib_Option.flatMap(item[key], Stdlib_JSON.Decode.string);
@@ -253,6 +255,21 @@ function resolveStructure(fetch, item) {
 
 function isComplete(event) {
   return Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(event), o => o["complete"]), Stdlib_JSON.Decode.bool), false);
+}
+
+function isProvisioned(event) {
+  return Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(event), o => o["provisioned"]), Stdlib_JSON.Decode.bool), false);
+}
+
+function provisioned(structures) {
+  return Platform_ProvisionedApi$ReventlessCore.encode(Capability_Provisions$ReventlessAws.answer(Stdlib_Option.mapOr(Stdlib_Option.filter(process.env[Capability_Provisions$ReventlessAws.envVariable], raw => raw !== ""), {
+    placeIndex: "",
+    emailProvider: "",
+    emailSender: "",
+    identityProviderId: "",
+    stash: "",
+    personCheckReady: false
+  }, Capability_Provisions$ReventlessAws.fromJsonString), structures));
 }
 
 function structureOf(item, param) {
@@ -566,25 +583,33 @@ async function runBake(target, structures) {
   }));
 }
 
-async function handler(event) {
+async function scanConnected(table) {
+  let rawItems = await Platform_AdminScan_Ops$ReventlessAws.scanAll(table, "contains(#status, :connected)", Object.fromEntries([[
+      "#status",
+      "status"
+    ]]), Object.fromEntries([[
+      ":connected",
+      "Connected"
+    ]]));
+  let bucket = Stdlib_Option.getOr(process.env["OFFLOAD_BUCKET"], "");
+  let fetch = Offload$Reventless.cachedFetch(key => S3$AwsSdk.GetObjectCommand.getString(bucket, key));
+  return [
+    rawItems,
+    () => Promise.all(rawItems.map(item => resolveStructure(fetch, item)))
+  ];
+}
+
+async function answer(event) {
   let complete = isComplete(event);
   let bakeTarget = bakeTargetOf(event);
   let toEntry = (item, name) => toEntryWith(!complete, item, name);
   let admin = Stdlib_Option.mapOr(adminEntry, [], e => [e]);
   let table = process.env["PLUGIN_RM_TABLE"];
   if (table !== undefined && table !== "") {
-    let rawItems = await Platform_AdminScan_Ops$ReventlessAws.scanAll(table, "contains(#status, :connected)", Object.fromEntries([[
-        "#status",
-        "status"
-      ]]), Object.fromEntries([[
-        ":connected",
-        "Connected"
-      ]]));
-    let bucket = Stdlib_Option.getOr(process.env["OFFLOAD_BUCKET"], "");
-    let fetch = Offload$Reventless.cachedFetch(key => S3$AwsSdk.GetObjectCommand.getString(bucket, key));
-    let resolveAll = () => Promise.all(rawItems.map(item => resolveStructure(fetch, item)));
+    let match = await scanConnected(table);
+    let resolveAll = match[1];
     if (bakeTarget !== undefined) {
-      let regs = registrations(rawItems, bakeExpectations(event), bakeSince(event));
+      let regs = registrations(match[0], bakeExpectations(event), bakeSince(event));
       let pending = regs.filter(isPending);
       if (pending.length !== 0) {
         return [Object.fromEntries([
@@ -617,6 +642,21 @@ async function handler(event) {
   }
 }
 
+async function handler(event) {
+  if (!isProvisioned(event)) {
+    return await answer(event);
+  }
+  let table = process.env["PLUGIN_RM_TABLE"];
+  if (table === undefined) {
+    return provisioned([]);
+  }
+  if (table === "") {
+    return provisioned([]);
+  }
+  let match = await scanConnected(table);
+  return provisioned(Platform_AdminScan_Ops$ReventlessAws.latestByName(await match[1](), item => str(item, "name"), structureOf));
+}
+
 let stateName = BakeRegistrationState$ReventlessAws.name;
 
 export {
@@ -636,6 +676,8 @@ export {
   adminEntry,
   resolveStructure,
   isComplete,
+  isProvisioned,
+  provisioned,
   structureOf,
   bakeSelection,
   decodeSelections,
@@ -655,6 +697,8 @@ export {
   encodeRegistration,
   encodeSummary,
   runBake,
+  scanConnected,
+  answer,
   handler,
 }
 /* adminEntry Not a pure module */

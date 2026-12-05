@@ -268,6 +268,35 @@ let isComplete = (event: JSON.t): bool =>
   ->Option.flatMap(JSON.Decode.bool)
   ->Option.getOr(false)
 
+// The resolver for `Platform_Provisioned` invokes with `{provisioned: true}`: the
+// deploy's configuration, from the environment, against the scanned structures.
+let isProvisioned = (event: JSON.t): bool =>
+  event
+  ->JSON.Decode.object
+  ->Option.flatMap(o => o->Dict.get("provisioned"))
+  ->Option.flatMap(JSON.Decode.bool)
+  ->Option.getOr(false)
+
+/** The answer to `Platform_Provisioned`. A function deployed before the platform
+    handed it a configuration answers from an empty one: nothing set up. */
+let provisioned = (~structures: array<(string, Reventless.Plugin.pluginStructure)>): JSON.t =>
+  NodeProcess.env
+  ->Dict.get(Capability_Provisions.envVariable)
+  ->Option.filter(raw => raw != "")
+  ->Option.mapOr(
+    {
+      Capability_Provisions.placeIndex: "",
+      emailProvider: "",
+      emailSender: "",
+      identityProviderId: "",
+      stash: "",
+      personCheckReady: false,
+    },
+    Capability_Provisions.fromJsonString,
+  )
+  ->Capability_Provisions.answer(~structures)
+  ->ReventlessCore.Platform_ProvisionedApi.encode
+
 // ── Bake mode ────────────────────────────────────────────────────────────────
 // The third thing this function does with the same scan: write the curated
 // manifest as a static object instead of answering a query with it.
@@ -643,7 +672,23 @@ let runBake = async (
   )
 }
 
-let handler = async (event: JSON.t): array<JSON.t> => {
+// The Connected rows of the Plugin read model, and the call that substitutes any
+// offloaded structure references with their bytes.
+let scanConnected = async (table: string) => {
+  let rawItems = await Platform_AdminScan_Ops.scanAll(
+    ~tableName=table,
+    ~filterExpression="contains(#status, :connected)",
+    ~expressionAttributeNames=Dict.fromArray([("#status", "status")]),
+    ~expressionAttributeValues=Dict.fromArray([(":connected", JSON.Encode.string("Connected"))]),
+  )
+  let bucket = NodeProcess.env->Dict.get("OFFLOAD_BUCKET")->Option.getOr("")
+  let fetch = Reventless.Offload.cachedFetch(key =>
+    AwsSdk.S3.GetObjectCommand.getString(~bucket, ~key)
+  )
+  (rawItems, () => Promise.all(rawItems->Array.map(item => resolveStructure(fetch, item))))
+}
+
+let answer = async (event: JSON.t): array<JSON.t> => {
   let complete = isComplete(event)
   let bakeTarget = bakeTargetOf(event)
   let toEntry = (item, ~name) => toEntryWith(~filter=!complete, item, ~name)
@@ -659,18 +704,7 @@ let handler = async (event: JSON.t): array<JSON.t> => {
     | None => admin
     }
   | Some(table) =>
-    let rawItems = await Platform_AdminScan_Ops.scanAll(
-      ~tableName=table,
-      ~filterExpression="contains(#status, :connected)",
-      ~expressionAttributeNames=Dict.fromArray([("#status", "status")]),
-      ~expressionAttributeValues=Dict.fromArray([(":connected", JSON.Encode.string("Connected"))]),
-    )
-    // Substitute any offloaded structure references with their bytes before filtering.
-    let bucket = NodeProcess.env->Dict.get("OFFLOAD_BUCKET")->Option.getOr("")
-    let fetch = Reventless.Offload.cachedFetch(key =>
-      AwsSdk.S3.GetObjectCommand.getString(~bucket, ~key)
-    )
-    let resolveAll = () => Promise.all(rawItems->Array.map(item => resolveStructure(fetch, item)))
+    let (rawItems, resolveAll) = await scanConnected(table)
     switch bakeTarget {
     | Some(target) =>
       // Checked on the raw rows: the refs are what the deploy can predict, and a
@@ -714,3 +748,21 @@ let handler = async (event: JSON.t): array<JSON.t> => {
     }
   }
 }
+
+let handler = async (event: JSON.t): JSON.t =>
+  if isProvisioned(event) {
+    switch NodeProcess.env->Dict.get("PLUGIN_RM_TABLE") {
+    | None | Some("") => provisioned(~structures=[])
+    | Some(table) =>
+      let (_, resolveAll) = await scanConnected(table)
+      provisioned(
+        ~structures=Platform_AdminScan_Ops.latestByName(
+          await resolveAll(),
+          ~nameVersionOf=item => item->str("name"),
+          ~toEntry=structureOf,
+        ),
+      )
+    }
+  } else {
+    (await answer(event))->JSON.Encode.array
+  }

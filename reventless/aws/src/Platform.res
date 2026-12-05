@@ -1688,6 +1688,44 @@ module MakeWithConfig = (
     // into the bucket it creates, and so the function name can be exported for
     // the post-deploy step. `None` when there is no Plugin RM to scan — there is
     // then no function, and nothing downstream to grant.
+    //
+    // The same function answers `Platform_Provisioned`, from what this stack
+    // exports for its plugin stacks: the values their deploy gate reads too.
+    let provisionedConfiguration: Pulumi.Output.t<Capability_Provisions.configuration> = {
+      let pool = Platform_Stack.resolveCognitoUserPool()
+      let (emailSender, emailProvider) = switch hostUiBundle {
+      | Some({messagingSender: ?Some(sender)}) => (
+          switch sender {
+          | {emailSender: ?Some(address)} => address->Pulumi.Output.fromInput
+          | _ => Pulumi.Output.make("")
+          },
+          switch sender {
+          | {emailProvider: ?Some(name)} => name->Pulumi.Output.fromInput
+          | _ => Pulumi.Output.make("")
+          },
+        )
+      | _ => (Pulumi.Output.make(""), Pulumi.Output.make(""))
+      }
+      (
+        switch hostUiBundle {
+        | Some({geocoderPlaceIndex: ?Some(index)}) => index.indexName->Pulumi.Output.fromInput
+        | _ => Pulumi.Output.make("")
+        },
+        emailSender,
+        emailProvider,
+        pool.poolId,
+        pool.stashTable.name,
+      )
+      ->Pulumi.Output.all5
+      ->Pulumi.Output.apply(((placeIndex, emailSender, emailProvider, poolId, stash)) => {
+        Capability_Provisions.placeIndex,
+        emailProvider,
+        emailSender,
+        identityProviderId: poolId,
+        stash,
+        personCheckReady: Platform_Stack.personCheckSiteKey() != "",
+      })
+    }
     let componentDefinitions = switch pluginReadModelTableName {
     | Some(tableName) =>
       AggregateRuntime_Builder_Single.setPluginReadModelTable(~name=tableName)
@@ -1696,6 +1734,7 @@ module MakeWithConfig = (
           ~api=platformApi,
           ~pluginReadModelTableName=tableName,
           ~offloadBucketName,
+          ~provisionedConfiguration,
           ~schemaReady=admin.adminSchemaPushed,
           ~bakedManifest=?hostUiBundle->Option.flatMap(cfg => cfg.bakedManifest),
           ~opts={},
@@ -3230,7 +3269,7 @@ module MakeWithConfig = (
           pluginOutputs.pluginStructure,
           stackRef->Pulumi.StackReference.getOutput("objectStores"),
           geocoderPlaceIndex,
-          messagingEmailSender,
+          Pulumi.Output.all2((messagingEmailSender, messagingEmailProvider)),
           Pulumi.Output.all6((
             identityProviderId,
             stashTable,
@@ -3246,13 +3285,13 @@ module MakeWithConfig = (
             structure,
             objectStores,
             placeIndex,
-            emailSender,
+            (emailSender, emailProvider),
             (poolId, stash, fingerprint, id, configurationSet, (bill, checkSiteKey, checkSecret)),
           ): (
             _,
             option<JSON.t>,
             string,
-            string,
+            (string, string),
             (string, string, string, _, string, (string, string, string)),
           ),
         ) => {
@@ -3264,13 +3303,18 @@ module MakeWithConfig = (
           // a door for callers who are not signed in is there.
           let pluginName = ReventlessCore.Plugin.name(id)
           let personCheckReady = checkSiteKey != "" && checkSecret != ""
+          let provisionedConfiguration: Capability_Provisions.configuration = {
+            placeIndex,
+            emailProvider,
+            emailSender,
+            identityProviderId: poolId,
+            stash,
+            personCheckReady,
+          }
           let provisionedNow =
-            [
-              emailSender == "" ? [] : [Reventless.CapabilityNeed.Messaging],
-              poolId == "" ? [] : [Reventless.CapabilityNeed.IdentityProvider],
-              stash == "" ? [] : [Reventless.CapabilityNeed.Stash],
-              personCheckReady ? [Reventless.CapabilityNeed.PersonCheck] : [],
-            ]->Array.flat
+            provisionedConfiguration
+            ->Capability_Provisions.provisions
+            ->Reventless.Capabilities.needsMet
           structure->Option.forEach(s => {
             Reventless.AdmissionCheck.check(
               ~structures=[(pluginName, s)],
@@ -3315,51 +3359,15 @@ module MakeWithConfig = (
           // exactly as before: the empty endpoint is a modeled outcome for a
           // deployment that simply has no geocoder, and failing those would break
           // deployments that work.
-          switch Reventless.CapabilityNeed.unmet(
-            ~declared=structure
-            ->Option.flatMap(s => s.requiredCapabilities)
-            ->Option.getOr([])
-            ->Array.map(d => (d.capability, d.component)),
-            // The values the slice Lambdas are actually handed, so this reads
-            // what decides the outcome rather than a second record of the same
-            // intent. `""` is what an unprovisioned platform exports.
-            ~provisioned=[
-              placeIndex == "" ? [] : [Reventless.CapabilityNeed.Geocoding],
-              emailSender == "" ? [] : [Reventless.CapabilityNeed.Messaging],
-              poolId == "" ? [] : [Reventless.CapabilityNeed.IdentityProvider],
-              stash == "" ? [] : [Reventless.CapabilityNeed.Stash],
-              personCheckReady ? [Reventless.CapabilityNeed.PersonCheck] : [],
-            ]->Array.flat,
-          ) {
-          | [] => ()
-          | missing =>
-            JsError.throwWithMessage(
-              Reventless.CapabilityNeed.unmetMessage(missing) ++
-              missing
-              ->Array.map(u =>
-                switch u.need {
-                | Geocoding =>
-                  `\n  Geocoding is \`Capability_Geocoding_AwsLocation.make\`, passed to the ` ++ `platform as \`~geocoderPlaceIndex\`.`
-                | Messaging =>
-                  `\n  Messaging is \`Capability_Messaging.make\`, passed to the platform ` ++
-                  `as \`~messagingSender\`. The sender itself is configuration and has no ` ++
-                  `default: set \`platform:messagingEmailSender\` in Pulumi.<stack>.yaml (or ` ++
-                  `REVENTLESS_MESSAGING_EMAIL_SENDER), then verify the address with SES — or ` ++ `\`platform:messagingEmailProvider: log\` to log every message and send none.`
-                | IdentityProvider =>
-                  `\n  IdentityProvider is the platform's Cognito pool, exported as ` ++ `\`identityProviderId\`. This platform stack exports none — deploy it first.`
-                | Stash =>
-                  `\n  Stash is the platform's stash table, exported as \`stash\`. This ` ++ `platform stack exports none — deploy it again first.`
-                | PersonCheck =>
-                  `\n  PersonCheck is Cloudflare Turnstile: set \`platform:personCheckSiteKey\` and the ` ++ `secret \`platform:personCheckSecret\` on the platform stack.`
-                }
-              )
-              // One line per capability, not per declaring component: two slices
-              // missing the same provider need telling once.
-              ->Belt.Set.String.fromArray
-              ->Belt.Set.String.toArray
-              ->Array.join(""),
-            )
-          }
+          // The values the slice Lambdas are actually handed, so this reads what
+          // decides the outcome rather than a second record of the same intent;
+          // and the platform API's `Platform_Provisioned` reads the same function.
+          Capability_Provisions.answer(
+            provisionedConfiguration,
+            ~structures=structure->Option.mapOr([], s => [(id, s)]),
+          )
+          ->Reventless.Capabilities.unmetMessage
+          ->Option.forEach(why => JsError.throwWithMessage(why))
 
           let required = structure->Option.flatMap(s => s.requiredStores)->Option.getOr([])
           let provisioned =

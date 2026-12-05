@@ -37,6 +37,19 @@ export function response(ctx) {
 }
 `->Pulumi.Input.make
 
+// `Platform_Provisioned` — what the platform provisions, and the needs the
+// scanned structures leave unmet.
+let provisionedResolverCode = `
+import { util } from '@aws-appsync/utils';
+export function request(ctx) {
+  return { operation: 'Invoke', payload: { provisioned: true } };
+}
+export function response(ctx) {
+  if (ctx.error) util.error(ctx.error.message, ctx.error.type);
+  return ctx.result;
+}
+`->Pulumi.Input.make
+
 /**
  What the platform needs back to finish wiring the bake.
 
@@ -57,6 +70,8 @@ let make = (
   ~api: Pulumi.Output.t<AppSync.GraphQLApi.t>,
   ~pluginReadModelTableName: Pulumi.Output.t<string>,
   ~offloadBucketName: Pulumi.Output.t<string>,
+  // What the deploy provisions, for `Platform_Provisioned`.
+  ~provisionedConfiguration: Pulumi.Output.t<Capability_Provisions.configuration>,
   // Resolves once the admin schema push is ACTIVE (Platform_Admin.adminSchemaPushed).
   // Only the `Platform_PluginStructures` resolver is gated on it: that field is new,
   // so CreateResolver would otherwise race StartSchemaCreation on the deploy that
@@ -256,6 +271,12 @@ let make = (
             ("Environment", Pulumi.Pulumi.getStackName()->Pulumi.Input.make),
             ("PLUGIN_RM_TABLE", pluginReadModelTableName->Pulumi.Output.asInput),
             ("OFFLOAD_BUCKET", offloadBucketName->Pulumi.Output.asInput),
+            (
+              Capability_Provisions.envVariable,
+              provisionedConfiguration
+              ->Pulumi.Output.apply(Capability_Provisions.toJsonString)
+              ->Pulumi.Output.asInput,
+            ),
             // Absent declaration ⇒ empty string ⇒ a bake invocation fails saying
             // this platform declares none, rather than writing an empty shop.
             // An include-list is names only, so it stays far from the 4096-byte
@@ -351,6 +372,19 @@ let make = (
         ~type_="Query"->Pulumi.Input.make,
         ~field="Platform_PluginStructures"->Pulumi.Input.make,
         ~code=completeResolverCode,
+        ~opts,
+      )
+    )
+
+  let _provisionedResolver =
+    schemaReady->Pulumi.Output.apply(() =>
+      AppSync_Resolver_Native.makeUnitJsResolver(
+        ~name=name ++ "ProvisionedResolver",
+        ~api,
+        ~dataSourceName=dataSource.name->Pulumi.Output.asInput,
+        ~type_="Query"->Pulumi.Input.make,
+        ~field=ReventlessCore.Platform_ProvisionedApi.field->Pulumi.Input.make,
+        ~code=provisionedResolverCode,
         ~opts,
       )
     )

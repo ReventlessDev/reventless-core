@@ -14,7 +14,6 @@ import * as Pulumi$Pulumi from "@reventlessdev/rescript-pulumi-pulumi/src/Pulumi
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Pulumi from "@pulumi/pulumi";
-import * as Belt_SetString from "@rescript/runtime/lib/es6/Belt_SetString.js";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Role$Reventless from "@reventlessdev/reventless-spec/src/types/Role.res.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
@@ -28,6 +27,7 @@ import * as Plugin$ReventlessCore from "@reventlessdev/reventless-core/src/plugi
 import * as AWS_Tags$ReventlessAws from "./adapter/AWS_Tags.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as PersonCheck$Reventless from "@reventlessdev/reventless-spec/src/semantic/PersonCheck.res.mjs";
+import * as Capabilities$Reventless from "@reventlessdev/reventless-spec/src/semantic/Capabilities.res.mjs";
 import * as Scheduler$ReventlessAws from "./components/Scheduler.res.mjs";
 import * as Aggregate$ReventlessCore from "@reventlessdev/reventless-core/src/components/Aggregate/Aggregate.res.mjs";
 import * as Component$ReventlessCore from "@reventlessdev/reventless-core/src/components/Component.res.mjs";
@@ -35,7 +35,6 @@ import * as DcbBackend$ReventlessAws from "./adapter/DcbEventLog/DcbBackend.res.
 import * as PolicyDocument$PulumiAws from "@reventlessdev/rescript-pulumi-aws/src/IAM/PolicyDocument.res.mjs";
 import * as ReadModel$ReventlessCore from "@reventlessdev/reventless-core/src/components/ReadModel/ReadModel.res.mjs";
 import * as AdmissionCheck$Reventless from "@reventlessdev/reventless-spec/src/types/AdmissionCheck.res.mjs";
-import * as CapabilityNeed$Reventless from "@reventlessdev/reventless-spec/src/semantic/CapabilityNeed.res.mjs";
 import * as PluginSpec$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/lifecycle/PluginSpec.res.mjs";
 import * as Util_Bundle$ReventlessAws from "./util/Util_Bundle.res.mjs";
 import * as Plugin_Stack$ReventlessAws from "./plugin/stack/Plugin_Stack.res.mjs";
@@ -89,6 +88,7 @@ import * as ClonerRunner_Fargate$ReventlessAws from "./plugin/cloner/ClonerRunne
 import * as QueryEngine_DynamoDb$ReventlessAws from "./adapter/QueryEngine/QueryEngine_DynamoDb.res.mjs";
 import * as AppSync_VisitorGuards$ReventlessAws from "./components/Api/AppSync_VisitorGuards.res.mjs";
 import * as AppSync_VisitorSchema$ReventlessAws from "./components/Api/AppSync_VisitorSchema.res.mjs";
+import * as Capability_Provisions$ReventlessAws from "./capability/Capability_Provisions.res.mjs";
 import * as PluginRuntime_Builder$ReventlessAws from "./plugin/runtime/PluginRuntime_Builder.res.mjs";
 import * as PluginsReadModelSpec$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/lifecycle/PluginsReadModelSpec.res.mjs";
 import * as Secrets_Node_Backend$ReventlessCore from "@reventlessdev/reventless-core/src/adapter/Secrets/Secrets_Node_Backend.res.mjs";
@@ -1016,7 +1016,51 @@ function MakeWithConfig(Config) {
     });
     Pulumi$Pulumi.$$export("offloadBucket", offloadBucketName);
     Pulumi$Pulumi.$$export("platformStack", Pulumi.output(Pulumi.getOrganization() + `/` + Pulumi.getProject() + `/` + Pulumi.getStack()));
-    let componentDefinitions = pluginReadModelTableName !== undefined ? (AggregateRuntime_Builder_Single$ReventlessAws.setPluginReadModelTable(pluginReadModelTableName), Platform_ComponentDefinitions_Lambda$ReventlessAws.make(platformApi, pluginReadModelTableName, offloadBucketName, admin.adminSchemaPushed, Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.bakedManifest), {})) : undefined;
+    let pool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
+    let match$1;
+    if (hostUiBundle !== undefined) {
+      let sender = hostUiBundle.messagingSender;
+      if (sender !== undefined) {
+        let address = sender.emailSender;
+        let name = sender.emailProvider;
+        match$1 = [
+          address !== undefined ? address : Pulumi.output(""),
+          name !== undefined ? name : Pulumi.output("")
+        ];
+      } else {
+        match$1 = [
+          Pulumi.output(""),
+          Pulumi.output("")
+        ];
+      }
+    } else {
+      match$1 = [
+        Pulumi.output(""),
+        Pulumi.output("")
+      ];
+    }
+    let tmp;
+    if (hostUiBundle !== undefined) {
+      let index = hostUiBundle.geocoderPlaceIndex;
+      tmp = index !== undefined ? index.indexName : Pulumi.output("");
+    } else {
+      tmp = Pulumi.output("");
+    }
+    let provisionedConfiguration = Pulumi.all([
+      tmp,
+      match$1[0],
+      match$1[1],
+      pool.poolId,
+      pool.stashTable.name
+    ]).apply(param => ({
+      placeIndex: param[0],
+      emailProvider: param[2],
+      emailSender: param[1],
+      identityProviderId: param[3],
+      stash: param[4],
+      personCheckReady: Platform_Stack$ReventlessAws.personCheckSiteKey() !== ""
+    }));
+    let componentDefinitions = pluginReadModelTableName !== undefined ? (AggregateRuntime_Builder_Single$ReventlessAws.setPluginReadModelTable(pluginReadModelTableName), Platform_ComponentDefinitions_Lambda$ReventlessAws.make(platformApi, pluginReadModelTableName, offloadBucketName, provisionedConfiguration, admin.adminSchemaPushed, Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.bakedManifest), {})) : undefined;
     let rm = admin.stateViewSlicesOutputs["UiFragments"];
     if (rm !== undefined) {
       let r$1 = rm.queryDb.resources[0];
@@ -1127,11 +1171,11 @@ function MakeWithConfig(Config) {
       Stdlib_JsError.throwWithMessage(collisions.map(StorePrefixCollision$ReventlessCore.collisionMessage).join("\n\n"));
     }
     if (declaredStores.length !== 0) {
-      let tmp;
-      tmp = storeLayout === "PerStore" ? "bucket per store" : "shared bucket, {store}/… prefixes";
       let tmp$1;
-      tmp$1 = storeProtection === "Protected" ? "protected" : "unprotected (disposable stack)";
-      log.info("Platform:deployPlatform", undefined, `object stores: ` + tmp + `, ` + tmp$1 + ` — stack ` + stackName);
+      tmp$1 = storeLayout === "PerStore" ? "bucket per store" : "shared bucket, {store}/… prefixes";
+      let tmp$2;
+      tmp$2 = storeProtection === "Protected" ? "protected" : "unprotected (disposable stack)";
+      log.info("Platform:deployPlatform", undefined, `object stores: ` + tmp$1 + `, ` + tmp$2 + ` — stack ` + stackName);
     }
     let storeBuckets = {};
     let storeBucketOrder = [];
@@ -1186,9 +1230,9 @@ function MakeWithConfig(Config) {
       bucketArn: b.bucketArn,
       bucketRegionalDomainName: b.bucketRegionalDomainName
     })));
-    let match$1 = Util_StoreLayout$ReventlessAws.servingFor(Stdlib_Option.isSome(hostUiBundle), declaredServedBuckets.length);
+    let match$2 = Util_StoreLayout$ReventlessAws.servingFor(Stdlib_Option.isSome(hostUiBundle), declaredServedBuckets.length);
     let storeServingBaseUrl;
-    switch (match$1) {
+    switch (match$2) {
       case "NoStores" :
       case "HostShell" :
         storeServingBaseUrl = undefined;
@@ -1247,17 +1291,17 @@ function MakeWithConfig(Config) {
       }))));
     }
     if (hostUiBundle !== undefined) {
-      let match$2 = Util_LocalConfig$ReventlessAws.get("hostUiBaseDomain");
-      let match$3 = Util_LocalConfig$ReventlessAws.get("hostUiHostedZoneId");
+      let match$3 = Util_LocalConfig$ReventlessAws.get("hostUiBaseDomain");
+      let match$4 = Util_LocalConfig$ReventlessAws.get("hostUiHostedZoneId");
       let customDomain;
-      if (match$2 !== undefined && match$3 !== undefined) {
+      if (match$3 !== undefined && match$4 !== undefined) {
         let stack = Pulumi.getStack();
         let baseName = Stdlib_Option.getOr(Util_LocalConfig$ReventlessAws.get("hostUiBaseName"), Pulumi.getProject());
         let prodStacks = Stdlib_Option.getOr(Stdlib_Option.map(Util_LocalConfig$ReventlessAws.get("hostUiProdStacks"), Util_HostUiDomain$ReventlessAws.parseProdStacks), Util_HostUiDomain$ReventlessAws.defaultProdStacks);
-        let fqdn = Util_HostUiDomain$ReventlessAws.deriveFqdn(baseName, stack, match$2, prodStacks);
+        let fqdn = Util_HostUiDomain$ReventlessAws.deriveFqdn(baseName, stack, match$3, prodStacks);
         customDomain = {
           fqdn: fqdn,
-          hostedZoneId: match$3
+          hostedZoneId: match$4
         };
       } else {
         customDomain = undefined;
@@ -1272,64 +1316,64 @@ function MakeWithConfig(Config) {
               bucketRegionalDomainName: store$1.bucketRegionalDomainName
             }] : []
       ).concat(declaredServedBuckets);
-      let match$4 = Plugin_Stack$ReventlessAws.makeUiBundleDistribution("host-ui", Stdlib_Option.getOr(hostUiBundle.bundleVersion, version), Stdlib_Option.getOr(hostUiBundle.assetsDir, Util_Bundle$ReventlessAws.resolvePackageRoot(true, "@reventlessdev/reventless-host-shell") + "/dist"), true, undefined, true, [
+      let match$5 = Plugin_Stack$ReventlessAws.makeUiBundleDistribution("host-ui", Stdlib_Option.getOr(hostUiBundle.bundleVersion, version), Stdlib_Option.getOr(hostUiBundle.assetsDir, Util_Bundle$ReventlessAws.resolvePackageRoot(true, "@reventlessdev/reventless-host-shell") + "/dist"), true, undefined, true, [
         "config.json",
         "ui-hints.json",
         Platform_UiSlots$ReventlessCore.fileName
       ], customDomain, servedBuckets);
-      let bucketName = match$4.bucketName;
-      let distributionUrl = match$4.distributionUrl;
+      let bucketName = match$5.bucketName;
+      let distributionUrl = match$5.distributionUrl;
       let regionStr = Stdlib_Option.getOr(new Pulumi.Config("aws").get("region"), "unknown");
       let cognitoPool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
       let domainEventsEndpointOutput = domainEventsApiOpt !== undefined ? AppSync_EventsApi$ReventlessAws.httpEndpoint(domainEventsApiOpt).apply(ep => ep + "/event") : Pulumi.output(undefined);
-      let index = hostUiBundle.geocoderPlaceIndex;
-      if (index !== undefined && Config.splitApi) {
-        Geocoder_AwsLocation_Resolver$ReventlessAws.make(domainApi, index.indexName, undefined, {});
-      }
       let index$1 = hostUiBundle.geocoderPlaceIndex;
-      let geocoderPlaceIndexFlat = index$1 !== undefined ? index$1.indexName : Pulumi.output("");
+      if (index$1 !== undefined && Config.splitApi) {
+        Geocoder_AwsLocation_Resolver$ReventlessAws.make(domainApi, index$1.indexName, undefined, {});
+      }
+      let index$2 = hostUiBundle.geocoderPlaceIndex;
+      let geocoderPlaceIndexFlat = index$2 !== undefined ? index$2.indexName : Pulumi.output("");
       Pulumi$Pulumi.$$export("geocoderPlaceIndex", geocoderPlaceIndexFlat);
       geocoderPlaceIndexRef.contents = geocoderPlaceIndexFlat;
       if (capabilities.includes("Geocoding") && Stdlib_Option.isNone(hostUiBundle.geocoderPlaceIndex)) {
         Stdlib_JsError.throwWithMessage(`A plugin of this deployment declares the Geocoding capability, but this platform provisions no place index.\n  Add \`let placeIndex = ReventlessAws.Capability_Geocoding_AwsLocation.make(~name=…)\` and pass \`~geocoderPlaceIndex=placeIndex\` in \`~hostUiBundle\`.\n  The declaration is generated from the plugins' capabilities.json — regenerate with \`pnpm run generate:platform\` if it is stale.`);
       }
-      let match$5 = hostUiBundle.messagingSender;
+      let match$6 = hostUiBundle.messagingSender;
       let messagingEmailSenderFlat;
-      if (match$5 !== undefined) {
-        let sender = match$5.emailSender;
-        messagingEmailSenderFlat = sender !== undefined ? sender : Pulumi.output("");
+      if (match$6 !== undefined) {
+        let sender$1 = match$6.emailSender;
+        messagingEmailSenderFlat = sender$1 !== undefined ? sender$1 : Pulumi.output("");
       } else {
         messagingEmailSenderFlat = Pulumi.output("");
       }
       Pulumi$Pulumi.$$export("messagingEmailSender", messagingEmailSenderFlat);
       messagingEmailSenderRef.contents = messagingEmailSenderFlat;
-      let match$6 = hostUiBundle.messagingSender;
+      let match$7 = hostUiBundle.messagingSender;
       let messagingEmailProviderFlat;
-      if (match$6 !== undefined) {
-        let name = match$6.emailProvider;
-        messagingEmailProviderFlat = name !== undefined ? name : Pulumi.output("");
+      if (match$7 !== undefined) {
+        let name$1 = match$7.emailProvider;
+        messagingEmailProviderFlat = name$1 !== undefined ? name$1 : Pulumi.output("");
       } else {
         messagingEmailProviderFlat = Pulumi.output("");
       }
       Pulumi$Pulumi.$$export("messagingEmailProvider", messagingEmailProviderFlat);
       messagingEmailProviderRef.contents = messagingEmailProviderFlat;
-      let match$7 = hostUiBundle.messagingSender;
-      let guards = Platform_Guards$ReventlessAws.make(match$7 !== undefined ? match$7.emailSender !== undefined : false);
+      let match$8 = hostUiBundle.messagingSender;
+      let guards = Platform_Guards$ReventlessAws.make(match$8 !== undefined ? match$8.emailSender !== undefined : false);
       Pulumi$Pulumi.$$export("messagingConfigurationSet", guards.configurationSet);
       Pulumi$Pulumi.$$export("operatorAlerts", guards.operatorAlerts);
       Pulumi$Pulumi.$$export("billAlarm", Pulumi.output(guards.billAlarm ? "on" : ""));
       Pulumi$Pulumi.$$export("registrationMailDailyCap", Pulumi.output(Platform_Guards$ReventlessAws.registrationMailDailyCap()));
-      let match$8 = hostUiBundle.messagingSender;
-      let tmp$2;
-      if (match$8 !== undefined) {
-        let sender$1 = match$8.smsSender;
-        tmp$2 = sender$1 !== undefined ? sender$1 : Pulumi.output("");
-      } else {
-        tmp$2 = Pulumi.output("");
-      }
-      Pulumi$Pulumi.$$export("messagingSmsSender", tmp$2);
       let match$9 = hostUiBundle.messagingSender;
-      let emailSenderProvisioned = match$9 !== undefined ? match$9.emailSender !== undefined : false;
+      let tmp$3;
+      if (match$9 !== undefined) {
+        let sender$2 = match$9.smsSender;
+        tmp$3 = sender$2 !== undefined ? sender$2 : Pulumi.output("");
+      } else {
+        tmp$3 = Pulumi.output("");
+      }
+      Pulumi$Pulumi.$$export("messagingSmsSender", tmp$3);
+      let match$10 = hostUiBundle.messagingSender;
+      let emailSenderProvisioned = match$10 !== undefined ? match$10.emailSender !== undefined : false;
       if (capabilities.includes("Messaging") && !emailSenderProvisioned) {
         Stdlib_JsError.throwWithMessage(`A plugin of this deployment declares the Messaging capability, but this platform provisions no email sender.\n  The sender is configuration and has no default: set \`platform:messagingEmailSender\` in Pulumi.<stack>.yaml (or the env var REVENTLESS_MESSAGING_EMAIL_SENDER), then verify the address with SES.\n  A stack that should not mail anybody sets \`platform:messagingEmailProvider: log\` instead — every message is logged and none is sent, and the address is optional.\n  The root must also pass \`~messagingSender\` in \`~hostUiBundle\`, from \`ReventlessAws.Capability_Messaging.make(~name=…)\`.\n  The declaration is generated from the plugins' capabilities.json — regenerate with \`pnpm run generate:platform\` if it is stale.`);
       }
@@ -1444,9 +1488,9 @@ function MakeWithConfig(Config) {
           cacheControl: bootFileCacheControl
         });
       }
-      let match$10 = hostUiBundle.bakedManifest;
-      if (componentDefinitions !== undefined && match$10 !== undefined) {
-        let manifestKeys = Platform_BakedManifest$ReventlessCore.files(match$10).map(param => param[0]);
+      let match$11 = hostUiBundle.bakedManifest;
+      if (componentDefinitions !== undefined && match$11 !== undefined) {
+        let manifestKeys = Platform_BakedManifest$ReventlessCore.files(match$11).map(param => param[0]);
         let manifestKey = Stdlib_Option.getOr(manifestKeys[0], Platform_BakedManifest$ReventlessCore.defaultKey);
         Pulumi.all([
           componentDefinitions.roleId,
@@ -1481,8 +1525,8 @@ function MakeWithConfig(Config) {
       hostShellBucketRef.contents = bucketName;
     }
     if (Config.splitApi) {
-      let pool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
-      Auth_ActiveRoleStore$ReventlessAws.makeWriteDoor(domainApi, pool.activeRoleTable, pool.poolId, pool.poolArn, undefined, {});
+      let pool$1 = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
+      Auth_ActiveRoleStore$ReventlessAws.makeWriteDoor(domainApi, pool$1.activeRoleTable, pool$1.poolId, pool$1.poolArn, undefined, {});
     }
     return Pulumi$Pulumi.getOutputs();
   };
@@ -1677,7 +1721,10 @@ function MakeWithConfig(Config) {
         pluginOutputs.pluginStructure,
         stackRef.getOutput("objectStores"),
         geocoderPlaceIndex,
-        messagingEmailSender,
+        Pulumi.all([
+          messagingEmailSender,
+          messagingEmailProvider
+        ]),
         Pulumi.all([
           identityProviderId,
           stashTable,
@@ -1695,19 +1742,26 @@ function MakeWithConfig(Config) {
         let match$1 = match[5];
         let bill = match$1[0];
         let configurationSet = match[4];
+        let id = match[3];
         let fingerprint = match[2];
-        let stash = match[1];
-        let poolId = match[0];
-        let emailSender = param[3];
+        let match$2 = param[3];
+        let emailSender = match$2[0];
         let structure = param[0];
-        let pluginName = Plugin$ReventlessCore.name(match[3]);
+        let pluginName = Plugin$ReventlessCore.name(id);
         let personCheckReady = match$1[1] !== "" && match$1[2] !== "";
-        let provisionedNow = [
-          emailSender === "" ? [] : ["Messaging"],
-          poolId === "" ? [] : ["IdentityProvider"],
-          stash === "" ? [] : ["Stash"],
-          personCheckReady ? ["PersonCheck"] : []
-        ].flat();
+        let provisionedConfiguration_placeIndex = param[2];
+        let provisionedConfiguration_emailProvider = match$2[1];
+        let provisionedConfiguration_identityProviderId = match[0];
+        let provisionedConfiguration_stash = match[1];
+        let provisionedConfiguration = {
+          placeIndex: provisionedConfiguration_placeIndex,
+          emailProvider: provisionedConfiguration_emailProvider,
+          emailSender: emailSender,
+          identityProviderId: provisionedConfiguration_identityProviderId,
+          stash: provisionedConfiguration_stash,
+          personCheckReady: personCheckReady
+        };
+        let provisionedNow = Capabilities$Reventless.needsMet(Capability_Provisions$ReventlessAws.provisions(provisionedConfiguration));
         Stdlib_Option.forEach(structure, s => {
           AdmissionCheck$Reventless.check([[
               pluginName,
@@ -1725,42 +1779,19 @@ function MakeWithConfig(Config) {
           let roles = AppSync_VisitorGuards$ReventlessAws.selfServiceRoles(s);
           Stdlib_Option.forEach(roles.length !== 0 ? AppSync_VisitorGuards$ReventlessAws.refusal(pluginName, roles, guards) : AppSync_VisitorGuards$ReventlessAws.invitationRefusal(pluginName, AppSync_VisitorGuards$ReventlessAws.invitedRoles(s), guards), Stdlib_JsError.throwWithMessage);
         });
-        let missing = CapabilityNeed$Reventless.unmet(Stdlib_Option.getOr(Stdlib_Option.flatMap(structure, s => s.requiredCapabilities), []).map(d => [
-          d.capability,
-          d.component
-        ]), [
-          param[2] === "" ? [] : ["Geocoding"],
-          emailSender === "" ? [] : ["Messaging"],
-          poolId === "" ? [] : ["IdentityProvider"],
-          stash === "" ? [] : ["Stash"],
-          personCheckReady ? ["PersonCheck"] : []
-        ].flat());
-        if (missing.length !== 0) {
-          Stdlib_JsError.throwWithMessage(CapabilityNeed$Reventless.unmetMessage(missing) + Belt_SetString.toArray(Belt_SetString.fromArray(missing.map(u => {
-            let match = u.need;
-            switch (match) {
-              case "Geocoding" :
-                return `\n  Geocoding is \`Capability_Geocoding_AwsLocation.make\`, passed to the platform as \`~geocoderPlaceIndex\`.`;
-              case "Messaging" :
-                return `\n  Messaging is \`Capability_Messaging.make\`, passed to the platform as \`~messagingSender\`. The sender itself is configuration and has no default: set \`platform:messagingEmailSender\` in Pulumi.<stack>.yaml (or REVENTLESS_MESSAGING_EMAIL_SENDER), then verify the address with SES — or \`platform:messagingEmailProvider: log\` to log every message and send none.`;
-              case "IdentityProvider" :
-                return `\n  IdentityProvider is the platform's Cognito pool, exported as \`identityProviderId\`. This platform stack exports none — deploy it first.`;
-              case "Stash" :
-                return `\n  Stash is the platform's stash table, exported as \`stash\`. This platform stack exports none — deploy it again first.`;
-              case "PersonCheck" :
-                return `\n  PersonCheck is Cloudflare Turnstile: set \`platform:personCheckSiteKey\` and the secret \`platform:personCheckSecret\` on the platform stack.`;
-            }
-          }))).join(""));
-        }
+        Stdlib_Option.forEach(Capabilities$Reventless.unmetMessage(Capability_Provisions$ReventlessAws.answer(provisionedConfiguration, Stdlib_Option.mapOr(structure, [], s => [[
+            id,
+            s
+          ]]))), Stdlib_JsError.throwWithMessage);
         let required = Stdlib_Option.getOr(Stdlib_Option.flatMap(structure, s => s.requiredStores), []);
         let provisioned = Stdlib_Option.getOr(Stdlib_Option.map(Stdlib_Option.flatMap(param[1], Stdlib_JSON.Decode.object), prim => Object.keys(prim)), []);
-        let missing$1 = Util_StoreLayout$ReventlessAws.coverageFor(required, provisioned);
-        if (typeof missing$1 !== "object") {
+        let missing = Util_StoreLayout$ReventlessAws.coverageFor(required, provisioned);
+        if (typeof missing !== "object") {
           return;
-        } else if (missing$1.TAG === "NotAdopted") {
-          return log.warn("Platform:deployPlugin", undefined, `declares ` + missing$1._0.join(", ") + ` but the platform stack provisions no object stores — add them to the platform's ~capabilities and redeploy the platform first, or uploads will fall back to the legacy service and write to the wrong bucket`);
+        } else if (missing.TAG === "NotAdopted") {
+          return log.warn("Platform:deployPlugin", undefined, `declares ` + missing._0.join(", ") + ` but the platform stack provisions no object stores — add them to the platform's ~capabilities and redeploy the platform first, or uploads will fall back to the legacy service and write to the wrong bucket`);
         } else {
-          return Stdlib_JsError.throwWithMessage(`Plugin requires object store(s) the platform does not provision: ` + missing$1.missing.join(", ") + `.\n` + (`  The platform stack provisions: ` + missing$1.provisioned.join(", ") + `.\n`) + `  A store's key is {plugin}.{store}, where {plugin} is the name the plugin registers — check the capability's spelling and case against it.\n  Add the missing entr(ies) to the platform's ~capabilities and redeploy the platform stack first.`);
+          return Stdlib_JsError.throwWithMessage(`Plugin requires object store(s) the platform does not provision: ` + missing.missing.join(", ") + `.\n` + (`  The platform stack provisions: ` + missing.provisioned.join(", ") + `.\n`) + `  A store's key is {plugin}.{store}, where {plugin} is the name the plugin registers — check the capability's spelling and case against it.\n  Add the missing entr(ies) to the platform's ~capabilities and redeploy the platform stack first.`);
         }
       });
       Pulumi$Pulumi.$$export("sourceApiAssociationId", Pulumi.all([
@@ -2645,7 +2676,51 @@ function Make($star) {
     });
     Pulumi$Pulumi.$$export("offloadBucket", offloadBucketName);
     Pulumi$Pulumi.$$export("platformStack", Pulumi.output(Pulumi.getOrganization() + `/` + Pulumi.getProject() + `/` + Pulumi.getStack()));
-    let componentDefinitions = pluginReadModelTableName !== undefined ? (AggregateRuntime_Builder_Single$ReventlessAws.setPluginReadModelTable(pluginReadModelTableName), Platform_ComponentDefinitions_Lambda$ReventlessAws.make(platformApi, pluginReadModelTableName, offloadBucketName, admin.adminSchemaPushed, Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.bakedManifest), {})) : undefined;
+    let pool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
+    let match$1;
+    if (hostUiBundle !== undefined) {
+      let sender = hostUiBundle.messagingSender;
+      if (sender !== undefined) {
+        let address = sender.emailSender;
+        let name = sender.emailProvider;
+        match$1 = [
+          address !== undefined ? address : Pulumi.output(""),
+          name !== undefined ? name : Pulumi.output("")
+        ];
+      } else {
+        match$1 = [
+          Pulumi.output(""),
+          Pulumi.output("")
+        ];
+      }
+    } else {
+      match$1 = [
+        Pulumi.output(""),
+        Pulumi.output("")
+      ];
+    }
+    let tmp;
+    if (hostUiBundle !== undefined) {
+      let index = hostUiBundle.geocoderPlaceIndex;
+      tmp = index !== undefined ? index.indexName : Pulumi.output("");
+    } else {
+      tmp = Pulumi.output("");
+    }
+    let provisionedConfiguration = Pulumi.all([
+      tmp,
+      match$1[0],
+      match$1[1],
+      pool.poolId,
+      pool.stashTable.name
+    ]).apply(param => ({
+      placeIndex: param[0],
+      emailProvider: param[2],
+      emailSender: param[1],
+      identityProviderId: param[3],
+      stash: param[4],
+      personCheckReady: Platform_Stack$ReventlessAws.personCheckSiteKey() !== ""
+    }));
+    let componentDefinitions = pluginReadModelTableName !== undefined ? (AggregateRuntime_Builder_Single$ReventlessAws.setPluginReadModelTable(pluginReadModelTableName), Platform_ComponentDefinitions_Lambda$ReventlessAws.make(platformApi, pluginReadModelTableName, offloadBucketName, provisionedConfiguration, admin.adminSchemaPushed, Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.bakedManifest), {})) : undefined;
     let rm = admin.stateViewSlicesOutputs["UiFragments"];
     if (rm !== undefined) {
       let r$1 = rm.queryDb.resources[0];
@@ -2750,11 +2825,11 @@ function Make($star) {
       Stdlib_JsError.throwWithMessage(collisions.map(StorePrefixCollision$ReventlessCore.collisionMessage).join("\n\n"));
     }
     if (declaredStores.length !== 0) {
-      let tmp;
-      tmp = storeLayout === "PerStore" ? "bucket per store" : "shared bucket, {store}/… prefixes";
       let tmp$1;
-      tmp$1 = storeProtection === "Protected" ? "protected" : "unprotected (disposable stack)";
-      log.info("Platform:deployPlatform", undefined, `object stores: ` + tmp + `, ` + tmp$1 + ` — stack ` + stackName);
+      tmp$1 = storeLayout === "PerStore" ? "bucket per store" : "shared bucket, {store}/… prefixes";
+      let tmp$2;
+      tmp$2 = storeProtection === "Protected" ? "protected" : "unprotected (disposable stack)";
+      log.info("Platform:deployPlatform", undefined, `object stores: ` + tmp$1 + `, ` + tmp$2 + ` — stack ` + stackName);
     }
     let storeBuckets = {};
     let storeBucketOrder = [];
@@ -2809,9 +2884,9 @@ function Make($star) {
       bucketArn: b.bucketArn,
       bucketRegionalDomainName: b.bucketRegionalDomainName
     })));
-    let match$1 = Util_StoreLayout$ReventlessAws.servingFor(Stdlib_Option.isSome(hostUiBundle), declaredServedBuckets.length);
+    let match$2 = Util_StoreLayout$ReventlessAws.servingFor(Stdlib_Option.isSome(hostUiBundle), declaredServedBuckets.length);
     let storeServingBaseUrl;
-    switch (match$1) {
+    switch (match$2) {
       case "NoStores" :
       case "HostShell" :
         storeServingBaseUrl = undefined;
@@ -2870,17 +2945,17 @@ function Make($star) {
       }))));
     }
     if (hostUiBundle !== undefined) {
-      let match$2 = Util_LocalConfig$ReventlessAws.get("hostUiBaseDomain");
-      let match$3 = Util_LocalConfig$ReventlessAws.get("hostUiHostedZoneId");
+      let match$3 = Util_LocalConfig$ReventlessAws.get("hostUiBaseDomain");
+      let match$4 = Util_LocalConfig$ReventlessAws.get("hostUiHostedZoneId");
       let customDomain;
-      if (match$2 !== undefined && match$3 !== undefined) {
+      if (match$3 !== undefined && match$4 !== undefined) {
         let stack = Pulumi.getStack();
         let baseName = Stdlib_Option.getOr(Util_LocalConfig$ReventlessAws.get("hostUiBaseName"), Pulumi.getProject());
         let prodStacks = Stdlib_Option.getOr(Stdlib_Option.map(Util_LocalConfig$ReventlessAws.get("hostUiProdStacks"), Util_HostUiDomain$ReventlessAws.parseProdStacks), Util_HostUiDomain$ReventlessAws.defaultProdStacks);
-        let fqdn = Util_HostUiDomain$ReventlessAws.deriveFqdn(baseName, stack, match$2, prodStacks);
+        let fqdn = Util_HostUiDomain$ReventlessAws.deriveFqdn(baseName, stack, match$3, prodStacks);
         customDomain = {
           fqdn: fqdn,
-          hostedZoneId: match$3
+          hostedZoneId: match$4
         };
       } else {
         customDomain = undefined;
@@ -2895,64 +2970,64 @@ function Make($star) {
               bucketRegionalDomainName: store$1.bucketRegionalDomainName
             }] : []
       ).concat(declaredServedBuckets);
-      let match$4 = Plugin_Stack$ReventlessAws.makeUiBundleDistribution("host-ui", Stdlib_Option.getOr(hostUiBundle.bundleVersion, version), Stdlib_Option.getOr(hostUiBundle.assetsDir, Util_Bundle$ReventlessAws.resolvePackageRoot(true, "@reventlessdev/reventless-host-shell") + "/dist"), true, undefined, true, [
+      let match$5 = Plugin_Stack$ReventlessAws.makeUiBundleDistribution("host-ui", Stdlib_Option.getOr(hostUiBundle.bundleVersion, version), Stdlib_Option.getOr(hostUiBundle.assetsDir, Util_Bundle$ReventlessAws.resolvePackageRoot(true, "@reventlessdev/reventless-host-shell") + "/dist"), true, undefined, true, [
         "config.json",
         "ui-hints.json",
         Platform_UiSlots$ReventlessCore.fileName
       ], customDomain, servedBuckets);
-      let bucketName = match$4.bucketName;
-      let distributionUrl = match$4.distributionUrl;
+      let bucketName = match$5.bucketName;
+      let distributionUrl = match$5.distributionUrl;
       let regionStr = Stdlib_Option.getOr(new Pulumi.Config("aws").get("region"), "unknown");
       let cognitoPool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
       let domainEventsEndpointOutput = domainEventsApiOpt !== undefined ? AppSync_EventsApi$ReventlessAws.httpEndpoint(domainEventsApiOpt).apply(ep => ep + "/event") : Pulumi.output(undefined);
-      let index = hostUiBundle.geocoderPlaceIndex;
-      if (index !== undefined) {
-        Geocoder_AwsLocation_Resolver$ReventlessAws.make(domainApi, index.indexName, undefined, {});
-      }
       let index$1 = hostUiBundle.geocoderPlaceIndex;
-      let geocoderPlaceIndexFlat = index$1 !== undefined ? index$1.indexName : Pulumi.output("");
+      if (index$1 !== undefined) {
+        Geocoder_AwsLocation_Resolver$ReventlessAws.make(domainApi, index$1.indexName, undefined, {});
+      }
+      let index$2 = hostUiBundle.geocoderPlaceIndex;
+      let geocoderPlaceIndexFlat = index$2 !== undefined ? index$2.indexName : Pulumi.output("");
       Pulumi$Pulumi.$$export("geocoderPlaceIndex", geocoderPlaceIndexFlat);
       geocoderPlaceIndexRef.contents = geocoderPlaceIndexFlat;
       if (capabilities.includes("Geocoding") && Stdlib_Option.isNone(hostUiBundle.geocoderPlaceIndex)) {
         Stdlib_JsError.throwWithMessage(`A plugin of this deployment declares the Geocoding capability, but this platform provisions no place index.\n  Add \`let placeIndex = ReventlessAws.Capability_Geocoding_AwsLocation.make(~name=…)\` and pass \`~geocoderPlaceIndex=placeIndex\` in \`~hostUiBundle\`.\n  The declaration is generated from the plugins' capabilities.json — regenerate with \`pnpm run generate:platform\` if it is stale.`);
       }
-      let match$5 = hostUiBundle.messagingSender;
+      let match$6 = hostUiBundle.messagingSender;
       let messagingEmailSenderFlat;
-      if (match$5 !== undefined) {
-        let sender = match$5.emailSender;
-        messagingEmailSenderFlat = sender !== undefined ? sender : Pulumi.output("");
+      if (match$6 !== undefined) {
+        let sender$1 = match$6.emailSender;
+        messagingEmailSenderFlat = sender$1 !== undefined ? sender$1 : Pulumi.output("");
       } else {
         messagingEmailSenderFlat = Pulumi.output("");
       }
       Pulumi$Pulumi.$$export("messagingEmailSender", messagingEmailSenderFlat);
       messagingEmailSenderRef.contents = messagingEmailSenderFlat;
-      let match$6 = hostUiBundle.messagingSender;
+      let match$7 = hostUiBundle.messagingSender;
       let messagingEmailProviderFlat;
-      if (match$6 !== undefined) {
-        let name = match$6.emailProvider;
-        messagingEmailProviderFlat = name !== undefined ? name : Pulumi.output("");
+      if (match$7 !== undefined) {
+        let name$1 = match$7.emailProvider;
+        messagingEmailProviderFlat = name$1 !== undefined ? name$1 : Pulumi.output("");
       } else {
         messagingEmailProviderFlat = Pulumi.output("");
       }
       Pulumi$Pulumi.$$export("messagingEmailProvider", messagingEmailProviderFlat);
       messagingEmailProviderRef.contents = messagingEmailProviderFlat;
-      let match$7 = hostUiBundle.messagingSender;
-      let guards = Platform_Guards$ReventlessAws.make(match$7 !== undefined ? match$7.emailSender !== undefined : false);
+      let match$8 = hostUiBundle.messagingSender;
+      let guards = Platform_Guards$ReventlessAws.make(match$8 !== undefined ? match$8.emailSender !== undefined : false);
       Pulumi$Pulumi.$$export("messagingConfigurationSet", guards.configurationSet);
       Pulumi$Pulumi.$$export("operatorAlerts", guards.operatorAlerts);
       Pulumi$Pulumi.$$export("billAlarm", Pulumi.output(guards.billAlarm ? "on" : ""));
       Pulumi$Pulumi.$$export("registrationMailDailyCap", Pulumi.output(Platform_Guards$ReventlessAws.registrationMailDailyCap()));
-      let match$8 = hostUiBundle.messagingSender;
-      let tmp$2;
-      if (match$8 !== undefined) {
-        let sender$1 = match$8.smsSender;
-        tmp$2 = sender$1 !== undefined ? sender$1 : Pulumi.output("");
-      } else {
-        tmp$2 = Pulumi.output("");
-      }
-      Pulumi$Pulumi.$$export("messagingSmsSender", tmp$2);
       let match$9 = hostUiBundle.messagingSender;
-      let emailSenderProvisioned = match$9 !== undefined ? match$9.emailSender !== undefined : false;
+      let tmp$3;
+      if (match$9 !== undefined) {
+        let sender$2 = match$9.smsSender;
+        tmp$3 = sender$2 !== undefined ? sender$2 : Pulumi.output("");
+      } else {
+        tmp$3 = Pulumi.output("");
+      }
+      Pulumi$Pulumi.$$export("messagingSmsSender", tmp$3);
+      let match$10 = hostUiBundle.messagingSender;
+      let emailSenderProvisioned = match$10 !== undefined ? match$10.emailSender !== undefined : false;
       if (capabilities.includes("Messaging") && !emailSenderProvisioned) {
         Stdlib_JsError.throwWithMessage(`A plugin of this deployment declares the Messaging capability, but this platform provisions no email sender.\n  The sender is configuration and has no default: set \`platform:messagingEmailSender\` in Pulumi.<stack>.yaml (or the env var REVENTLESS_MESSAGING_EMAIL_SENDER), then verify the address with SES.\n  A stack that should not mail anybody sets \`platform:messagingEmailProvider: log\` instead — every message is logged and none is sent, and the address is optional.\n  The root must also pass \`~messagingSender\` in \`~hostUiBundle\`, from \`ReventlessAws.Capability_Messaging.make(~name=…)\`.\n  The declaration is generated from the plugins' capabilities.json — regenerate with \`pnpm run generate:platform\` if it is stale.`);
       }
@@ -3067,9 +3142,9 @@ function Make($star) {
           cacheControl: bootFileCacheControl
         });
       }
-      let match$10 = hostUiBundle.bakedManifest;
-      if (componentDefinitions !== undefined && match$10 !== undefined) {
-        let manifestKeys = Platform_BakedManifest$ReventlessCore.files(match$10).map(param => param[0]);
+      let match$11 = hostUiBundle.bakedManifest;
+      if (componentDefinitions !== undefined && match$11 !== undefined) {
+        let manifestKeys = Platform_BakedManifest$ReventlessCore.files(match$11).map(param => param[0]);
         let manifestKey = Stdlib_Option.getOr(manifestKeys[0], Platform_BakedManifest$ReventlessCore.defaultKey);
         Pulumi.all([
           componentDefinitions.roleId,
@@ -3103,8 +3178,8 @@ function Make($star) {
       hostShellUrlRef.contents = distributionUrl;
       hostShellBucketRef.contents = bucketName;
     }
-    let pool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
-    Auth_ActiveRoleStore$ReventlessAws.makeWriteDoor(domainApi, pool.activeRoleTable, pool.poolId, pool.poolArn, undefined, {});
+    let pool$1 = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
+    Auth_ActiveRoleStore$ReventlessAws.makeWriteDoor(domainApi, pool$1.activeRoleTable, pool$1.poolId, pool$1.poolArn, undefined, {});
     return Pulumi$Pulumi.getOutputs();
   };
   let startServers = () => {};
@@ -3298,7 +3373,10 @@ function Make($star) {
         pluginOutputs.pluginStructure,
         stackRef.getOutput("objectStores"),
         geocoderPlaceIndex,
-        messagingEmailSender,
+        Pulumi.all([
+          messagingEmailSender,
+          messagingEmailProvider
+        ]),
         Pulumi.all([
           identityProviderId,
           stashTable,
@@ -3316,19 +3394,26 @@ function Make($star) {
         let match$1 = match[5];
         let bill = match$1[0];
         let configurationSet = match[4];
+        let id = match[3];
         let fingerprint = match[2];
-        let stash = match[1];
-        let poolId = match[0];
-        let emailSender = param[3];
+        let match$2 = param[3];
+        let emailSender = match$2[0];
         let structure = param[0];
-        let pluginName = Plugin$ReventlessCore.name(match[3]);
+        let pluginName = Plugin$ReventlessCore.name(id);
         let personCheckReady = match$1[1] !== "" && match$1[2] !== "";
-        let provisionedNow = [
-          emailSender === "" ? [] : ["Messaging"],
-          poolId === "" ? [] : ["IdentityProvider"],
-          stash === "" ? [] : ["Stash"],
-          personCheckReady ? ["PersonCheck"] : []
-        ].flat();
+        let provisionedConfiguration_placeIndex = param[2];
+        let provisionedConfiguration_emailProvider = match$2[1];
+        let provisionedConfiguration_identityProviderId = match[0];
+        let provisionedConfiguration_stash = match[1];
+        let provisionedConfiguration = {
+          placeIndex: provisionedConfiguration_placeIndex,
+          emailProvider: provisionedConfiguration_emailProvider,
+          emailSender: emailSender,
+          identityProviderId: provisionedConfiguration_identityProviderId,
+          stash: provisionedConfiguration_stash,
+          personCheckReady: personCheckReady
+        };
+        let provisionedNow = Capabilities$Reventless.needsMet(Capability_Provisions$ReventlessAws.provisions(provisionedConfiguration));
         Stdlib_Option.forEach(structure, s => {
           AdmissionCheck$Reventless.check([[
               pluginName,
@@ -3346,42 +3431,19 @@ function Make($star) {
           let roles = AppSync_VisitorGuards$ReventlessAws.selfServiceRoles(s);
           Stdlib_Option.forEach(roles.length !== 0 ? AppSync_VisitorGuards$ReventlessAws.refusal(pluginName, roles, guards) : AppSync_VisitorGuards$ReventlessAws.invitationRefusal(pluginName, AppSync_VisitorGuards$ReventlessAws.invitedRoles(s), guards), Stdlib_JsError.throwWithMessage);
         });
-        let missing = CapabilityNeed$Reventless.unmet(Stdlib_Option.getOr(Stdlib_Option.flatMap(structure, s => s.requiredCapabilities), []).map(d => [
-          d.capability,
-          d.component
-        ]), [
-          param[2] === "" ? [] : ["Geocoding"],
-          emailSender === "" ? [] : ["Messaging"],
-          poolId === "" ? [] : ["IdentityProvider"],
-          stash === "" ? [] : ["Stash"],
-          personCheckReady ? ["PersonCheck"] : []
-        ].flat());
-        if (missing.length !== 0) {
-          Stdlib_JsError.throwWithMessage(CapabilityNeed$Reventless.unmetMessage(missing) + Belt_SetString.toArray(Belt_SetString.fromArray(missing.map(u => {
-            let match = u.need;
-            switch (match) {
-              case "Geocoding" :
-                return `\n  Geocoding is \`Capability_Geocoding_AwsLocation.make\`, passed to the platform as \`~geocoderPlaceIndex\`.`;
-              case "Messaging" :
-                return `\n  Messaging is \`Capability_Messaging.make\`, passed to the platform as \`~messagingSender\`. The sender itself is configuration and has no default: set \`platform:messagingEmailSender\` in Pulumi.<stack>.yaml (or REVENTLESS_MESSAGING_EMAIL_SENDER), then verify the address with SES — or \`platform:messagingEmailProvider: log\` to log every message and send none.`;
-              case "IdentityProvider" :
-                return `\n  IdentityProvider is the platform's Cognito pool, exported as \`identityProviderId\`. This platform stack exports none — deploy it first.`;
-              case "Stash" :
-                return `\n  Stash is the platform's stash table, exported as \`stash\`. This platform stack exports none — deploy it again first.`;
-              case "PersonCheck" :
-                return `\n  PersonCheck is Cloudflare Turnstile: set \`platform:personCheckSiteKey\` and the secret \`platform:personCheckSecret\` on the platform stack.`;
-            }
-          }))).join(""));
-        }
+        Stdlib_Option.forEach(Capabilities$Reventless.unmetMessage(Capability_Provisions$ReventlessAws.answer(provisionedConfiguration, Stdlib_Option.mapOr(structure, [], s => [[
+            id,
+            s
+          ]]))), Stdlib_JsError.throwWithMessage);
         let required = Stdlib_Option.getOr(Stdlib_Option.flatMap(structure, s => s.requiredStores), []);
         let provisioned = Stdlib_Option.getOr(Stdlib_Option.map(Stdlib_Option.flatMap(param[1], Stdlib_JSON.Decode.object), prim => Object.keys(prim)), []);
-        let missing$1 = Util_StoreLayout$ReventlessAws.coverageFor(required, provisioned);
-        if (typeof missing$1 !== "object") {
+        let missing = Util_StoreLayout$ReventlessAws.coverageFor(required, provisioned);
+        if (typeof missing !== "object") {
           return;
-        } else if (missing$1.TAG === "NotAdopted") {
-          return log.warn("Platform:deployPlugin", undefined, `declares ` + missing$1._0.join(", ") + ` but the platform stack provisions no object stores — add them to the platform's ~capabilities and redeploy the platform first, or uploads will fall back to the legacy service and write to the wrong bucket`);
+        } else if (missing.TAG === "NotAdopted") {
+          return log.warn("Platform:deployPlugin", undefined, `declares ` + missing._0.join(", ") + ` but the platform stack provisions no object stores — add them to the platform's ~capabilities and redeploy the platform first, or uploads will fall back to the legacy service and write to the wrong bucket`);
         } else {
-          return Stdlib_JsError.throwWithMessage(`Plugin requires object store(s) the platform does not provision: ` + missing$1.missing.join(", ") + `.\n` + (`  The platform stack provisions: ` + missing$1.provisioned.join(", ") + `.\n`) + `  A store's key is {plugin}.{store}, where {plugin} is the name the plugin registers — check the capability's spelling and case against it.\n  Add the missing entr(ies) to the platform's ~capabilities and redeploy the platform stack first.`);
+          return Stdlib_JsError.throwWithMessage(`Plugin requires object store(s) the platform does not provision: ` + missing.missing.join(", ") + `.\n` + (`  The platform stack provisions: ` + missing.provisioned.join(", ") + `.\n`) + `  A store's key is {plugin}.{store}, where {plugin} is the name the plugin registers — check the capability's spelling and case against it.\n  Add the missing entr(ies) to the platform's ~capabilities and redeploy the platform stack first.`);
         }
       });
       Pulumi$Pulumi.$$export("sourceApiAssociationId", Pulumi.all([

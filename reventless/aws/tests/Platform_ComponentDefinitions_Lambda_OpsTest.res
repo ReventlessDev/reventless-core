@@ -588,3 +588,89 @@ describe("resolveStructure", () => {
     )
   })
 })
+
+// `Platform_Provisioned` answers from the configuration the deploy handed the
+// function, read through the function the plugin deploy's gate reads.
+describe("provisioned", () => {
+  let messagingStructure: Reventless.Plugin.pluginStructure = {
+    readModels: [],
+    stateViewSlices: [],
+    stateChangeSlices: [],
+    aggregates: [],
+    automationSlices: [],
+    outboundTranslationSlices: [],
+    inboundTranslationSlices: [],
+    extensions: [],
+    requiredCapabilities: [{capability: "Messaging", component: "NotifyCustomer"}],
+  }
+  let bare: Capability_Provisions.configuration = {
+    placeIndex: "",
+    emailProvider: "",
+    emailSender: "",
+    identityProviderId: "eu-central-1_abc",
+    stash: "Stash-1",
+    personCheckReady: false,
+  }
+  let answerOn = (c: Capability_Provisions.configuration) => {
+    NodeProcess.env->Dict.set(
+      Capability_Provisions.envVariable,
+      c->Capability_Provisions.toJsonString,
+    )
+    let answer = Platform_ComponentDefinitions_Lambda_Ops.provisioned(
+      ~structures=[("Ordering@1.0.0", messagingStructure)],
+    )
+    NodeProcess.env->Dict.delete(Capability_Provisions.envVariable)
+    answer
+  }
+  let messaging = answer =>
+    answer
+    ->JSON.Decode.object
+    ->Option.flatMap(o => o->Dict.get("provisions"))
+    ->Option.flatMap(JSON.Decode.array)
+    ->Option.getOr([])
+    ->Array.find(p =>
+      p->JSON.Decode.object->Option.flatMap(o => o->Dict.get("need")) ==
+        Some(JSON.Encode.string("Messaging"))
+    )
+  let unmet = answer => answer->JSON.Decode.object->Option.flatMap(o => o->Dict.get("unmet"))
+
+  testSync("a stack on the log transport answers log", () => {
+    let answer = answerOn({
+      ...bare,
+      emailProvider: "log",
+      emailSender: "notifications@online-shop.test",
+    })
+    expect(messaging(answer))->toEqual(
+      Some(
+        JSON.parseOrThrow(`{"need":"Messaging","provider":"log","setUp":true,"detail":"notifications@online-shop.test"}`),
+      ),
+    )
+    expect(unmet(answer))->toEqual(Some(JSON.parseOrThrow(`[]`)))
+  })
+
+  testSync("a stack on ses answers ses and the sender", () => {
+    let answer = answerOn({...bare, emailProvider: "ses", emailSender: "Shop <shop@example.com>"})
+    expect(messaging(answer))->toEqual(
+      Some(
+        JSON.parseOrThrow(`{"need":"Messaging","provider":"ses","setUp":true,"detail":"Shop <shop@example.com>"}`),
+      ),
+    )
+  })
+
+  testSync("a stack with no sender answers the need unmet, by plugin and component", () =>
+    expect(unmet(answerOn(bare)))->toEqual(
+      Some(
+        JSON.parseOrThrow(`[{"need":"Messaging","plugin":"Ordering","component":"NotifyCustomer"}]`),
+      ),
+    )
+  )
+
+  testSync("a function the deploy handed no configuration answers nothing set up", () => {
+    let answer = Platform_ComponentDefinitions_Lambda_Ops.provisioned(~structures=[])
+    expect(
+      messaging(answer)
+      ->Option.flatMap(JSON.Decode.object)
+      ->Option.flatMap(o => o->Dict.get("setUp")),
+    )->toEqual(Some(JSON.Encode.bool(false)))
+  })
+})

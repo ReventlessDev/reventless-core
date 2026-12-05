@@ -1,7 +1,7 @@
 # Plan: the platform says what it provisions
 
 **Date:** 2026-12-05<br/>
-**Status:** 📝 Planned 2026-12-05; nothing built.<br/>
+**Status:** ✅ Built 2026-12-05 (PV1 to PV4); the AWS read not yet tried on a deployed stack.<br/>
 **Repos:** `reventless-core` only.<br/>
 **Builds on:** [the-local-platform-serves-what-is-watched.md](the-local-platform-serves-what-is-watched.md)
 (the platform API's reads for a tool that watches a running app).
@@ -87,6 +87,18 @@ deploy's refusal and this answer read one function.
 
 **Test.** A stack on `messagingEmailProvider: log` answers `log`; one on `ses` answers `ses` and
 the sender.
+
+**Built 2026-12-05.** The platform stack hands the function behind `Platform_ComponentDefinitions`
+the configuration it exports for its plugin stacks (place index, email transport and sender, pool,
+stash, whether the person check is set), as `PROVISIONED_CONFIGURATION`; the person check travels
+as a flag, never its secret. A third resolver on the same data source invokes it with
+`{provisioned: true}`, and the handler answers `Capability_Provisions.answer` over the scanned
+structures. The plugin deploy's gate now reads the same `Capability_Provisions.provisions` for its
+refusal and its admission check, so the refusal's per-need hint is the record's `missing`
+sentence. Choice, made alone: the same function rather than one of its own, because the unmet
+needs come from the very scan it already makes, and a second reader of the structures could
+disagree with it about which version of a plugin is deployed. Not verified on a deployed stack in
+this run: the resolver is gated on the admin schema push like `Platform_PluginStructures`.
 
 ### PV4. A logged message has a stated shape
 

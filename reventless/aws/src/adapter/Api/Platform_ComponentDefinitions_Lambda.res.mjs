@@ -13,8 +13,10 @@ import * as Util_Bundle$ReventlessAws from "../../util/Util_Bundle.res.mjs";
 import * as Util_Pulumi$ReventlessCore from "@reventlessdev/reventless-core/src/util/Util_Pulumi.res.mjs";
 import * as Util_LambdaLogging$ReventlessAws from "../../util/Util_LambdaLogging.res.mjs";
 import * as Util_LambdaRuntime$ReventlessAws from "../../util/Util_LambdaRuntime.res.mjs";
+import * as Capability_Provisions$ReventlessAws from "../../capability/Capability_Provisions.res.mjs";
 import * as AppSync_Resolver_Native$ReventlessAws from "./AppSync_Resolver_Native.res.mjs";
 import * as Platform_BakedManifest$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_BakedManifest.res.mjs";
+import * as Platform_ProvisionedApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_ProvisionedApi.res.mjs";
 import * as Platform_Admin_Structure$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_Admin_Structure.res.mjs";
 import * as Platform_ComponentDefinitionsApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_ComponentDefinitionsApi.res.mjs";
 
@@ -40,7 +42,18 @@ export function response(ctx) {
 }
 `;
 
-function make(api, pluginReadModelTableName, offloadBucketName, schemaReady, bakedManifest, opts) {
+let provisionedResolverCode = `
+import { util } from '@aws-appsync/utils';
+export function request(ctx) {
+  return { operation: 'Invoke', payload: { provisioned: true } };
+}
+export function response(ctx) {
+  if (ctx.error) util.error(ctx.error.message, ctx.error.type);
+  return ctx.result;
+}
+`;
+
+function make(api, pluginReadModelTableName, offloadBucketName, provisionedConfiguration, schemaReady, bakedManifest, opts) {
   let opts$1 = Util_Pulumi$ReventlessCore.ComponentResourceOptions.toCustomResourceOptions(opts);
   let name = "PlatformUIDefinitions";
   let lambdaRole = IAM$PulumiAws.Role.makeWithDefaultPolicy(name + "Lambda", Pulumi.output(AWS$ReventlessAws.Lambda.principal), AWS_Tags$ReventlessAws.make(name + "Lambda", "Platform", "Identity", "platform", undefined, undefined, undefined, undefined), opts$1);
@@ -143,6 +156,10 @@ function make(api, pluginReadModelTableName, offloadBucketName, schemaReady, bak
           offloadBucketName
         ],
         [
+          Capability_Provisions$ReventlessAws.envVariable,
+          provisionedConfiguration.apply(Capability_Provisions$ReventlessAws.toJsonString)
+        ],
+        [
           "BAKE_SELECTIONS",
           bakeSelectionsJson
         ],
@@ -189,6 +206,7 @@ function make(api, pluginReadModelTableName, offloadBucketName, schemaReady, bak
   }, opts$1);
   AppSync_Resolver_Native$ReventlessAws.makeUnitJsResolver(name + "Resolver", api, dataSource.name, "Query", "Platform_ComponentDefinitions", resolverCode, opts$1);
   schemaReady.apply(() => AppSync_Resolver_Native$ReventlessAws.makeUnitJsResolver(name + "StructuresResolver", api, dataSource.name, "Query", "Platform_PluginStructures", completeResolverCode, opts$1));
+  schemaReady.apply(() => AppSync_Resolver_Native$ReventlessAws.makeUnitJsResolver(name + "ProvisionedResolver", api, dataSource.name, "Query", Platform_ProvisionedApi$ReventlessCore.field, provisionedResolverCode, opts$1));
   return {
     roleId: lambdaRole.id,
     functionName: lambda.name
@@ -198,6 +216,7 @@ function make(api, pluginReadModelTableName, offloadBucketName, schemaReady, bak
 export {
   resolverCode,
   completeResolverCode,
+  provisionedResolverCode,
   make,
 }
 /* @pulumi/aws Not a pure module */
