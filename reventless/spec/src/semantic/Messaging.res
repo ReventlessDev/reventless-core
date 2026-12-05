@@ -130,6 +130,10 @@ let fromHeader = (~displayName: option<string>, ~address: string): string =>
     `"${escaped}" <${address}>`
   }
 
+/** The flow a message is sent in. `correlationId` is the flow's: the id of the
+    command that started it. `msgId` is the message whose handling sends this one. */
+type cause = {correlationId: string, msgId: string}
+
 /**
 What to say.
 
@@ -141,8 +145,12 @@ distinguishable.
 `language` is the language the text is written in (`de`, `de-x-du`), for a channel
 that labels it — an email's `Content-Language` — and ignored by the others, as
 `subject` is. `Text.compose` sets it.
+
+`causedBy` is the flow the message is sent in. The runtime sets it (`withCause`),
+never a translation, so a transport that keeps a record can say which command a
+message came of.
 */
-type message = {subject?: string, body: string, language?: string}
+type message = {subject?: string, body: string, language?: string, causedBy?: cause}
 
 /** The provider accepted the message. `ref` is its own id for it — what a
     support conversation about a missing message is conducted with, and the only
@@ -256,6 +264,12 @@ let makeProvider = (
   ->Array.concat(pushServices->Array.length == 0 ? [] : [Push]),
   pushServices,
   send,
+}
+
+/** The provider with every message it sends marked as caused by `cause`. */
+let withCause = (provider: provider, ~cause: cause): provider => {
+  ...provider,
+  send: (~recipient, ~message) => provider.send(~recipient, ~message={...message, causedBy: cause}),
 }
 
 /**

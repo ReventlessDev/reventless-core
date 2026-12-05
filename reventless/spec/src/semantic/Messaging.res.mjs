@@ -85,6 +85,17 @@ function makeProvider(emailAndSms, pushServices, send) {
   };
 }
 
+function withCause(provider, cause) {
+  return {
+    channels: provider.channels,
+    pushServices: provider.pushServices,
+    send: (recipient, message) => {
+      let newrecord = {...message};
+      return provider.send(recipient, (newrecord.causedBy = cause, newrecord));
+    }
+  };
+}
+
 function supports(provider, recipient) {
   switch (recipient.TAG) {
     case "ToEmail" :
@@ -104,6 +115,7 @@ export {
   retriable,
   failureReason,
   makeProvider,
+  withCause,
   supports,
 }
 /* No side effect */

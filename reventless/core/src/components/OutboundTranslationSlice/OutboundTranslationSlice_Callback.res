@@ -460,6 +460,16 @@ module Make = (
         switch item {
         | None => ()
         | Some(item) =>
+          // A message sent for this item says which flow it came of.
+          let capabilities = switch row.source {
+          | Some({correlationId, msgId}) => {
+              ...capabilities,
+              messaging: capabilities.messaging->Reventless.Messaging.withCause(
+                ~cause={correlationId, msgId},
+              ),
+            }
+          | None => capabilities
+          }
           let result = try await Translation.translate(id, item, ~capabilities) catch {
           | exn =>
             let msg =

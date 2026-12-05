@@ -11,6 +11,7 @@ import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/P
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
+import * as Messaging$Reventless from "@reventlessdev/reventless-spec/src/semantic/Messaging.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -284,9 +285,24 @@ function Make(Spec) {
           if (item === undefined) {
             return;
           }
+          let match$1 = read.source;
+          let capabilities$1 = match$1 !== undefined ? ({
+              geocode: capabilities.geocode,
+              messaging: Messaging$Reventless.withCause(capabilities.messaging, {
+                correlationId: match$1.correlationId,
+                msgId: match$1.msgId
+              }),
+              identityProvider: capabilities.identityProvider,
+              secrets: capabilities.secrets,
+              stash: capabilities.stash,
+              text: capabilities.text,
+              devices: capabilities.devices,
+              selfRegistrationInitially: capabilities.selfRegistrationInitially,
+              personCheck: capabilities.personCheck
+            }) : capabilities;
           let result;
           try {
-            result = await Translation.translate(id, Primitive_option.valFromOption(item), capabilities);
+            result = await Translation.translate(id, Primitive_option.valFromOption(item), capabilities$1);
           } catch (raw_exn$1) {
             let exn$1 = Primitive_exceptions.internalToException(raw_exn$1);
             let msg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn$1), Stdlib_JsExn.message), "unknown error");
@@ -296,11 +312,11 @@ function Make(Spec) {
             };
           }
           if (result.TAG === "Ok") {
-            let match$1 = result._0;
-            if (match$1 !== undefined) {
+            let match$2 = result._0;
+            if (match$2 !== undefined) {
               let commandJson;
               try {
-                commandJson = Util_Sury$Reventless.toJson(match$1[1], Spec.inboundCommandSchema);
+                commandJson = Util_Sury$Reventless.toJson(match$2[1], Spec.inboundCommandSchema);
               } catch (raw_exn$2) {
                 let exn$2 = Primitive_exceptions.internalToException(raw_exn$2);
                 let errMsg$1 = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn$2), Stdlib_JsExn.message), "unknown");
@@ -309,7 +325,7 @@ function Make(Spec) {
               }
               if (commandJson !== undefined) {
                 try {
-                  let msg_id = match$1[0];
+                  let msg_id = match$2[0];
                   let msg_meta = makeMeta(read);
                   let msg$1 = {
                     id: msg_id,
@@ -318,13 +334,13 @@ function Make(Spec) {
                   };
                   let refusal;
                   if (publishJsonsAndWait$1 !== undefined) {
-                    let match$2 = (await publishJsonsAndWait$1([msg$1]))[0];
-                    if (match$2 !== undefined) {
-                      switch (match$2.TAG) {
+                    let match$3 = (await publishJsonsAndWait$1([msg$1]))[0];
+                    if (match$3 !== undefined) {
+                      switch (match$3.TAG) {
                         case "Rejected" :
                           refusal = [
-                            match$2.cause,
-                            CommandTopic_Helpers$ReventlessCore.describeRefusal(match$2.errorCode, match$2.errorDetail)
+                            match$3.cause,
+                            CommandTopic_Helpers$ReventlessCore.describeRefusal(match$3.errorCode, match$3.errorDetail)
                           ];
                           break;
                         case "Accepted" :

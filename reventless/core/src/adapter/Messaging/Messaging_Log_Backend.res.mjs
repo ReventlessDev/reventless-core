@@ -5,8 +5,6 @@ import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Messaging$Reventless from "@reventlessdev/reventless-spec/src/semantic/Messaging.res.mjs";
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
 
-let log = Logger$ReventlessCore.fromEnv();
-
 let sent = {
   contents: 0
 };
@@ -35,6 +33,79 @@ function render(ref_, sender, to_, message) {
   ]).join("\n");
 }
 
+function recipientName(recipient) {
+  switch (recipient.TAG) {
+    case "ToEmail" :
+    case "ToSms" :
+      return recipient._0;
+    case "ToPush" :
+      return Messaging$Reventless.pushServiceToString(Messaging$Reventless.serviceOf(recipient._0));
+  }
+}
+
+function fields(number, recipient, message) {
+  return Object.fromEntries([
+    [
+      "kind",
+      "message"
+    ],
+    [
+      "outcome",
+      Stdlib_Option.isSome(number) ? "logged" : "refused"
+    ]
+  ].concat(Stdlib_Option.mapOr(number, [], n => [
+    [
+      "number",
+      n
+    ],
+    [
+      "ref",
+      `log:` + n.toString()
+    ]
+  ])).concat([
+    [
+      "channel",
+      Messaging$Reventless.channelToString(Messaging$Reventless.channelOf(recipient))
+    ],
+    [
+      "recipient",
+      recipientName(recipient)
+    ]
+  ]).concat(Stdlib_Option.mapOr(message.subject, [], s => [[
+      "subject",
+      s
+    ]])).concat(Stdlib_Option.mapOr(message.language, [], l => [[
+      "language",
+      l
+    ]])).concat(Stdlib_Option.mapOr(message.causedBy, [], c => [
+    [
+      "command",
+      c.correlationId
+    ],
+    [
+      "causedBy",
+      c.msgId
+    ]
+  ])));
+}
+
+let comp = "Messaging:Log";
+
+function record(level, number, recipient, message, text) {
+  if (Logger$ReventlessCore.shouldLog(level, undefined, comp, undefined)) {
+    return Logger$ReventlessCore.emit(level, comp, undefined, fields(number, recipient, message), Stdlib_Option.map(message.causedBy, c => Object.fromEntries([
+      [
+        "correlationId",
+        c.correlationId
+      ],
+      [
+        "causationId",
+        c.msgId
+      ]
+    ])), text);
+  }
+}
+
 async function send(sender, recipient, message) {
   switch (recipient.TAG) {
     case "ToEmail" :
@@ -49,7 +120,7 @@ async function send(sender, recipient, message) {
       }
       sent.contents = sent.contents + 1 | 0;
       let ref_ = `log:` + sent.contents.toString();
-      log.info("Messaging:Log", undefined, render(ref_, sender, recipient._0, message));
+      record("INFO", sent.contents, recipient, message, render(ref_, sender, recipient._0, message));
       return {
         TAG: "Ok",
         _0: {
@@ -57,22 +128,18 @@ async function send(sender, recipient, message) {
         }
       };
     case "ToSms" :
-      return {
-        TAG: "Error",
-        _0: {
-          TAG: "UnsupportedChannel",
-          _0: "Sms"
-        }
-      };
     case "ToPush" :
-      return {
-        TAG: "Error",
-        _0: {
-          TAG: "UnsupportedChannel",
-          _0: "Push"
-        }
-      };
+      break;
   }
+  let channel = Messaging$Reventless.channelOf(recipient);
+  record("WARN", undefined, recipient, message, `refused: the log transport has no ` + Messaging$Reventless.channelToString(channel) + ` channel`);
+  return {
+    TAG: "Error",
+    _0: {
+      TAG: "UnsupportedChannel",
+      _0: channel
+    }
+  };
 }
 
 function provider(sender) {
@@ -80,11 +147,14 @@ function provider(sender) {
 }
 
 export {
-  log,
   sent,
   channels,
   render,
+  recipientName,
+  fields,
+  comp,
+  record,
   send,
   provider,
 }
-/* log Not a pure module */
+/* Logger-ReventlessCore Not a pure module */

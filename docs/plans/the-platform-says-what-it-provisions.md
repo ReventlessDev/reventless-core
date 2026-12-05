@@ -96,6 +96,15 @@ A reader can then list the messages a platform sent from its log feed.
 
 **Test.** The shape, for an accepted message and for a refused channel.
 
+**Built 2026-12-05.** Each record carries `detail` `{kind: "message", outcome, number, ref,
+channel, recipient, subject, language, command, causedBy}` (`outcome` is `logged` or `refused`;
+a refused one has no number and is logged at `warn`), and the flow's ids as the
+`correlationId`/`causationId` annotations a feed narrows by. A push recipient is named by its
+service only, since its token is a credential. Choice, made alone: the command reaches the
+transport as an optional `causedBy` on `Messaging.message`, set by the outbound runtime through
+`Messaging.withCause` from the item's source and never by a translation. The record had no other
+way to learn it, and an optional field breaks no sender.
+
 ## 3. Order
 
 [PV1](#pv1-a-record-per-capability), then [PV2](#pv2-the-local-platform-answers) and
