@@ -68,6 +68,48 @@ describe("LocalCapabilities.unmetWarning", () => {
   })
 })
 
+describe("LocalCapabilities.provisions", () => {
+  let words = () => LocalCapabilities.provisions()->Array.map(p => (p.need, p.provider, p.setUp))
+
+  testSync(
+    "a bare platform names each provider, and what is missing where it is not set up",
+    () => {
+      reset()
+      expect(words())->toEqual([
+        (Reventless.CapabilityNeed.Geocoding, "places", false),
+        (Messaging, "log", false),
+        (IdentityProvider, "account-store", false),
+        (Stash, "memory", true),
+        (PersonCheck, "pass-all", true),
+      ])
+      LocalCapabilities.provisions()->Array.forEach(
+        p => expect(p.missing->Option.isSome)->toBe(!p.setUp),
+      )
+    },
+  )
+
+  testSync("each registered provider is set up, the sender named", () => {
+    reset()
+    LocalCapabilities.registerMessagingSender("Shop <shop@example.test>")
+    LocalCapabilities.registerGeocoder(Capability_Geocoding_Places.search([]))
+    LocalCapabilities.registerIdentityProvider(
+      Capability_IdentityProvider_AccountStore.make(~path="/nonexistent/accounts.yaml", ()),
+    )
+    expect(
+      LocalCapabilities.provisions()->Array.every(p => p.setUp && p.missing->Option.isNone),
+    )->toBe(true)
+    expect(LocalCapabilities.provisions()->Array.find(p => p.need == Messaging))->toEqual(
+      Some({
+        Reventless.Capabilities.need: Messaging,
+        provider: "log",
+        setUp: true,
+        detail: "Shop <shop@example.test>",
+      }),
+    )
+    reset()
+  })
+})
+
 describe("Capability_Messaging_Log.senderFor", () => {
   // A root that names its app sends as that app, marked local, from an address that cannot
   // resolve; one that names none keeps the platform's own sender.

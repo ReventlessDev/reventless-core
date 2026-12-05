@@ -51,25 +51,54 @@ let textRef = ref(Reventless.Text.sourceOnly)
     `i18n` declaration. */
 let registerText = (text: Reventless.Text.t) => textRef := text
 
-/** What this platform provisions, in the terms a plugin declares its needs:
-    read off the same refs `capabilities()` reads, so it cannot disagree with
-    what a slice is handed. */
-let provisioned = (): array<Reventless.CapabilityNeed.t> =>
+/** Every capability this platform provisions, by which provider and whether it is
+    set up: read off the same refs `capabilities()` reads, so it cannot disagree
+    with what a slice is handed. */
+let provisions = (): array<Reventless.Capabilities.provision> => {
+  let sender = messagingSenderRef.contents
   [
-    geocodeRef.contents->Option.isNone ? [] : [Reventless.CapabilityNeed.Geocoding],
-    messagingSenderRef.contents == "" ? [] : [Reventless.CapabilityNeed.Messaging],
+    geocodeRef.contents->Option.isNone
+      ? {
+          need: Geocoding,
+          provider: "places",
+          setUp: false,
+          missing: `\`.reventless/places.yaml\` is not there: list the places with their points in it; until then the slice's items are retried and stay queued.`,
+        }
+      : {need: Geocoding, provider: "places", setUp: true},
+    sender == ""
+      ? {
+          need: Messaging,
+          provider: "log",
+          setUp: false,
+          missing: `no sender: pass \`Capability_Messaging_Log.make()\` to the platform as \`~messagingSender\`.`,
+        }
+      : {need: Messaging, provider: "log", setUp: true, detail: sender},
     identityProviderRef.contents.operations == []
-      ? []
-      : [Reventless.CapabilityNeed.IdentityProvider],
+      ? {
+          need: IdentityProvider,
+          provider: "account-store",
+          setUp: false,
+          missing: `no identity provider: pass \`Capability_IdentityProvider_AccountStore.make()\` to the platform as \`~identityProvider\`.`,
+        }
+      : {need: IdentityProvider, provider: "account-store", setUp: true},
     // Always: an in-memory stash needs nothing a root could fail to provide.
-    [Reventless.CapabilityNeed.Stash],
-    // Always: the local check passes everyone.
-    [Reventless.CapabilityNeed.PersonCheck],
-  ]->Array.flat
+    {need: Stash, provider: "memory", setUp: true},
+    // Always: the local check lets everyone through.
+    {need: PersonCheck, provider: "pass-all", setUp: true},
+  ]
+}
+
+/** What this platform provisions, in the terms a plugin declares its needs. */
+let provisioned = (): array<Reventless.CapabilityNeed.t> =>
+  provisions()->Reventless.Capabilities.needsMet
+
+/** The answer for plugins declaring `(capability, component)` pairs, per plugin. */
+let answer = (~declared: array<(string, array<(string, string)>)>) =>
+  Reventless.Capabilities.answer(~provisions=provisions(), ~declared)
 
 /**
 The warning for a plugin declaring needs this platform does not provision, or
-`None` when every need is met.
+`None` when every need is met. Written from `answer`, which the platform API serves.
 
 A warning where the AWS deploy refuses, and the difference is deliberate: a
 places file is optional, so a refusal would stop every plugin carrying the
@@ -77,28 +106,7 @@ geocoding trait from running locally without one. What the developer loses witho
 this is the explanation — the slice's items stay retried and nothing says why.
 */
 let unmetWarning = (~declared: array<(string, string)>): option<string> =>
-  switch Reventless.CapabilityNeed.unmet(~declared, ~provisioned=provisioned()) {
-  | [] => None
-  | missing =>
-    Some(
-      Reventless.CapabilityNeed.unmetMessage(missing) ++
-      missing
-      ->Array.map(u =>
-        switch u.need {
-        | Geocoding => `\n  Geocoding is \`.reventless/places.yaml\`, a list of places with their points; without it the slice's items are retried and stay queued.`
-        | Messaging =>
-          `\n  Messaging is \`Capability_Messaging_Log.make()\`, passed to the platform as ` ++ `\`~messagingSender\`.`
-        | IdentityProvider =>
-          `\n  IdentityProvider is \`Capability_IdentityProvider_AccountStore.make()\`, passed to the ` ++ `platform as \`~identityProvider\`.`
-        // Never unmet here: the local platform always provisions one.
-        | Stash | PersonCheck => ``
-        }
-      )
-      ->Belt.Set.String.fromArray
-      ->Belt.Set.String.toArray
-      ->Array.join(""),
-    )
-  }
+  answer(~declared=[("", declared)])->Reventless.Capabilities.unmetMessage
 
 // One stash for the process: the door that puts and the slice that takes both run
 // here, and a stash per call would hand the slice an empty one.

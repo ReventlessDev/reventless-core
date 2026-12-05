@@ -97,3 +97,69 @@ let none: t = {
   // Refusing: a door with no check would let every script through.
   personCheck: PersonCheck.unavailable(~reason="no person check is configured for this platform"),
 }
+
+/**
+One capability as a platform provisions it: the answer to "which provider, and is
+it set up", in the terms a plugin declares its needs.
+
+Each platform builds these from the same values that hand a slice its
+capabilities, so what it says cannot disagree with what a slice is given.
+*/
+type provision = {
+  need: CapabilityNeed.t,
+  /** The provider as a short stable word: `log`, `ses`, `places`, `aws-location`,
+      `account-store`, `cognito`, `memory`, `dynamodb`, `pass-all`, `turnstile`. */
+  provider: string,
+  /** Whether a slice reaching for it is served. */
+  setUp: bool,
+  /** What it is set up with, where one value names it: the sender, the place index. */
+  detail?: string,
+  /** Where it is not set up, what is missing, in one sentence naming the key to set. */
+  missing?: string,
+}
+
+/** The needs the provisions meet: what `CapabilityNeed.unmet` reads against. */
+let needsMet = (provisions: array<provision>): array<CapabilityNeed.t> =>
+  provisions->Array.filterMap(p => p.setUp ? Some(p.need) : None)
+
+/** A need a plugin declares that the platform does not meet. */
+type unmetNeed = {need: CapabilityNeed.t, plugin: string, component: string}
+
+/** What a platform provisions, and which declared needs it leaves unmet. */
+type provisioned = {provisions: array<provision>, unmet: array<unmetNeed>}
+
+/** The answer for plugins declaring `(capability, component)` pairs, per plugin. */
+let answer = (
+  ~provisions: array<provision>,
+  ~declared: array<(string, array<(string, string)>)>,
+): provisioned => {
+  provisions,
+  unmet: declared->Array.flatMap(((plugin, pairs)) =>
+    CapabilityNeed.unmet(~declared=pairs, ~provisioned=needsMet(provisions))->Array.map((
+      u
+    ): unmetNeed => {need: u.need, plugin, component: u.component})
+  ),
+}
+
+/** The refusal or warning for unmet needs: `CapabilityNeed.unmetMessage`, then each
+    unmet need's `missing` sentence once. `None` when every need is met. */
+let unmetMessage = (answer: provisioned): option<string> =>
+  switch answer.unmet {
+  | [] => None
+  | unmet =>
+    let needs =
+      unmet->Array.reduce([], (acc, u) => acc->Array.includes(u.need) ? acc : [...acc, u.need])
+    Some(
+      CapabilityNeed.unmetMessage(
+        unmet->Array.map((u): CapabilityNeed.unmet => {need: u.need, component: u.component}),
+      ) ++
+      needs
+      ->Array.filterMap(need =>
+        answer.provisions
+        ->Array.find(p => p.need == need)
+        ->Option.flatMap(p => p.missing)
+        ->Option.map(m => `\n  ${CapabilityNeed.toString(need)}: ${m}`)
+      )
+      ->Array.join(""),
+    )
+  }

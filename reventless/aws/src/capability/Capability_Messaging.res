@@ -26,8 +26,8 @@
 // refused at deploy time by `Platform.deployPlatform`, naming the key — so "no
 // mail configured" cannot reach production as silence.
 
-let emailProviderKey = "messagingEmailProvider"
-let emailSenderKey = "messagingEmailSender"
+let emailProviderKey = Capability_Provisions.emailProviderKey
+let emailSenderKey = Capability_Provisions.emailSenderKey
 let emailSenderNameKey = "messagingEmailSenderName"
 let smsSenderKey = "messagingSmsSender"
 

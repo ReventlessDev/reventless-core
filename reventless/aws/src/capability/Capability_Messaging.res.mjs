@@ -5,11 +5,8 @@ import * as Pulumi from "@pulumi/pulumi";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Messaging$Reventless from "@reventlessdev/reventless-spec/src/semantic/Messaging.res.mjs";
 import * as Util_LocalConfig$ReventlessAws from "../util/Util_LocalConfig.res.mjs";
+import * as Capability_Provisions$ReventlessAws from "./Capability_Provisions.res.mjs";
 import * as Capability_Messaging_Ses$ReventlessAws from "./Capability_Messaging_Ses.res.mjs";
-
-let emailProviderKey = "messagingEmailProvider";
-
-let emailSenderKey = "messagingEmailSender";
 
 let emailSenderNameKey = "messagingEmailSenderName";
 
@@ -43,12 +40,12 @@ function parseEmailProvider(raw) {
     case "ses" :
       return "Ses";
     default:
-      return Stdlib_JsError.throwWithMessage(`platform:` + emailProviderKey + ` is "` + other + `", which is not an email provider.\n  Known values: "ses" (default — a verified SES identity) and "log" (writes each message to the log, sends nothing).`);
+      return Stdlib_JsError.throwWithMessage(`platform:` + Capability_Provisions$ReventlessAws.emailProviderKey + ` is "` + other + `", which is not an email provider.\n  Known values: "ses" (default — a verified SES identity) and "log" (writes each message to the log, sends nothing).`);
   }
 }
 
 function emailProvider() {
-  return Stdlib_Option.mapOr(configured(emailProviderKey), "Ses", parseEmailProvider);
+  return Stdlib_Option.mapOr(configured(Capability_Provisions$ReventlessAws.emailProviderKey), "Ses", parseEmailProvider);
 }
 
 let logDefaultAddress = "notifications@online-shop.test";
@@ -58,7 +55,7 @@ function make(name, opts) {
   let chosen = emailProvider();
   let displayName = configured(emailSenderNameKey);
   let providerInput = emailProviderName(chosen);
-  let match = configured(emailSenderKey);
+  let match = configured(Capability_Provisions$ReventlessAws.emailSenderKey);
   if (chosen === "Ses") {
     if (match !== undefined) {
       return {
@@ -80,6 +77,10 @@ function make(name, opts) {
     };
   }
 }
+
+let emailProviderKey = Capability_Provisions$ReventlessAws.emailProviderKey;
+
+let emailSenderKey = Capability_Provisions$ReventlessAws.emailSenderKey;
 
 export {
   emailProviderKey,

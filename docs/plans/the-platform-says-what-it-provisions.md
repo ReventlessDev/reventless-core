@@ -53,6 +53,19 @@ what a slice is given.
 
 **Test.** The record for each provider, set up and not.
 
+**Built 2026-12-05.** `Capabilities.provision` in `reventless-spec`, with `needsMet`, `answer`
+(provisions against each plugin's declared needs) and `unmetMessage`;
+`LocalCapabilities.provisions()` on the local platform and the pure
+`Capability_Provisions.provisions` on AWS, which reads the values a plugin stack hands its slices.
+Choices, made alone:
+
+- *A `detail` field beside the plan's four*: the value a provision is set up with (the sender, the
+  place index, the pool, the stash table), because [PV3](#pv3-a-deployed-platform-answers)'s test
+  asks for the sender and the record had nowhere to carry it. Optional, so dropping it later
+  breaks no reader.
+- *Two provider words the plan's list lacks*: `dynamodb` for the AWS stash table and `turnstile`
+  for the AWS person check. The plan names only the local providers of those two needs.
+
 ### PV2. The local platform answers
 
 An admin read `Platform_Provisioned` on the local platform API: every capability the platform
