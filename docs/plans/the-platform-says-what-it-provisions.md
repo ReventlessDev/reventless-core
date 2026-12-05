@@ -1,0 +1,89 @@
+# Plan: the platform says what it provisions
+
+**Date:** 2026-12-05<br/>
+**Status:** 📝 Planned 2026-12-05; nothing built.<br/>
+**Repos:** `reventless-core` only.<br/>
+**Builds on:** [the-local-platform-serves-what-is-watched.md](the-local-platform-serves-what-is-watched.md)
+(the platform API's reads for a tool that watches a running app).
+
+> **Questions and short answers**
+>
+> - *What is missing?* **A way to ask a running platform which capabilities it provisions, through
+>   which provider, and whether each is set up.** The local platform knows it
+>   (`LocalCapabilities.provisioned`) and uses it at start for its warning and its admission check;
+>   the AWS deploy knows it from configuration and refuses an unmet need. Neither tells anyone who
+>   asks later.
+> - *Who asks?* **Any tool that shows an app's dependencies on its platform**: which transport
+>   sends its mail, whether a sender is set, which needs of its plugins are unmet.
+> - *What is added?* **One provider-neutral record per capability, and one admin read on the
+>   platform API that returns them**, the same on both platforms ([PV1](#pv1-a-record-per-capability),
+>   [PV2](#pv2-the-local-platform-answers), [PV3](#pv3-a-deployed-platform-answers)).
+> - *Does a logged message need anything?* **Its line becomes a stated shape**, so a reader can
+>   list what was sent without parsing prose ([PV4](#pv4-a-logged-message-has-a-stated-shape)).
+
+The steps are numbered PV1 to PV4; PV stands for *provisioned*.
+
+## 1. What there is
+
+- `CapabilityNeed.t` names what a plugin may declare: Geocoding, Messaging, IdentityProvider,
+  Stash, PersonCheck ([CapabilityNeed.res](../../reventless/spec/src/semantic/CapabilityNeed.res));
+  `capabilities.json` is written per plugin from its structure.
+- The local platform provisions from refs and lists them in `provisioned()`; `unmetWarning` warns
+  for a declared need it does not meet
+  ([LocalCapabilities.res](../../reventless/local/src/adapter/LocalCapabilities.res)).
+- On AWS the messaging transport and sender are configuration (`messagingEmailProvider`,
+  `messagingEmailSender`), and `Platform.deployPlatform` refuses a platform whose plugins declare
+  Messaging without a sender
+  ([Capability_Messaging.res](../../reventless/aws/src/capability/Capability_Messaging.res)).
+- The log transport accepts every message, delivers none and prints each to the log; both
+  platforms can use it
+  ([Messaging_Log_Backend.res](../../reventless/core/src/adapter/Messaging/Messaging_Log_Backend.res)).
+- The platform API already serves admin reads such as `Platform_LogLevels` and
+  `Platform_PluginStructures`.
+
+## 2. The steps
+
+### PV1. A record per capability
+
+`Capabilities.provision`: the need, the provider as a short stable word (`log`, `ses`, `places`,
+`aws-location`, `account-store`, `cognito`, `memory`, `pass-all`), whether it is set up, and,
+where it is not, what is missing in one sentence naming the configuration key. Built from the same
+refs and configuration that hand each slice its capabilities, so the answer cannot disagree with
+what a slice is given.
+
+**Test.** The record for each provider, set up and not.
+
+### PV2. The local platform answers
+
+An admin read `Platform_Provisioned` on the local platform API: every capability the platform
+provisions, as [PV1](#pv1-a-record-per-capability)'s record, and every need a plugin declares that is not met, with the plugin and
+the component that declares it. `unmetWarning` is written from the same answer.
+
+**Test.** A platform with a messaging sender and no places file answers Messaging set up through
+`log`, and Geocoding declared by a plugin and not met.
+
+### PV3. A deployed platform answers
+
+The same read on the AWS platform API, admin only, from the configuration the deploy used. The
+deploy's refusal and this answer read one function.
+
+**Test.** A stack on `messagingEmailProvider: log` answers `log`; one on `ses` answers `ses` and
+the sender.
+
+### PV4. A logged message has a stated shape
+
+The log transport's line carries the message's number, channel, recipient, subject and the
+command that caused it as fields of the log record, not only as text, and a test pins the shape.
+A reader can then list the messages a platform sent from its log feed.
+
+**Test.** The shape, for an accepted message and for a refused channel.
+
+## 3. Order
+
+[PV1](#pv1-a-record-per-capability), then [PV2](#pv2-the-local-platform-answers) and
+[PV4](#pv4-a-logged-message-has-a-stated-shape), which are independent; [PV3](#pv3-a-deployed-platform-answers) last.
+
+## 4. Open questions
+
+**PVQ1.** *Is PersonCheck's local provider worth a word of its own?* **Recommendation: yes,
+`pass-all`**, so a reader can say plainly that the local check lets everyone through.
