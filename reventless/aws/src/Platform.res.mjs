@@ -1017,6 +1017,7 @@ function MakeWithConfig(Config) {
     Pulumi$Pulumi.$$export("offloadBucket", offloadBucketName);
     Pulumi$Pulumi.$$export("platformStack", Pulumi.output(Pulumi.getOrganization() + `/` + Pulumi.getProject() + `/` + Pulumi.getStack()));
     let pool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
+    let personCheckReady = Platform_Stack$ReventlessAws.personCheckSiteKey() !== "";
     let match$1;
     if (hostUiBundle !== undefined) {
       let sender = hostUiBundle.messagingSender;
@@ -1058,7 +1059,7 @@ function MakeWithConfig(Config) {
       emailSender: param[1],
       identityProviderId: param[3],
       stash: param[4],
-      personCheckReady: Platform_Stack$ReventlessAws.personCheckSiteKey() !== ""
+      personCheckReady: personCheckReady
     }));
     let componentDefinitions = pluginReadModelTableName !== undefined ? (AggregateRuntime_Builder_Single$ReventlessAws.setPluginReadModelTable(pluginReadModelTableName), Platform_ComponentDefinitions_Lambda$ReventlessAws.make(platformApi, pluginReadModelTableName, offloadBucketName, provisionedConfiguration, admin.adminSchemaPushed, Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.bakedManifest), {})) : undefined;
     let rm = admin.stateViewSlicesOutputs["UiFragments"];
@@ -2677,6 +2678,7 @@ function Make($star) {
     Pulumi$Pulumi.$$export("offloadBucket", offloadBucketName);
     Pulumi$Pulumi.$$export("platformStack", Pulumi.output(Pulumi.getOrganization() + `/` + Pulumi.getProject() + `/` + Pulumi.getStack()));
     let pool = Platform_Stack$ReventlessAws.resolveCognitoUserPool();
+    let personCheckReady = Platform_Stack$ReventlessAws.personCheckSiteKey() !== "";
     let match$1;
     if (hostUiBundle !== undefined) {
       let sender = hostUiBundle.messagingSender;
@@ -2718,7 +2720,7 @@ function Make($star) {
       emailSender: param[1],
       identityProviderId: param[3],
       stash: param[4],
-      personCheckReady: Platform_Stack$ReventlessAws.personCheckSiteKey() !== ""
+      personCheckReady: personCheckReady
     }));
     let componentDefinitions = pluginReadModelTableName !== undefined ? (AggregateRuntime_Builder_Single$ReventlessAws.setPluginReadModelTable(pluginReadModelTableName), Platform_ComponentDefinitions_Lambda$ReventlessAws.make(platformApi, pluginReadModelTableName, offloadBucketName, provisionedConfiguration, admin.adminSchemaPushed, Stdlib_Option.flatMap(hostUiBundle, cfg => cfg.bakedManifest), {})) : undefined;
     let rm = admin.stateViewSlicesOutputs["UiFragments"];

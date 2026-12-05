@@ -13,6 +13,7 @@ import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js
 import * as Plugin$Reventless from "@reventlessdev/reventless-spec/src/components/Plugin.res.mjs";
 import * as ClientS3 from "@aws-sdk/client-s3";
 import * as Offload$Reventless from "@reventlessdev/reventless-spec/src/semantic/Offload.res.mjs";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as BakeRegistrationState$ReventlessAws from "./BakeRegistrationState.res.mjs";
 import * as Capability_Provisions$ReventlessAws from "../../capability/Capability_Provisions.res.mjs";
@@ -654,7 +655,18 @@ async function handler(event) {
     return provisioned([]);
   }
   let match = await scanConnected(table);
-  return provisioned(Platform_AdminScan_Ops$ReventlessAws.latestByName(await match[1](), item => str(item, "name"), structureOf));
+  return provisioned(Platform_AdminScan_Ops$ReventlessAws.latestByName(await match[1](), item => str(item, "name"), (item, name) => {
+    try {
+      return structureOf(item, name);
+    } catch (raw_e) {
+      let e = Primitive_exceptions.internalToException(raw_e);
+      if (e.RE_EXN_ID === "JsExn") {
+        console.error(`Platform_Provisioned: ` + Stdlib_Option.getOr(Stdlib_JsExn.message(e._1), "undecodable structure"));
+        return;
+      }
+      throw e;
+    }
+  }));
 }
 
 let stateName = BakeRegistrationState$ReventlessAws.name;

@@ -759,7 +759,16 @@ let handler = async (event: JSON.t): JSON.t =>
         ~structures=Platform_AdminScan_Ops.latestByName(
           await resolveAll(),
           ~nameVersionOf=item => item->str("name"),
-          ~toEntry=structureOf,
+          // A plugin whose structure this version cannot read is left out and
+          // said so, rather than failing every other plugin's answer.
+          ~toEntry=(item, ~name) =>
+            try structureOf(item, ~name) catch {
+            | JsExn(e) =>
+              Console.error(
+                `Platform_Provisioned: ${e->JsExn.message->Option.getOr("undecodable structure")}`,
+              )
+              None
+            },
         ),
       )
     }

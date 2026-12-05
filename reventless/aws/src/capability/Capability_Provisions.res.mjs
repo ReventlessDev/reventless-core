@@ -37,7 +37,7 @@ function provisions(c) {
     }
   };
   let match = emailProviderWord(c.emailProvider);
-  let messagingMissing = match === "log" ? `no sender: pass \`Capability_Messaging.make\` to the platform as \`~messagingSender\`.` : `no sender: set \`platform:` + emailSenderKey + `\` and verify it with SES, or set ` + (`\`platform:` + emailProviderKey + `: log\` to log every message and send none; the root `) + `passes \`Capability_Messaging.make\` to the platform as \`~messagingSender\`.`;
+  let messagingMissing = match === "log" ? `no sender: pass \`Capability_Messaging.make\` to the platform as \`~messagingSender\`.` : `no sender: set \`platform:` + emailSenderKey + `\` (or REVENTLESS_MESSAGING_EMAIL_SENDER) and verify it with SES, or set ` + (`\`platform:` + emailProviderKey + `: log\` to log every message and send none; the root `) + `passes \`Capability_Messaging.make\` to the platform as \`~messagingSender\`.`;
   return [
     {
       need: "Geocoding",

@@ -1693,6 +1693,7 @@ module MakeWithConfig = (
     // exports for its plugin stacks: the values their deploy gate reads too.
     let provisionedConfiguration: Pulumi.Output.t<Capability_Provisions.configuration> = {
       let pool = Platform_Stack.resolveCognitoUserPool()
+      let personCheckReady = Platform_Stack.personCheckSiteKey() != ""
       let (emailSender, emailProvider) = switch hostUiBundle {
       | Some({messagingSender: ?Some(sender)}) => (
           switch sender {
@@ -1723,7 +1724,7 @@ module MakeWithConfig = (
         emailSender,
         identityProviderId: poolId,
         stash,
-        personCheckReady: Platform_Stack.personCheckSiteKey() != "",
+        personCheckReady,
       })
     }
     let componentDefinitions = switch pluginReadModelTableName {

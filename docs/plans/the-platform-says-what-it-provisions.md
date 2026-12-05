@@ -1,7 +1,8 @@
 # Plan: the platform says what it provisions
 
 **Date:** 2026-12-05<br/>
-**Status:** ✅ Built 2026-12-05 (PV1 to PV4); the AWS read not yet tried on a deployed stack.<br/>
+**Status:** ✅ Built 2026-12-05 ([PV1](#pv1-a-record-per-capability) to
+[PV4](#pv4-a-logged-message-has-a-stated-shape)); the AWS read not yet tried on a deployed stack.<br/>
 **Repos:** `reventless-core` only.<br/>
 **Builds on:** [the-local-platform-serves-what-is-watched.md](the-local-platform-serves-what-is-watched.md)
 (the platform API's reads for a tool that watches a running app).
@@ -100,6 +101,20 @@ needs come from the very scan it already makes, and a second reader of the struc
 disagree with it about which version of a plugin is deployed. Not verified on a deployed stack in
 this run: the resolver is gated on the admin schema push like `Platform_PluginStructures`.
 
+*Review, 2026-12-05.* Fixed: a plugin whose persisted structure this version cannot read is left
+out of the answer and logged, rather than failing it for every plugin; the `ses` sentence names
+the env var again. Left as they are, with the reason:
+
+- The platform stack's own refusals in `deployPlatform` (Geocoding, Messaging) keep their text.
+  They run at graph construction, before any value is resolved, and read whether the root passed
+  a handle at all; the refusal that reads the resolved values is the plugin deploy's, and that one
+  now shares `Capability_Provisions`.
+- An unset `messagingEmailProvider` answers `ses`, because that is what the runtime falls back
+  to; a reader then sees the transport the platform would use.
+- A refused SMS names its number in the record, as an accepted email names its address.
+- The local platform's dynamic-plugin admin server answers over its own structure store, as its
+  `Platform_ComponentDefinitions` beside it does.
+
 ### PV4. A logged message has a stated shape
 
 The log transport's line carries the message's number, channel, recipient, subject and the
@@ -126,3 +141,5 @@ way to learn it, and an optional field breaks no sender.
 
 **PVQ1.** *Is PersonCheck's local provider worth a word of its own?* **Recommendation: yes,
 `pass-all`**, so a reader can say plainly that the local check lets everyone through.
+*Decided 2026-12-05, by the recommendation:* the local platform answers PersonCheck through
+`pass-all` ([PV1](#pv1-a-record-per-capability)).
