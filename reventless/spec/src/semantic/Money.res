@@ -170,6 +170,27 @@ let schema: S.t<t> =
   )
   ->Semantic.mark(~id=Semantic.Id.money)
 
+/** How a count of minor units that is not whole yet becomes whole. `HalfAwayFromZero` is what
+    an invoice is checked by: 2.5 is 3 and -2.5 is -3. `Down` drops the fraction: 2.9 is 2 and
+    -2.9 is -2, so a refund rounds like the charge it reverses. */
+type rounding = HalfAwayFromZero | Down
+
+/** A product of floats lands a hair off where it should be exact (0.29 × 100 is
+    28.999999999999996), so a count is snapped to a millionth of a minor unit before it is
+    rounded. Past a billion minor units a float holds no such fraction, and the count is left. */
+let snap = (x: float): float => Math.abs(x) < 1e9 ? Math.round(x *. 1e6) /. 1e6 : x
+
+// Without the snap; `+. 0.0` turns a -0 into 0, so zero money is one value.
+let roundWhole = (x: float, ~rounding: rounding): float =>
+  switch rounding {
+  | HalfAwayFromZero => (x < 0.0 ? -.Math.round(-.x) : Math.round(x)) +. 0.0
+  | Down => Math.trunc(x) +. 0.0
+  }
+
+/** Round a count of minor units that is not whole yet, snapped first: without the snap, `Down`
+    would turn a float's hair into a whole minor unit. */
+let round = (x: float, ~rounding: rounding): float => roundWhole(snap(x), ~rounding)
+
 /**
 Money as people say it: `Money.make(~amount=10.5, ~currency=EUR)` is €10.50.
 
@@ -181,8 +202,8 @@ from the charge it reverses. Code that computes a price rounds here, once; an
 amount someone sent is refused instead, by `schema`.
 */
 let make = (~amount: float, ~currency: Currency.t): t => {
-  let scaled = amount *. scale(currency)
-  {minorUnits: scaled < 0.0 ? -.Math.round(-.scaled) : Math.round(scaled), currency}
+  minorUnits: roundWhole(amount *. scale(currency), ~rounding=HalfAwayFromZero),
+  currency,
 }
 
 /** Money already counted in minor units: `ofMinorUnits(~minorUnits=1050., ~currency=EUR)` is
@@ -268,9 +289,9 @@ question arises at all. That is the property this function exists to keep, and i
 is why a call site should not write `minorUnits *. Int.toFloat(quantity)` itself.
 
 A rate is the other operation, and deliberately not this one. 15% of €10.50 is
-€8.925, which is not an amount of euros in the first place — so applying a rate
-is a rounding decision the domain has to state, through `amount`, the
-arithmetic, and `make` back, with the rounding visible where someone chose it.
+€1.575, which is not an amount of euros in the first place — so applying a rate
+is a rounding decision the domain has to state, with `percentOf` and its
+`~rounding`, visible where someone chose it.
 
 Refuses a product past the range where a `float` is an exact integer. Handing
 back an inexact amount is the failure the wholeness check exists to prevent, and
@@ -299,7 +320,7 @@ up to €10.00.
 than left to a rounding mode, and "the earliest" is the decision here. A caller
 that needs it somewhere else — the largest share, the payer's — reorders what it
 gets back. A caller that needs uneven shares wants a split by ratio, which is a
-different function and not this one.
+different function and not this one: `allocateBy`.
 
 A negative amount splits away from zero the same way: -€10.00 into three is
 -€3.34, -€3.33, -€3.33. A refund divides like a charge.
@@ -328,6 +349,97 @@ let allocate = (m: t, ~into: int): result<array<t>, string> =>
       }),
     )
   }
+
+/**
+A percent of an amount, rounded as the domain says: 15% of €10.50 is €1.58 rounded
+`HalfAwayFromZero` and €1.57 rounded `Down`. The percent is on `Percent`'s scale of 0 to 100;
+a number outside it is refused. The minor units are multiplied by the percent and divided by
+100, then rounded once. The currency stays, and a percent of at most 100 never leaves the
+range where the count is exact. For the percent a gross amount already holds, the
+tax in a price that includes it, use `percentIncluded`.
+*/
+let percentOf = (m: t, ~percent: Percent.t, ~rounding: rounding): result<t, string> =>
+  Percent.fromFloat(Percent.toFloat(percent))->Result.flatMap(p => Ok({
+    minorUnits: round(m.minorUnits *. p /. 100.0, ~rounding),
+    currency: m.currency,
+  }))
+
+/**
+The percent an amount already holds: the 19% tax in a gross €275.15 is €43.93, the amount
+times 19 divided by 119. Not `percentOf`, which would take 19% of the gross and give too much.
+Rounded once, as the domain says. The part without the percent is the amount less the result,
+so the two always add back up to the amount.
+*/
+let percentIncluded = (m: t, ~percent: Percent.t, ~rounding: rounding): result<t, string> =>
+  Percent.fromFloat(Percent.toFloat(percent))->Result.flatMap(p => Ok({
+    minorUnits: round(m.minorUnits *. p /. (100.0 +. p), ~rounding),
+    currency: m.currency,
+  }))
+
+// The ratios of a split: finite, none negative, at least one above zero. Their sum on success.
+let ratiosTotal = (m: t, ratios: array<float>): result<float, string> => {
+  let refuse = why => Error(`cannot split ${format(m)} by ratio: ${why}`)
+  switch ratios->Array.find(r => !Float.isFinite(r) || r < 0.0) {
+  | _ if ratios->Array.length == 0 => refuse("there are no ratios to split by.")
+  | Some(r) => refuse(`a ratio is a finite number not below zero, got ${Float.toString(r)}.`)
+  | None =>
+    let total = ratios->Array.reduce(0.0, (sum, r) => sum +. r)
+    total > 0.0 ? Ok(total) : refuse("every ratio is zero, so there is nothing to split by.")
+  }
+}
+
+/**
+Split an amount by ratio into parts that add back up to it: €100.00 by 1 to 2 is €33.33 and
+€66.67. For shares each rounded on their own, whose sum may differ from the amount, use
+`sharesBy`.
+
+The ratios are weights on any scale (`[1.0, 2.0]`, `[30.0, 70.0]`, a list of prices); an empty
+list, a negative weight and a list of zeros are refused. Each part first gets its share with the
+fraction dropped; the minor units left over then go one each to the parts that dropped the
+largest fraction, and among equal fractions to the earliest. So equal weights give what
+`allocate` gives, a weight of zero gets nothing and keeps its place, and a negative amount
+splits away from zero like a positive one. No part is rounded on its own, so it takes no
+rounding.
+*/
+let allocateBy = (m: t, ~ratios: array<float>): result<array<t>, string> =>
+  ratiosTotal(m, ratios)->Result.map(total => {
+    let whole = Math.abs(m.minorUnits)
+    // Each part's exact share, the share with its fraction dropped, and the fraction it dropped.
+    let parts = ratios->Array.mapWithIndex((r, index) => {
+      let share = snap(whole *. r /. total)
+      (index, r, Math.trunc(share), share -. Math.trunc(share))
+    })
+    let leftover = whole -. parts->Array.reduce(0.0, (sum, (_, _, kept, _)) => sum +. kept)
+    let topped =
+      parts
+      ->Array.filter(((_, r, _, _)) => r > 0.0)
+      ->Array.toSorted(((i, _, _, a), (j, _, _, b)) => a != b ? b -. a : Int.toFloat(i - j))
+      ->Array.slice(~start=0, ~end=Float.toInt(leftover))
+      ->Array.map(((index, _, _, _)) => index)
+    let sign = m.minorUnits < 0.0 ? -1.0 : 1.0
+    parts->Array.map(((index, _, kept, _)) => {
+      minorUnits: sign *. (kept +. (topped->Array.includes(index) ? 1.0 : 0.0)) +. 0.0,
+      currency: m.currency,
+    })
+  })
+
+/**
+Shares of an amount by ratio, each rounded on its own: the sum of the parts can differ from the
+amount, in either direction. €50.00 over three equal shares is €16.66 three times rounded
+`Down`, which is €49.98, and €16.67 three times rounded `HalfAwayFromZero`, which is €50.01. For
+parts that add back up to the amount, use `allocateBy`.
+
+For a rule that rounds each share and takes the total from the shares: a discount shared over
+the people in a booking, each rounded down. The caller gets that total with `sum`. The ratios
+follow `allocateBy`'s rules.
+*/
+let sharesBy = (m: t, ~ratios: array<float>, ~rounding: rounding): result<array<t>, string> =>
+  ratiosTotal(m, ratios)->Result.map(total =>
+    ratios->Array.map(r => {
+      minorUnits: round(m.minorUnits *. r /. total, ~rounding),
+      currency: m.currency,
+    })
+  )
 
 /** Add a run of amounts, refusing at the first currency that does not match the
     first amount's. `None` for an empty run — the sum of no amounts has no

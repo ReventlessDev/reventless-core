@@ -292,6 +292,46 @@ and the same energy at 39,000 ct per MWh gives the same amount. A price per kW
 charged with energy is refused. Retyping a `price: float` as a price per unit
 changes what is stored, as retyping it as `Money.t` does.
 
+#### Money by a percent
+
+A percent of an amount is seldom a whole number of cents, so each function that
+takes one also takes its **rounding**, with no default: `HalfAwayFromZero`, as an
+invoice is checked, or `Down`, which drops the fraction. The percent is a
+`Percent.t`, on its scale of 0 to 100; a number outside it is refused.
+
+There are two ways a percent sits in an amount, and they are two functions:
+
+```rescript
+// The tax on a net price: 19 % of it
+Reventless.Money.percentOf(net, ~percent=19.0, ~rounding=HalfAwayFromZero)
+// The tax in a gross price that includes it: the price times 19, divided by 119
+Reventless.Money.percentIncluded(gross, ~percent=19.0, ~rounding=HalfAwayFromZero)
+```
+
+15 % of €10.50 is €1.58 rounded half away from zero and €1.57 rounded down. The
+19 % in a gross €275.15 is €43.93; `percentOf` would take 19 % of the gross and
+give too much. The net part is the gross less the tax, so the two add back up.
+
+#### Money split by ratio
+
+A split by ratio takes weights on any scale (`[1.0, 2.0]`, `[30.0, 70.0]`, a list
+of prices). Again there are two rules, and two functions:
+
+```rescript
+// Parts that add up to the whole: €100.00 by 1 to 2 is €33.33 and €66.67
+Reventless.Money.allocateBy(amount, ~ratios=[1.0, 2.0])
+// Shares each rounded on its own: €50.00 in three, rounded down, is €16.66 three times
+Reventless.Money.sharesBy(amount, ~ratios=[1.0, 1.0, 1.0], ~rounding=Down)
+```
+
+`allocateBy` drops each part's fraction and hands the minor units left over to
+the parts that dropped the most, so the parts always add up; equal weights give
+what `Money.allocate` gives. `sharesBy` rounds each share and lets the sum fall
+where it falls: the three shares above add up to €49.98, which is the total a
+rule such as *a discount shared over the people in a booking, each rounded down*
+asks for. The caller sums them with `Money.sum`. An empty list, a negative weight
+and a list of zeros are refused.
+
 #### A reference code
 
 A reference code is a short code the platform makes, which a person reads, copies

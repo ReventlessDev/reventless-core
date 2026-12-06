@@ -27,15 +27,6 @@ let unit = (per: S.t<Quantity.t>): S.t<t> => {
   ->S.Metadata.set(~id=Quantity.defId, q)
 }
 
-// A product of a whole amount and a converted quantity lands a hair off where it
-// should be exact (0.0124 MWh at 39,000 ct is 483.59999…). Snapped to a millionth
-// of a minor unit before rounding, so a half cent is a half cent; past a billion
-// minor units a float holds no such fraction anyway.
-let snap = (x: float): float => Math.abs(x) < 1e9 ? Math.round(x *. 1e6) /. 1e6 : x
-
-/** Half away from zero, as an invoice is checked: 2.5 ct is 3 ct, -2.5 ct is -3. */
-let roundHalfAway = (x: float): float => x < 0.0 ? -.Math.round(-.x) : Math.round(x)
-
 /**
 Charge a quantity at a price: 12.4 kWh at 39 ct per kWh is 4.84 €.
 
@@ -63,7 +54,7 @@ let charge = (price: t, ~per: S.t<Quantity.t>, quantity: Quantity.t, ~in_: S.t<Q
       ~from=valueUnit,
       ~to=priceUnit,
     )->Result.flatMap(converted => {
-      let minorUnits = roundHalfAway(snap(price.minorUnits *. converted))
+      let minorUnits = Money.round(price.minorUnits *. converted, ~rounding=HalfAwayFromZero)
       Math.abs(minorUnits) <= Money.maxSafeInteger
         ? Ok(Money.ofMinorUnits(~minorUnits, ~currency=price.currency))
         : Error(
@@ -94,7 +85,7 @@ let convert = (price: t, ~from: S.t<Quantity.t>, ~to: S.t<Quantity.t>): result<t
       ~from=toUnit,
       ~to=fromUnit,
     )->Result.flatMap(raw => {
-      let minorUnits = snap(raw)
+      let minorUnits = Money.snap(raw)
       Math.trunc(minorUnits) == minorUnits
         ? Ok(Money.ofMinorUnits(~minorUnits, ~currency=price.currency))
         : Error(

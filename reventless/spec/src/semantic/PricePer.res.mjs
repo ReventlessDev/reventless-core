@@ -18,22 +18,6 @@ function unit(per) {
   }, undefined, undefined), Quantity$Reventless.defId, q);
 }
 
-function snap(x) {
-  if (Math.abs(x) < 1e9) {
-    return Math.round(x * 1e6) / 1e6;
-  } else {
-    return x;
-  }
-}
-
-function roundHalfAway(x) {
-  if (x < 0.0) {
-    return - Math.round(- x);
-  } else {
-    return Math.round(x);
-  }
-}
-
 function charge(price, per, quantity, in_) {
   let match = Quantity$Reventless.unitOfSchema(per);
   let priceUnit = match[1];
@@ -48,7 +32,7 @@ function charge(price, per, quantity, in_) {
     };
   } else {
     return Stdlib_Result.flatMap(Quantity$Reventless.convert(priceQuantity, quantity, valueUnit, priceUnit), converted => {
-      let minorUnits = roundHalfAway(snap(price.minorUnits * converted));
+      let minorUnits = Money$Reventless.round(price.minorUnits * converted, "HalfAwayFromZero");
       if (Math.abs(minorUnits) <= Number.MAX_SAFE_INTEGER) {
         return {
           TAG: "Ok",
@@ -77,7 +61,7 @@ function convert(price, from, to) {
     };
   } else {
     return Stdlib_Result.flatMap(Quantity$Reventless.convert(fromQuantity, price.minorUnits, toUnit, fromUnit), raw => {
-      let minorUnits = snap(raw);
+      let minorUnits = Money$Reventless.snap(raw);
       if (Math.trunc(minorUnits) === minorUnits) {
         return {
           TAG: "Ok",
@@ -95,8 +79,6 @@ function convert(price, from, to) {
 
 export {
   unit,
-  snap,
-  roundHalfAway,
   charge,
   convert,
 }

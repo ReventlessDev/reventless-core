@@ -5,6 +5,7 @@ import * as Sury from "sury";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
+import * as Percent$Reventless from "./Percent.res.mjs";
 import * as Currency$Reventless from "./Currency.res.mjs";
 import * as Semantic$Reventless from "./Semantic.res.mjs";
 
@@ -91,10 +92,31 @@ let schema = Semantic$Reventless.mark(S.to(saidSchema, countedSchema, {
   }
 }), Semantic$Reventless.Id.money, undefined, undefined, undefined);
 
+function snap(x) {
+  if (Math.abs(x) < 1e9) {
+    return Math.round(x * 1e6) / 1e6;
+  } else {
+    return x;
+  }
+}
+
+function roundWhole(x, rounding) {
+  if (rounding === "HalfAwayFromZero") {
+    return (
+      x < 0.0 ? - Math.round(- x) : Math.round(x)
+    ) + 0.0;
+  } else {
+    return Math.trunc(x) + 0.0;
+  }
+}
+
+function round(x, rounding) {
+  return roundWhole(snap(x), rounding);
+}
+
 function make(amount, currency) {
-  let scaled = amount * Math.pow(10.0, Currency$Reventless.exponent(currency));
   return {
-    minorUnits: scaled < 0.0 ? - Math.round(- scaled) : Math.round(scaled),
+    minorUnits: roundWhole(amount * Math.pow(10.0, Currency$Reventless.exponent(currency)), "HalfAwayFromZero"),
     currency: currency
   };
 }
@@ -199,6 +221,94 @@ function allocate(m, into) {
   };
 }
 
+function percentOf(m, percent, rounding) {
+  return Stdlib_Result.flatMap(Percent$Reventless.fromFloat(percent), p => ({
+    TAG: "Ok",
+    _0: {
+      minorUnits: roundWhole(snap(m.minorUnits * p / 100.0), rounding),
+      currency: m.currency
+    }
+  }));
+}
+
+function percentIncluded(m, percent, rounding) {
+  return Stdlib_Result.flatMap(Percent$Reventless.fromFloat(percent), p => ({
+    TAG: "Ok",
+    _0: {
+      minorUnits: roundWhole(snap(m.minorUnits * p / (100.0 + p)), rounding),
+      currency: m.currency
+    }
+  }));
+}
+
+function ratiosTotal(m, ratios) {
+  let refuse = why => ({
+    TAG: "Error",
+    _0: `cannot split ` + format(m) + ` by ratio: ` + why
+  });
+  let r = ratios.find(r => {
+    if (isFinite(r)) {
+      return r < 0.0;
+    } else {
+      return true;
+    }
+  });
+  if (ratios.length === 0) {
+    return refuse("there are no ratios to split by.");
+  }
+  if (r !== undefined) {
+    return refuse(`a ratio is a finite number not below zero, got ` + r.toString() + `.`);
+  }
+  let total = Stdlib_Array.reduce(ratios, 0.0, (sum, r) => sum + r);
+  if (total > 0.0) {
+    return {
+      TAG: "Ok",
+      _0: total
+    };
+  } else {
+    return refuse("every ratio is zero, so there is nothing to split by.");
+  }
+}
+
+function allocateBy(m, ratios) {
+  return Stdlib_Result.map(ratiosTotal(m, ratios), total => {
+    let whole = Math.abs(m.minorUnits);
+    let parts = ratios.map((r, index) => {
+      let share = snap(whole * r / total);
+      return [
+        index,
+        r,
+        Math.trunc(share),
+        share - Math.trunc(share)
+      ];
+    });
+    let leftover = whole - Stdlib_Array.reduce(parts, 0.0, (sum, param) => sum + param[2]);
+    let topped = parts.filter(param => param[1] > 0.0).toSorted((param, param$1) => {
+      let b = param$1[3];
+      let a = param[3];
+      if (a !== b) {
+        return b - a;
+      } else {
+        return param[0] - param$1[0] | 0;
+      }
+    }).slice(0, leftover | 0).map(param => param[0]);
+    let sign = m.minorUnits < 0.0 ? -1.0 : 1.0;
+    return parts.map(param => ({
+      minorUnits: sign * (param[2] + (
+        topped.includes(param[0]) ? 1.0 : 0.0
+      )) + 0.0,
+      currency: m.currency
+    }));
+  });
+}
+
+function sharesBy(m, ratios, rounding) {
+  return Stdlib_Result.map(ratiosTotal(m, ratios), total => ratios.map(r => ({
+    minorUnits: roundWhole(snap(m.minorUnits * r / total), rounding),
+    currency: m.currency
+  })));
+}
+
 function sum(amounts) {
   if (amounts.length !== 0) {
     return Stdlib_Array.reduce(amounts, {
@@ -223,6 +333,9 @@ export {
   saidSchema,
   countedSchema,
   schema,
+  snap,
+  roundWhole,
+  round,
   make,
   ofMinorUnits,
   amount,
@@ -231,6 +344,11 @@ export {
   add,
   times,
   allocate,
+  percentOf,
+  percentIncluded,
+  ratiosTotal,
+  allocateBy,
+  sharesBy,
   sum,
 }
 /* minorUnitsSchema Not a pure module */

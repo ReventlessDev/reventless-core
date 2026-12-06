@@ -1,15 +1,18 @@
 # Plan: money takes a percent and splits by ratio, each with its rounding said
 
 **Date:** 2026-12-06<br/>
-**Status:** 📝 Agreed 2026-12-06, nothing built. The author confirmed the [decisions](#decisions)
-and decided the [open questions](#open-questions) as recommended.<br/>
+**Status:** ✅ Done 2026-12-06. The author confirmed the [decisions](#decisions) and decided the
+[open questions](#open-questions) as recommended. Built as planned, with one difference: the
+refusal past the exact range ([MR2](#mr2-a-percent-of-an-amount)) is not there, since a percent of
+at most 100 never makes an amount larger. `Money.snap` is public too, for `PricePer.convert`,
+which snaps without rounding.<br/>
 **Part of:** a wider plan that orders this work with the code that calls these functions. This
 plan holds core's part, and nothing in it waits on another repo.<br/>
 **Facts from:** this repo at `603eeb883`, surveyed 2026-12-06.
 
 ## In plain words
 
-Core's [`Money`](../../reventless/spec/src/semantic/Money.res) adds, sums, multiplies by a whole
+Core's [`Money`](../../../reventless/spec/src/semantic/Money.res) adds, sums, multiplies by a whole
 count and splits evenly. It refuses two things on purpose. `times` takes no rate, because a percent of an amount is
 seldom a whole number of cents, so *applying a rate is a rounding decision the domain has to
 state*. And `allocate` splits into equal parts only: *a caller that needs uneven
@@ -56,7 +59,7 @@ The steps are **MR1 to MR6**. **MR** stands for *money, by a rate*. **MRD** are 
   whole yet. Before it rounds, it snaps the count to a millionth of a minor unit, since a product
   of floats lands a hair off where it should be exact (0.29 × 100 is 28.999999999999996). Without
   the snap, *down* would turn that hair into a whole cent.
-- **One definition.** [`PricePer`](../../reventless/spec/src/semantic/PricePer.res) has `snap` and
+- **One definition.** [`PricePer`](../../../reventless/spec/src/semantic/PricePer.res) has `snap` and
   `roundHalfAway` of its own today, and `Money.make` rounds half away from zero inline. Both call
   `Money.round` after this step. Neither changes what it returns
   ([MRQ2](#open-questions)).
@@ -68,7 +71,7 @@ zero; the hair case under *down*. `PricePerTest` passes unchanged.
 
 `Money.percentOf(m, ~percent: Percent.t, ~rounding): result<t, string>`.
 
-- The percent is core's [`Percent`](../../reventless/spec/src/semantic/Percent.res), on its scale
+- The percent is core's [`Percent`](../../../reventless/spec/src/semantic/Percent.res), on its scale
   of 0 to 100: `~percent=15.0` is 15 %. A number outside that scale, or one that is not finite,
   is refused with `Percent.fromFloat`'s reason ([MRQ3](#open-questions)).
 - It multiplies the minor units by the percent, divides by 100, and rounds once
@@ -180,9 +183,9 @@ turned, as `make` and `allocate` already hold. Revisit if a rule needs the lower
 it as a third rounding under its own name then.
 
 **MRQ2. Does `PricePer.charge` take the rounding too?** It rounds half away from zero today, and
-[the quantities plan](a-field-holds-a-quantity-in-its-unit.md) said to take the rule as an
+[the quantities plan](../a-field-holds-a-quantity-in-its-unit.md) said to take the rule as an
 argument once a market needs another one
-([QCQ1](a-field-holds-a-quantity-in-its-unit.md#open-questions) there). **Recommendation: not in
+([QCQ1](../a-field-holds-a-quantity-in-its-unit.md#open-questions) there). **Recommendation: not in
 this plan.** `charge` calls the one `Money.round` and keeps its rule, so no caller changes.
 Revisit when an app charges a quantity under another rounding: the argument is then one line.
 

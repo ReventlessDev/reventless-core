@@ -364,6 +364,294 @@ describe("Money:", () => {
     )
   })
 
+  describe("round says how a count becomes whole:", () => {
+    let both = x => (Money.round(x, ~rounding=HalfAwayFromZero), Money.round(x, ~rounding=Down))
+
+    testSync(
+      "at a half",
+      () => expect((both(2.5), both(-2.5)))->toEqual(((3.0, 2.0), (-3.0, -2.0))),
+    )
+
+    testSync(
+      "just under a half",
+      () => expect((both(2.49), both(-2.49)))->toEqual(((2.0, 2.0), (-2.0, -2.0))),
+    )
+
+    testSync(
+      "just over a half",
+      () => expect((both(2.51), both(-2.51)))->toEqual(((3.0, 2.0), (-3.0, -2.0))),
+    )
+
+    testSync("down drops the fraction toward zero", () => expect(both(-2.9))->toEqual((-3.0, -2.0)))
+
+    // The test that must not be dropped: without the snap, down turns a float's hair into a
+    // whole cent.
+    testSync(
+      "a float's hair is not a minor unit under down",
+      () => expect(Money.round(0.29 *. 100.0, ~rounding=Down))->toBe(29.0),
+    )
+
+    testSync(
+      "a negative zero is zero",
+      () => expect(Object.is(Money.round(-0.4, ~rounding=Down), 0.0))->toBe(true),
+    )
+  })
+
+  describe("percentOf takes a percent, rounded as said:", () => {
+    let both = (amount, currency, percent) => (
+      Money.percentOf(m(amount, currency), ~percent, ~rounding=HalfAwayFromZero),
+      Money.percentOf(m(amount, currency), ~percent, ~rounding=Down),
+    )
+
+    testSync(
+      "15% of €10.50 is €1.58 half away and €1.57 down",
+      () => expect(both(1050.0, EUR, 15.0))->toEqual((Ok(m(158.0, EUR)), Ok(m(157.0, EUR)))),
+    )
+
+    testSync(
+      "and of -€10.50, -€1.58 and -€1.57",
+      () => expect(both(-1050.0, EUR, 15.0))->toEqual((Ok(m(-158.0, EUR)), Ok(m(-157.0, EUR)))),
+    )
+
+    testSync(
+      "20% of €383.34 is €76.67 and €76.66",
+      () => expect(both(38334.0, EUR, 20.0))->toEqual((Ok(m(7667.0, EUR)), Ok(m(7666.0, EUR)))),
+    )
+
+    testSync(
+      "19% of ¥1050 is ¥200 and ¥199",
+      () => expect(both(1050.0, JPY, 19.0))->toEqual((Ok(m(200.0, JPY)), Ok(m(199.0, JPY)))),
+    )
+
+    testSync(
+      "a percent with decimals: 7.7% of €10.50 is €0.81 and €0.80",
+      () => expect(both(1050.0, EUR, 7.7))->toEqual((Ok(m(81.0, EUR)), Ok(m(80.0, EUR)))),
+    )
+
+    testSync(
+      "0% is zero in the amount's currency, 100% the amount itself",
+      () =>
+        expect((both(1050.0, JPY, 0.0), both(-1050.0, EUR, 100.0)))->toEqual((
+          (Ok(m(0.0, JPY)), Ok(m(0.0, JPY))),
+          (Ok(m(-1050.0, EUR)), Ok(m(-1050.0, EUR))),
+        )),
+    )
+
+    testSync(
+      "a percent off its scale is refused with Percent's reason",
+      () =>
+        expect(
+          [101.0, -1.0, Float.Constants.nan]->Array.map(
+            percent =>
+              Money.percentOf(m(1050.0, EUR), ~percent, ~rounding=Down) ==
+                Percent.fromFloat(percent)->Result.map(_ => m(0.0, EUR)),
+          ),
+        )->toEqual([true, true, true]),
+    )
+  })
+
+  describe("percentIncluded takes the percent an amount holds:", () => {
+    let held = (amount, percent) =>
+      Money.percentIncluded(m(amount, EUR), ~percent, ~rounding=HalfAwayFromZero)
+
+    testSync(
+      "the 19% in €275.15 is €43.93",
+      () => expect(held(27515.0, 19.0))->toEqual(Ok(m(4393.0, EUR))),
+    )
+
+    testSync(
+      "the 19% in €287.00 is €45.82, the 20% €47.83",
+      () =>
+        expect((held(28700.0, 19.0), held(28700.0, 20.0)))->toEqual((
+          Ok(m(4582.0, EUR)),
+          Ok(m(4783.0, EUR)),
+        )),
+    )
+
+    testSync("0% is zero", () => expect(held(28700.0, 0.0))->toEqual(Ok(m(0.0, EUR))))
+
+    testSync(
+      "the amount less the result, plus the result, is the amount",
+      () =>
+        expect(
+          [1.0, 99.0, 27515.0, -28700.0, 123457.0]->Array.every(
+            amount =>
+              [0.0, 7.0, 7.7, 19.0, 20.0, 100.0]->Array.every(
+                percent =>
+                  [Money.HalfAwayFromZero, Down]->Array.every(
+                    rounding =>
+                      switch Money.percentIncluded(m(amount, EUR), ~percent, ~rounding) {
+                      | Ok(tax) =>
+                        Money.add(
+                          m(amount, EUR),
+                          {...tax, minorUnits: -.tax.minorUnits},
+                        )->Result.flatMap(net => Money.add(net, tax)) == Ok(m(amount, EUR))
+                      | Error(_) => false
+                      },
+                  ),
+              ),
+          ),
+        )->toBe(true),
+    )
+
+    testSync(
+      "a percent off its scale is refused",
+      () => expect(held(28700.0, 101.0)->Result.isOk)->toBe(false),
+    )
+  })
+
+  // Parts that add up: the leftover is handed out, never rounded per part.
+  describe("allocateBy splits by ratio into parts that add up:", () => {
+    let amounts = r => r->Result.getOr([])->Array.map(part => part.Money.minorUnits)
+    let split = (amount, ratios) => amounts(Money.allocateBy(m(amount, EUR), ~ratios))
+
+    testSync(
+      "€141.60 by 100, 50 and 27 is €80.00, €40.00 and €21.60",
+      () => expect(split(14160.0, [100.0, 50.0, 27.0]))->toEqual([8000.0, 4000.0, 2160.0]),
+    )
+
+    testSync(
+      "€100.00 by 1 to 2 is €33.33 and €66.67: the larger dropped fraction gets the cent",
+      () => expect(split(10000.0, [1.0, 2.0]))->toEqual([3333.0, 6667.0]),
+    )
+
+    // Where allocateBy and sharesBy differ.
+    testSync(
+      "€50.00 by three equal weights is €16.67, €16.67 and €16.66",
+      () => expect(split(5000.0, [1.0, 1.0, 1.0]))->toEqual([1667.0, 1667.0, 1666.0]),
+    )
+
+    testSync(
+      "equal weights give what allocate gives",
+      () =>
+        expect(
+          [1.0, 2.0, 7.0, 1000.0, 1001.0, -1001.0, 999999.0]->Array.every(
+            amount =>
+              [1, 2, 3, 7, 11]->Array.every(
+                into =>
+                  Money.allocateBy(m(amount, EUR), ~ratios=Array.make(~length=into, 2.5)) ==
+                    Money.allocate(m(amount, EUR), ~into),
+              ),
+          ),
+        )->toBe(true),
+    )
+
+    testSync(
+      "the parts add up to the amount",
+      () =>
+        expect(
+          [1.0, 7.0, 1000.0, 1001.0, -9999.0, 999999.0]->Array.every(
+            amount =>
+              [
+                [1.0, 2.0],
+                [30.0, 70.0],
+                [0.1, 0.2, 0.3],
+                [3.0, 0.0, 7.0, 11.0],
+                [19.99, 4.5],
+              ]->Array.every(
+                ratios =>
+                  Money.allocateBy(m(amount, EUR), ~ratios)->Result.getOr([])->Money.sum ==
+                    Some(Ok(m(amount, EUR))),
+              ),
+          ),
+        )->toBe(true),
+    )
+
+    testSync(
+      "a weight of zero gets nothing and keeps its place",
+      () => expect(split(10000.0, [1.0, 0.0, 2.0]))->toEqual([3333.0, 0.0, 6667.0]),
+    )
+
+    testSync("one part is the amount", () => expect(split(10000.0, [3.0]))->toEqual([10000.0]))
+
+    testSync(
+      "-€100.00 by 1 to 2 splits away from zero",
+      () => expect(split(-10000.0, [1.0, 2.0]))->toEqual([-3333.0, -6667.0]),
+    )
+
+    testSync(
+      "¥10 by 1 to 2 is ¥3 and ¥7",
+      () =>
+        expect(amounts(Money.allocateBy(m(10.0, JPY), ~ratios=[1.0, 2.0])))->toEqual([3.0, 7.0]),
+    )
+
+    testSync(
+      "no ratios, a negative one, one not finite and only zeros are refused, each with its reason",
+      () =>
+        expect(
+          [[], [1.0, -1.0], [1.0, Float.Constants.positiveInfinity], [0.0, 0.0]]->Array.map(
+            ratios =>
+              switch Money.allocateBy(m(10000.0, EUR), ~ratios) {
+              | Error(why) =>
+                [
+                  "no ratios",
+                  "not below zero",
+                  "not below zero",
+                  "every ratio is zero",
+                ]->Array.findIndex(reason => why->String.includes(reason))
+              | Ok(_) => -1
+              },
+          ),
+        )->toEqual([0, 1, 1, 3]),
+    )
+  })
+
+  // Shares each rounded: the sum is what the shares make, not the amount.
+  describe("sharesBy rounds each share on its own:", () => {
+    let shares = (amount, ratios, rounding) =>
+      Money.sharesBy(m(amount, EUR), ~ratios, ~rounding)->Result.getOr([])
+
+    testSync(
+      "€50.00 over three equal shares is €16.66 each rounded down, €49.98 in all",
+      () => {
+        let parts = shares(5000.0, [1.0, 1.0, 1.0], Down)
+        expect((parts, Money.sum(parts)))->toEqual((
+          [m(1666.0, EUR), m(1666.0, EUR), m(1666.0, EUR)],
+          Some(Ok(m(4998.0, EUR))),
+        ))
+      },
+    )
+
+    testSync(
+      "and €16.67 each rounded half away, €50.01 in all",
+      () => {
+        let parts = shares(5000.0, [1.0, 1.0, 1.0], HalfAwayFromZero)
+        expect((parts, Money.sum(parts)))->toEqual((
+          [m(1667.0, EUR), m(1667.0, EUR), m(1667.0, EUR)],
+          Some(Ok(m(5001.0, EUR))),
+        ))
+      },
+    )
+
+    testSync(
+      "weights that divide evenly give allocateBy's parts",
+      () =>
+        expect(
+          Money.sharesBy(m(14160.0, EUR), ~ratios=[100.0, 50.0, 27.0], ~rounding=Down),
+        )->toEqual(Money.allocateBy(m(14160.0, EUR), ~ratios=[100.0, 50.0, 27.0])),
+    )
+
+    testSync(
+      "a negative amount under down drops the fraction toward zero",
+      () =>
+        expect(shares(-5000.0, [1.0, 1.0, 1.0], Down))->toEqual([
+          m(-1666.0, EUR),
+          m(-1666.0, EUR),
+          m(-1666.0, EUR),
+        ]),
+    )
+
+    testSync(
+      "the ratios are refused as allocateBy refuses them",
+      () =>
+        expect(
+          [[], [1.0, -1.0], [0.0, 0.0]]->Array.map(
+            ratios => Money.sharesBy(m(10000.0, EUR), ~ratios, ~rounding=Down)->Result.isOk,
+          ),
+        )->toEqual([false, false, false]),
+    )
+  })
+
   describe("the schema:", () => {
     let parsed = (raw: JSON.t) =>
       switch raw->S.parseOrThrow(~to=Money.schema) {
