@@ -718,6 +718,8 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-07
+- feat(standin): timers and sessions are switched apart, sessions start switched off, and each twin keeps its last send ([fc66609](https://github.com/ReventlessDev/reventless-core/commit/fc666099707277a73cac235d0b8943fd0576d5a1))
 ### 2026-12-06
 - feat(core): one inbound translation takes several messages ([c4cfd53](https://github.com/ReventlessDev/reventless-core/commit/c4cfd5324af1317f2ae79ba858f753e794d0de1d))
 ### 2026-12-06
