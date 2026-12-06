@@ -405,6 +405,80 @@ steps:
 // A device's step: posted through its door, signed, never as a person. The Amperia walk's
 // example story sent a charger's *start session* as Ada, and the decision, which only the
 // charger's door may feed, refused her.
+// A value the platform issues (a driver's charging token) is passed on to later plays by
+// reading it after the step that makes it, which checks nothing: a person's setup, filed under
+// their account, has no `{run}`, and a play that expects needs one.
+describe("Seed_Play, values a step keeps:", () => {
+  afterEach(() => restoreFetch(realFetch))
+
+  let keeping = `
+steps:
+  - id: ada-signs-up
+    send: Shop_PlaceOrder
+    as: ada
+    args: {orderId: "{id:ada}"}
+    keep: {view: Shop_OrdersByIds, key: "{id:ada}", values: [placedAt]}
+`
+  let field = (j: JSON.t, k) =>
+    switch j {
+    | Object(d) => d->Dict.get(k)
+    | _ => None
+    }
+
+  testSync("are read, do not make a play that expects, and name the person they are read for", () =>
+    expect((
+      switch parsed(keeping).steps {
+      | [Send({keep: ?Some(k)})] => Some(k)
+      | _ => None
+      },
+      Seed_Play.expects(parsed(keeping)),
+      Seed_Play.idNames(parsed(keeping)),
+      [
+        `steps: [{send: A, keep: {view: V, key: k}}]`,
+        `steps: [{send: A, keep: {view: V, key: k, values: []}}]`,
+        `steps: [{send: A, keep: {key: k, values: [x]}}]`,
+      ]->Array.map(text => Seed_Play.parse(text)->Result.isError),
+    ))->toEqual((
+      Some({Seed_Play.view: "Shop_OrdersByIds", key: "{id:ada}", values: ["placedAt"]}),
+      false,
+      ["ada"],
+      [true, true, true],
+    ))
+  )
+
+  testPromise("are written with what came of the step, once the row holds them", async () => {
+    let _ = shop()
+    let results = []
+    await play(keeping, ~vars=[("run", "R"), ("id:ada", "sub-123")], ~results)
+    expect(
+      results
+      ->Array.get(0)
+      ->Option.flatMap(r => field(r, "kept"))
+      ->Option.flatMap(k => field(k, "values")),
+    )->toEqual(Some(JSON.parseOrThrow(`{"state": "Placed", "placedAt": "2026-11-22T10:00:00Z"}`)))
+  })
+
+  testPromise("stop the play when they never come", async () => {
+    fakeApi(
+      query =>
+        query->String.startsWith("mutation")
+          ? JSON.parseOrThrow(`{"data": {"r": {"__typename": "CommandAccepted"}}}`)
+          : JSON.parseOrThrow(`{"data": {"Shop_OrdersByIds": []}}`),
+    )
+    let stopped = try {
+      await play(keeping, ~vars=[("run", "R"), ("id:ada", "sub-123")], ~rowTimeoutMs=300)
+      None
+    } catch {
+    | Seed_Types.Failed(message) => Some(message)
+    }
+    expect(
+      stopped->Option.map(
+        m => m->String.startsWith("ada-signs-up: Shop_OrdersByIds row sub-123 shows no placedAt"),
+      ),
+    )->toEqual(Some(true))
+  })
+})
+
 describe("Seed_Play, a step a device posts:", () => {
   afterEach(() => restoreFetch(realFetch))
 

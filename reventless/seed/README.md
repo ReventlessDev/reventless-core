@@ -148,6 +148,13 @@ of a running platform, local or deployed. The online-shop example's
   `production`: locally always, on a deployment by the `environmentPurpose` its
   `config.json` carries. A file in which no value has `{run}` is refused, and
   an `ID` with neither `{run}` nor `{id:…}` is said before the play.
+- **Values to pass on.** `keep: {view, key, values: [chargingToken]}` on a
+  step reads the row `key` of the view, as the step's person, until it holds
+  each value named, and writes them to `SEED_RESULT` under the step's `kept`:
+  a value the platform issues, such as a driver's charging token, is how a
+  later play learns it. A `keep` checks nothing, so it does not make the file
+  a play that expects; values that do not come within `SEED_ROW_TIMEOUT` stop
+  the play.
 
 ## A minimal seed
 

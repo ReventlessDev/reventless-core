@@ -44,11 +44,22 @@
 // what came instead, and writes what came of each step to `SEED_RESULT` when that
 // names a file. Such a play is refused on a platform that is production or does
 // not say what it is for, and on a file in which no value has `{run}`.
+//
+// A step may `keep` values its view then shows, to pass them on and not to check
+// them: `keep: {view, key, values: [chargingToken]}` reads the row `key`, as the
+// step's person, until it holds each of `values`, and writes them with what came of
+// the step. A value the platform issues (a driver's charging token) is how a later
+// play learns it. A `keep` does not make the file a play that expects; values that
+// do not come stop the play.
 
 open Seed_Types
 
 /** A row a step's view shows after it: `key` of the `view` field, with the values `has` names. */
 type row = {view: string, key: string, has: dict<JSON.t>}
+
+/** Values a step's view shows after it, read to pass on and not to check: `key` of the `view`
+    field, read until it holds each of `values` (a charging token the platform issued). */
+type keep = {view: string, key: string, values: array<string>}
 
 type step =
   | Send({
@@ -58,9 +69,17 @@ type step =
       id?: string,
       expect?: Seed_Client.expected,
       row?: row,
+      keep?: keep,
     })
   /** A step a device sends: `body` posted through the door of the inbound translation `slice`. */
-  | Post({slice: string, body: JSON.t, id?: string, expect?: Seed_Client.expected, row?: row})
+  | Post({
+      slice: string,
+      body: JSON.t,
+      id?: string,
+      expect?: Seed_Client.expected,
+      row?: row,
+      keep?: keep,
+    })
   | WaitFor({field: string, ids: array<string>, as_?: string})
   /** A step that sends nothing and reads a row, as its person: someone looks at a view. */
   | Read({row: row, as_?: string, id?: string})
@@ -96,6 +115,25 @@ let rowOf = (json: JSON.t, ~at: string): result<option<row>, string> =>
     }
   }
 
+let keepOf = (json: JSON.t, ~at: string): result<option<keep>, string> =>
+  switch json->Seed_Commands.get("keep") {
+  | None => Ok(None)
+  | Some(k) =>
+    let values =
+      k
+      ->Seed_Commands.items("values")
+      ->Array.filterMap(v =>
+        switch v {
+        | String(s) if s != "" => Some(s)
+        | _ => None
+        }
+      )
+    switch (k->Seed_Commands.str("view"), k->Seed_Commands.str("key")) {
+    | (Some(view), Some(key)) if values != [] => Ok(Some({view, key, values}))
+    | _ => Error(`${at}: keep needs a view, a key and the names of the values it keeps`)
+    }
+  }
+
 let stepOf = (json: JSON.t, ~index: int): result<step, string> => {
   let at = `step ${(index + 1)->Int.toString}`
   let as_ = json->Seed_Commands.str("as")
@@ -112,9 +150,9 @@ let stepOf = (json: JSON.t, ~index: int): result<step, string> => {
     switch (json->Seed_Commands.str("post"), json->Seed_Commands.get("body"), as_) {
     | (_, _, Some(_)) => Error(`${at}: a step that posts is a device's, and acts as nobody`)
     | (Some(slice), (Some(Object(_)) | None) as body, None) if slice != "" =>
-      switch (expectOf(json, ~at), rowOf(json, ~at)) {
-      | (Error(e), _) | (_, Error(e)) => Error(e)
-      | (Ok(expect), Ok(row)) =>
+      switch (expectOf(json, ~at), rowOf(json, ~at), keepOf(json, ~at)) {
+      | (Error(e), _, _) | (_, Error(e), _) | (_, _, Error(e)) => Error(e)
+      | (Ok(expect), Ok(row), Ok(keep)) =>
         Ok(
           Post({
             slice,
@@ -122,15 +160,16 @@ let stepOf = (json: JSON.t, ~index: int): result<step, string> => {
             ?id,
             ?expect,
             ?row,
+            ?keep,
           }),
         )
       }
     | _ => Error(`${at}: post names an inbound translation, and its body is an object`)
     }
   | (Some(field), (Some(Object(_)) | None) as args, None) =>
-    switch (expectOf(json, ~at), rowOf(json, ~at)) {
-    | (Error(e), _) | (_, Error(e)) => Error(e)
-    | (Ok(expect), Ok(row)) =>
+    switch (expectOf(json, ~at), rowOf(json, ~at), keepOf(json, ~at)) {
+    | (Error(e), _, _) | (_, Error(e), _) | (_, _, Error(e)) => Error(e)
+    | (Ok(expect), Ok(row), Ok(keep)) =>
       Ok(
         Send({
           field,
@@ -139,6 +178,7 @@ let stepOf = (json: JSON.t, ~index: int): result<step, string> => {
           ?id,
           ?expect,
           ?row,
+          ?keep,
         }),
       )
     }
@@ -191,7 +231,8 @@ let parse = (text: string): result<file, string> =>
     }
   }
 
-/** Whether any step of `file` says what it expects: then the file is a play that expects. */
+/** Whether any step of `file` says what it expects: then the file is a play that expects. A
+    `keep` checks nothing: it reads values to pass on. */
 let expects = (file: file): bool =>
   file.steps->Array.some(step =>
     switch step {
@@ -238,10 +279,13 @@ let rec strings = (json: JSON.t): array<string> =>
 /** Every value a step's command or row is written with. */
 let valuesOf = (step: step): array<string> =>
   switch step {
-  | Send({args: values, ?row}) | Post({body: values, ?row}) =>
+  | Send({args: values, ?row, ?keep}) | Post({body: values, ?row, ?keep}) =>
     Array.concat(
       strings(values),
-      row->Option.mapOr([], r => [r.key, ...strings(JSON.Object(r.has))]),
+      Array.concat(
+        row->Option.mapOr([], r => [r.key, ...strings(JSON.Object(r.has))]),
+        keep->Option.mapOr([], k => [k.key]),
+      ),
     )
   | Read({row}) => [row.key, ...strings(JSON.Object(row.has))]
   | WaitFor({ids}) => ids
@@ -353,6 +397,31 @@ let rowWords = (r: row, read: Seed_Client.rowRead): string =>
     }
   }
 
+let keptJson = (k: keep, read: Seed_Client.rowRead): JSON.t => JSON.Object(
+  Dict.fromArray(
+    Array.concat(
+      [
+        ("view", str(k.view)),
+        ("key", str(k.key)),
+        ("waitedMs", JSON.Number(read.waitedMs->Int.toFloat)),
+      ],
+      Array.concat(
+        read.values->Option.mapOr([], v => [("values", v)]),
+        read.denied ? [("denied", JSON.Boolean(true))] : [],
+      ),
+    ),
+  ),
+)
+
+/** What is said when the values a step keeps did not come. */
+let keptWords = (k: keep, read: Seed_Client.rowRead): string =>
+  if read.denied {
+    `${k.view} refuses the step's person, so its row ${k.key} cannot be read`
+  } else {
+    `${k.view} row ${k.key} shows no ${k.values->Array.join(", ")} after ${(read.waitedMs / 1000)
+        ->Int.toString}s`
+  }
+
 /** A door's answer as a command's: accepted on a 2xx, else refused with the code it says
     (`errorCode`), or its status where it says none, the error its detail. A door that cannot be
     reached, or whose platform failed (5xx), gives no answer: the play stops on it. */
@@ -406,39 +475,70 @@ let playOnce = async (
     let name = stepName(file, i)
     let said = (fields: array<(string, JSON.t)>) =>
       results->Array.push(JSON.Object(Dict.fromArray([("step", str(name)), ...fields])))
-    // The row `r` read as `client`, said after `base`; a row that does not come stops the play.
-    let readTheRow = async (client, r: row, ~base) => {
-      let r = {
-        view: r.view,
-        key: switch fill(String(r.key), ~vars) {
-        | String(k) => k
-        | _ => r.key
-        },
-        has: switch fill(JSON.Object(r.has), ~vars) {
-        | Object(h) => h
-        | _ => r.has
-        },
+    let filled = key =>
+      switch fill(String(key), ~vars) {
+      | String(k) => k
+      | _ => key
       }
-      let read = await client->Seed_Client.readRow(
-        ~field=r.view,
-        ~key=r.key,
-        ~wanted=r.has,
-        ~timeoutMs=rowTimeoutMs,
-      )
-      said([...base, ("row", rowJson(r, read))])
-      if !read.matches {
-        throw(Failed(`${name}: ${rowWords(r, read)}`))
+    // The row and the values to keep read as `client`, then the step said after `base`; a row
+    // that does not come, or values that do not, stop the play.
+    let readAfter = async (client, ~base, ~row: option<row>, ~keep: option<keep>) => {
+      let rowPart = switch row {
+      | None => []
+      | Some(r) =>
+        let r = {
+          view: r.view,
+          key: filled(r.key),
+          has: switch fill(JSON.Object(r.has), ~vars) {
+          | Object(h) => h
+          | _ => r.has
+          },
+        }
+        let read = await client->Seed_Client.readRow(
+          ~field=r.view,
+          ~key=r.key,
+          ~wanted=r.has,
+          ~timeoutMs=rowTimeoutMs,
+        )
+        if !read.matches {
+          said([...base, ("row", rowJson(r, read))])
+          throw(Failed(`${name}: ${rowWords(r, read)}`))
+        }
+        [("row", rowJson(r, read))]
       }
+      let keptPart = switch keep {
+      | None => []
+      | Some(k) =>
+        let k = {...k, key: filled(k.key)}
+        let read = await client->Seed_Client.readRow(
+          ~field=k.view,
+          ~key=k.key,
+          ~wanted=k.values->Array.map(v => (v, JSON.String(Seed_Client.anyValue)))->Dict.fromArray,
+          ~timeoutMs=rowTimeoutMs,
+        )
+        let kept = keptJson(k, read)
+        if !read.matches {
+          said([...base, ...rowPart, ("kept", kept)])
+          throw(Failed(`${name}: ${keptWords(k, read)}`))
+        }
+        [("kept", kept)]
+      }
+      said([...base, ...rowPart, ...keptPart])
     }
     switch file.steps[i] {
-    | Some(Send({field, args, ?as_, ?expect, ?row})) =>
+    | Some(Send({field, args, ?as_, ?expect, ?row, ?keep})) =>
       let client = await clientAs(as_)
       let m = commands->Seed_Commands.encodeOrThrow(~field, fill(args, ~vars))
       let who = as_->Option.mapOr([], a => [("as", str(a))])
       switch (expect, row) {
       | (None, None) =>
         (await client->Seed_Client.send(m))->ignore
-        said([("send", str(field)), ...who, ("came", answerJson({accepted: true}))])
+        await readAfter(
+          client,
+          ~base=[("send", str(field)), ...who, ("came", answerJson({accepted: true}))],
+          ~row=None,
+          ~keep,
+        )
       | _ =>
         let expected = expect->Option.getOr(Seed_Client.Accepted)
         let (answer, ok) = await client->Seed_Client.sendExpecting(m, ~expect=expected)
@@ -460,12 +560,9 @@ let playOnce = async (
             ),
           )
         }
-        switch row {
-        | None => said(base)
-        | Some(r) => await readTheRow(client, r, ~base)
-        }
+        await readAfter(client, ~base, ~row, ~keep)
       }
-    | Some(Post({slice, body, ?expect, ?row})) =>
+    | Some(Post({slice, body, ?expect, ?row, ?keep})) =>
       let now = Date.make()->Date.toISOString
       let body = fill(body, ~vars=[("now", now), ...vars])
       let door = switch doors->Seed_Doors.find(~slice) {
@@ -502,13 +599,15 @@ let playOnce = async (
           ),
         )
       }
-      switch row {
-      | None => said(base)
-      | Some(r) => await readTheRow(client, r, ~base)
-      }
+      await readAfter(client, ~base, ~row, ~keep)
     | Some(Read({row, ?as_})) =>
       let client = await clientAs(as_)
-      await readTheRow(client, row, ~base=as_->Option.mapOr([], a => [("as", str(a))]))
+      await readAfter(
+        client,
+        ~base=as_->Option.mapOr([], a => [("as", str(a))]),
+        ~row=Some(row),
+        ~keep=None,
+      )
     | Some(WaitFor({field, ids, ?as_})) =>
       let client = await clientAs(as_)
       let ids = ids->Array.map(id => {
@@ -537,12 +636,22 @@ let rec namedOf = (t: Seed_Commands.typeRef): string =>
 /** Why each `row` of `file` cannot be read on this API, if one cannot: a view it does not have,
     or a value the view's rows do not carry. */
 let rowProblems = async (file: file, ~client: Seed_Client.t, ~path: string): array<string> => {
-  let rows = file.steps->Array.filterMapWithIndex((step, i) =>
-    switch step {
-    | Send({row: ?Some(r)}) | Post({row: ?Some(r)}) | Read({row: r}) => Some((stepName(file, i), r))
-    | _ => None
+  let rows = file.steps->Array.flatMapWithIndex((step, i) => {
+    let asRow = (k: keep) => {
+      view: k.view,
+      key: k.key,
+      has: k.values->Array.map(v => (v, JSON.Null))->Dict.fromArray,
     }
-  )
+    let (row, keep) = switch step {
+    | Send({?row, ?keep}) | Post({?row, ?keep}) => (row, keep)
+    | Read({row}) => (Some(row), None)
+    | WaitFor(_) => (None, None)
+    }
+    Array.concat(
+      row->Option.mapOr([], r => [(stepName(file, i), r)]),
+      keep->Option.mapOr([], k => [(stepName(file, i), asRow(k))]),
+    )
+  })
   if rows == [] {
     []
   } else {

@@ -124,6 +124,37 @@ function rowOf(json, at) {
   };
 }
 
+function keepOf(json, at) {
+  let k = Seed_Commands$ReventlessSeed.get(json, "keep");
+  if (k === undefined) {
+    return {
+      TAG: "Ok",
+      _0: undefined
+    };
+  }
+  let values = Stdlib_Array.filterMap(Seed_Commands$ReventlessSeed.items(k, "values"), v => {
+    if (typeof v === "string" && v !== "") {
+      return v;
+    }
+  });
+  let match = Seed_Commands$ReventlessSeed.str(k, "view");
+  let match$1 = Seed_Commands$ReventlessSeed.str(k, "key");
+  if (match !== undefined && match$1 !== undefined && Primitive_object.notequal(values, [])) {
+    return {
+      TAG: "Ok",
+      _0: {
+        view: match,
+        key: match$1,
+        values: values
+      }
+    };
+  }
+  return {
+    TAG: "Error",
+    _0: at + `: keep needs a view, a key and the names of the values it keeps`
+  };
+}
+
 function stepOf(json, index) {
   let at = `step ` + (index + 1 | 0).toString();
   let as_ = Seed_Commands$ReventlessSeed.str(json, "as");
@@ -158,19 +189,28 @@ function stepOf(json, index) {
         if (match$3 !== "") {
           let match$5 = expectOf(json, at);
           let match$6 = rowOf(json, at);
+          let match$7 = keepOf(json, at);
           if (match$5.TAG === "Ok") {
             if (match$6.TAG === "Ok") {
-              return {
-                TAG: "Ok",
-                _0: {
-                  TAG: "Post",
-                  slice: match$3,
-                  body: Stdlib_Option.getOr(match$4, {}),
-                  id: id,
-                  expect: match$5._0,
-                  row: match$6._0
-                }
-              };
+              if (match$7.TAG === "Ok") {
+                return {
+                  TAG: "Ok",
+                  _0: {
+                    TAG: "Post",
+                    slice: match$3,
+                    body: Stdlib_Option.getOr(match$4, {}),
+                    id: id,
+                    expect: match$5._0,
+                    row: match$6._0,
+                    keep: match$7._0
+                  }
+                };
+              } else {
+                return {
+                  TAG: "Error",
+                  _0: match$7._0
+                };
+              }
             } else {
               return {
                 TAG: "Error",
@@ -201,47 +241,56 @@ function stepOf(json, index) {
       exit$2 = 2;
     }
     if (exit$2 === 2 && match$2 === undefined) {
-      let match$7 = expectOf(json, at);
-      let match$8 = rowOf(json, at);
-      if (match$7.TAG === "Ok") {
-        if (match$8.TAG === "Ok") {
-          return {
-            TAG: "Ok",
-            _0: {
-              TAG: "Send",
-              field: match,
-              args: Stdlib_Option.getOr(match$1, {}),
-              as_: as_,
-              id: id,
-              expect: match$7._0,
-              row: match$8._0
-            }
-          };
+      let match$8 = expectOf(json, at);
+      let match$9 = rowOf(json, at);
+      let match$10 = keepOf(json, at);
+      if (match$8.TAG === "Ok") {
+        if (match$9.TAG === "Ok") {
+          if (match$10.TAG === "Ok") {
+            return {
+              TAG: "Ok",
+              _0: {
+                TAG: "Send",
+                field: match,
+                args: Stdlib_Option.getOr(match$1, {}),
+                as_: as_,
+                id: id,
+                expect: match$8._0,
+                row: match$9._0,
+                keep: match$10._0
+              }
+            };
+          } else {
+            return {
+              TAG: "Error",
+              _0: match$10._0
+            };
+          }
         } else {
           return {
             TAG: "Error",
-            _0: match$8._0
+            _0: match$9._0
           };
         }
       } else {
         return {
           TAG: "Error",
-          _0: match$7._0
+          _0: match$8._0
         };
       }
     }
   } else if (match$1 === undefined) {
     if (match$2 !== undefined) {
-      let match$9 = Seed_Commands$ReventlessSeed.str(match$2, "field");
-      let match$10 = Seed_Commands$ReventlessSeed.items(match$2, "ids");
-      if (match$9 !== undefined) {
-        if (match$10.length !== 0) {
+      let match$11 = Seed_Commands$ReventlessSeed.str(match$2, "field");
+      let match$12 = Seed_Commands$ReventlessSeed.items(match$2, "ids");
+      if (match$11 !== undefined) {
+        if (match$12.length !== 0) {
           return {
             TAG: "Ok",
             _0: {
               TAG: "WaitFor",
-              field: match$9,
-              ids: Stdlib_Array.filterMap(match$10, id => {
+              field: match$11,
+              ids: Stdlib_Array.filterMap(match$12, id => {
                 if (typeof id === "string") {
                   return id;
                 }
@@ -425,14 +474,17 @@ function strings(json) {
 function valuesOf(step) {
   let values;
   let row;
+  let keep;
   switch (step.TAG) {
     case "Send" :
       values = step.args;
       row = step.row;
+      keep = step.keep;
       break;
     case "Post" :
       values = step.body;
       row = step.row;
+      keep = step.keep;
       break;
     case "WaitFor" :
       return step.ids;
@@ -446,7 +498,7 @@ function valuesOf(step) {
   return strings(values).concat(Stdlib_Option.mapOr(row, [], r => Belt_Array.concatMany([
     [r.key],
     strings(r.has)
-  ])));
+  ])).concat(Stdlib_Option.mapOr(keep, [], k => [k.key])));
 }
 
 function idNames(file) {
@@ -583,6 +635,37 @@ function rowWords(r, read) {
   }
 }
 
+function keptJson(k, read) {
+  return Object.fromEntries([
+    [
+      "view",
+      k.view
+    ],
+    [
+      "key",
+      k.key
+    ],
+    [
+      "waitedMs",
+      read.waitedMs
+    ]
+  ].concat(Stdlib_Option.mapOr(read.values, [], v => [[
+      "values",
+      v
+    ]]).concat(read.denied ? [[
+        "denied",
+        true
+      ]] : [])));
+}
+
+function keptWords(k, read) {
+  if (read.denied) {
+    return k.view + ` refuses the step's person, so its row ` + k.key + ` cannot be read`;
+  } else {
+    return k.view + ` row ` + k.key + ` shows no ` + k.values.join(", ") + ` after ` + (read.waitedMs / 1000 | 0).toString() + `s`;
+  }
+}
+
 function doorAnswer(a) {
   if (a.status >= 200 && a.status < 300) {
     return {
@@ -658,40 +741,97 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
         fields
       ])));
     };
-    let readTheRow = async (client, r, base) => {
-      let k = fill(r.key, vars);
-      let tmp;
-      tmp = typeof k === "string" ? k : r.key;
-      let h = fill(r.has, vars);
-      let tmp$1;
-      tmp$1 = typeof h === "object" && h !== null && !Array.isArray(h) ? h : r.has;
-      let r_view = r.view;
-      let r$1 = {
-        view: r_view,
-        key: tmp,
-        has: tmp$1
-      };
-      let read = await Seed_Client$ReventlessSeed.readRow(client, r_view, tmp, tmp$1, rowTimeoutMs);
-      said(Belt_Array.concatMany([
-        base,
-        [[
-            "row",
-            rowJson(r$1, read)
-          ]]
-      ]));
-      if (read.matches) {
-        return;
+    let filled = key => {
+      let k = fill(key, vars);
+      if (typeof k === "string") {
+        return k;
+      } else {
+        return key;
       }
-      throw {
-        RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
-        _1: name + `: ` + rowWords(r$1, read),
-        Error: new Error()
-      };
+    };
+    let readAfter = async (client, base, row, keep) => {
+      let rowPart;
+      if (row !== undefined) {
+        let h = fill(row.has, vars);
+        let tmp;
+        tmp = typeof h === "object" && h !== null && !Array.isArray(h) ? h : row.has;
+        let r_view = row.view;
+        let r_key = filled(row.key);
+        let r = {
+          view: r_view,
+          key: r_key,
+          has: tmp
+        };
+        let read = await Seed_Client$ReventlessSeed.readRow(client, r_view, r_key, tmp, rowTimeoutMs);
+        if (!read.matches) {
+          said(Belt_Array.concatMany([
+            base,
+            [[
+                "row",
+                rowJson(r, read)
+              ]]
+          ]));
+          throw {
+            RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+            _1: name + `: ` + rowWords(r, read),
+            Error: new Error()
+          };
+        }
+        rowPart = [[
+            "row",
+            rowJson(r, read)
+          ]];
+      } else {
+        rowPart = [];
+      }
+      let keptPart;
+      if (keep !== undefined) {
+        let k_view = keep.view;
+        let k_key = filled(keep.key);
+        let k_values = keep.values;
+        let k = {
+          view: k_view,
+          key: k_key,
+          values: k_values
+        };
+        let read$1 = await Seed_Client$ReventlessSeed.readRow(client, k_view, k_key, Object.fromEntries(k_values.map(v => [
+          v,
+          Seed_Client$ReventlessSeed.anyValue
+        ])), rowTimeoutMs);
+        let kept = keptJson(k, read$1);
+        if (!read$1.matches) {
+          said(Belt_Array.concatMany([
+            base,
+            rowPart,
+            [[
+                "kept",
+                kept
+              ]]
+          ]));
+          throw {
+            RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
+            _1: name + `: ` + keptWords(k, read$1),
+            Error: new Error()
+          };
+        }
+        keptPart = [[
+            "kept",
+            kept
+          ]];
+      } else {
+        keptPart = [];
+      }
+      return said(Belt_Array.concatMany([
+        base,
+        rowPart,
+        keptPart
+      ]));
     };
     let match = file.steps[i];
     if (match !== undefined) {
       switch (match.TAG) {
         case "Send" :
+          let keep = match.keep;
           let row = match.row;
           let expect = match.expect;
           let as_ = match.as_;
@@ -707,7 +847,7 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
             exit = 1;
           } else {
             await Seed_Client$ReventlessSeed.send(client$1, m, undefined);
-            said(Belt_Array.concatMany([
+            await readAfter(client$1, Belt_Array.concatMany([
               [[
                   "send",
                   field
@@ -719,7 +859,7 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
                     accepted: true
                   })
                 ]]
-            ]));
+            ]), undefined, keep);
           }
           if (exit === 1) {
             let expected = Stdlib_Option.getOr(expect, "Accepted");
@@ -750,15 +890,10 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
                 Error: new Error()
               };
             }
-            if (row !== undefined) {
-              await readTheRow(client$1, row, base);
-            } else {
-              said(base);
-            }
+            await readAfter(client$1, base, row, keep);
           }
           break;
         case "Post" :
-          let row$1 = match.row;
           let slice = match.slice;
           let now = new Date().toISOString();
           let body = fill(match.body, Belt_Array.concatMany([
@@ -828,11 +963,7 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
               Error: new Error()
             };
           }
-          if (row$1 !== undefined) {
-            await readTheRow(client, row$1, base$1);
-          } else {
-            said(base$1);
-          }
+          await readAfter(client, base$1, match.row, match.keep);
           break;
         case "WaitFor" :
           let client$2 = await clientAs(match.as_);
@@ -849,10 +980,10 @@ async function playOnce(file, commands, client, clientOfOpt, vars, resultsOpt, r
         case "Read" :
           let as_$1 = match.as_;
           let client$3 = await clientAs(as_$1);
-          await readTheRow(client$3, match.row, Stdlib_Option.mapOr(as_$1, [], a => [[
+          await readAfter(client$3, Stdlib_Option.mapOr(as_$1, [], a => [[
               "as",
               a
-            ]]));
+            ]]), match.row, undefined);
           break;
       }
     }
@@ -877,33 +1008,49 @@ function namedOf(_t) {
 }
 
 async function rowProblems(file, client, path) {
-  let rows = Stdlib_Array.filterMapWithIndex(file.steps, (step, i) => {
-    let r;
+  let rows = file.steps.flatMap((step, i) => {
+    let asRow = k => ({
+      view: k.view,
+      key: k.key,
+      has: Object.fromEntries(k.values.map(v => [
+        v,
+        null
+      ]))
+    });
+    let match;
     switch (step.TAG) {
       case "Send" :
-        let r$1 = step.row;
-        if (r$1 === undefined) {
-          return;
-        }
-        r = r$1;
+        match = [
+          step.row,
+          step.keep
+        ];
         break;
       case "Post" :
-        let r$2 = step.row;
-        if (r$2 === undefined) {
-          return;
-        }
-        r = r$2;
+        match = [
+          step.row,
+          step.keep
+        ];
         break;
       case "WaitFor" :
-        return;
+        match = [
+          undefined,
+          undefined
+        ];
+        break;
       case "Read" :
-        r = step.row;
+        match = [
+          step.row,
+          undefined
+        ];
         break;
     }
-    return [
-      stepName(file, i),
-      r
-    ];
+    return Stdlib_Option.mapOr(match[0], [], r => [[
+        stepName(file, i),
+        r
+      ]]).concat(Stdlib_Option.mapOr(match[1], [], k => [[
+        stepName(file, i),
+        asRow(k)
+      ]]));
   });
   if (Primitive_object.equal(rows, [])) {
     return [];
@@ -1228,6 +1375,7 @@ function dataSet(path, nameOpt) {
 export {
   expectOf,
   rowOf,
+  keepOf,
   stepOf,
   parse,
   expects,
@@ -1245,6 +1393,8 @@ export {
   answerJson,
   rowJson,
   rowWords,
+  keptJson,
+  keptWords,
   doorAnswer,
   doorsFromEnv,
   playOnce,
