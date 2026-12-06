@@ -133,7 +133,7 @@ function check(r, slices) {
     if (Stdlib_Option.isNone(Standin_Doors$ReventlessStandin.find(r.doors, slice))) {
       return true;
     } else {
-      return Stdlib_Option.isNone(Seed_Commands$ReventlessSeed.fieldForSlice(r.commands, slice));
+      return !Seed_Commands$ReventlessSeed.describesSlice(r.commands, slice);
     }
   });
   if (slice !== undefined) {
@@ -153,15 +153,14 @@ function send(r, collectOpt) {
   let collect = collectOpt !== undefined ? collectOpt : param => {};
   return (kind, id, send) => {
     let work = async () => {
-      let match = Standin_Doors$ReventlessStandin.find(r.doors, send.slice);
-      let match$1 = Seed_Commands$ReventlessSeed.fieldForSlice(r.commands, send.slice);
-      if (match !== undefined && match$1 !== undefined) {
-        let why = Seed_Commands$ReventlessSeed.checkBody(r.commands, match$1, send.body);
+      let door = Standin_Doors$ReventlessStandin.find(r.doors, send.slice);
+      if (door !== undefined && Seed_Commands$ReventlessSeed.describesSlice(r.commands, send.slice)) {
+        let why = Seed_Commands$ReventlessSeed.checkDoorBody(r.commands, send.slice, send.body);
         if (why.TAG === "Ok") {
           let now = Date.now();
           let answer;
           try {
-            answer = await Standin_Doors$ReventlessStandin.post(match, JSON.stringify(send.body), now / 1000);
+            answer = await Standin_Doors$ReventlessStandin.post(door, JSON.stringify(send.body), now / 1000);
           } catch (exn) {
             answer = {
               status: 0,

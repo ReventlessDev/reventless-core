@@ -44,6 +44,10 @@ function sliceMutationField(plugin, slice) {
   return plugin + `_` + slice;
 }
 
+function inboundCaseMutationField(plugin, slice, $$case) {
+  return plugin + `_` + slice + `_` + $$case;
+}
+
 function dcbCommandMutationField(plugin, command) {
   return plugin + `_` + command;
 }
@@ -207,6 +211,7 @@ export {
   stripViewSuffix,
   aggregateMutationField,
   sliceMutationField,
+  inboundCaseMutationField,
   dcbCommandMutationField,
   appSyncSubscriptionMaxLen,
   assertSubscriptionNameFits,

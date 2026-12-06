@@ -50,6 +50,10 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     MeterCharger,
     MeterCharger_Translation,
   )
+  module TakeFromChargerSlice = Platform.InboundTranslationSlice.Make(
+    TakeFromCharger,
+    TakeFromCharger_Translation,
+  )
 
   let pluginStructure = Platform.Plugin.makePluginDefinition(
     ~name="Charging",
@@ -60,7 +64,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       module(RegisterChargerSlice),
     ],
     ~outboundTranslationSlices=[module(TellChargerPowerSlice)],
-    ~inboundTranslationSlices=[module(MeterChargerSlice)],
+    ~inboundTranslationSlices=[module(MeterChargerSlice), module(TakeFromChargerSlice)],
     ~componentChapters=Dict.fromArray([
       ("Chargers", "Charger"),
       ("LimitPower", "Charger"),
@@ -68,6 +72,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ("RecordReading", "Metering"),
       ("RegisterCharger", "Charger"),
       ("Sessions", "Metering"),
+      ("TakeFromCharger", "Charger"),
       ("TellChargerPower", "Charger"),
     ]),
     ~identities=[ChargerId.key],
@@ -84,7 +89,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ],
       ~stateViewSlices=[module(ChargersSlice), module(SessionsSlice)],
       ~outboundTranslationSlices=[module(TellChargerPowerSlice)],
-      ~inboundTranslationSlices=[module(MeterChargerSlice)],
+      ~inboundTranslationSlices=[module(MeterChargerSlice), module(TakeFromChargerSlice)],
       ~pluginStructure,
       ~uiFragments=?uiBundleUrl->Option.map(url =>
         Platform.Plugin.makeAutoUIManifest(

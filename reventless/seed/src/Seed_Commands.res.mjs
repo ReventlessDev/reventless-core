@@ -3,6 +3,7 @@
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Seed_Types$ReventlessSeed from "./Seed_Types.res.mjs";
 import * as Seed_Client$ReventlessSeed from "./Seed_Client.res.mjs";
 
@@ -477,6 +478,95 @@ function fieldForSlice(s, slice) {
   }
 }
 
+function casesForSlice(s, slice) {
+  let found = Stdlib_Array.filterMap(Object.keys(s.mutations), field => {
+    let match = field.split(`_` + slice + `_`);
+    if (match.length !== 2) {
+      return;
+    }
+    let plugin = match[0];
+    let $$case = match[1];
+    if (plugin !== "" && $$case !== "" && !$$case.includes("_")) {
+      return [
+        plugin,
+        $$case,
+        field
+      ];
+    }
+  });
+  let match = new Set(found.map(param => param[0])).size;
+  if (match !== 1) {
+    return [];
+  } else {
+    return found.map(param => [
+      param[1],
+      param[2]
+    ]);
+  }
+}
+
+function describesSlice(s, slice) {
+  if (Stdlib_Option.isSome(fieldForSlice(s, slice))) {
+    return true;
+  } else {
+    return Primitive_object.notequal(casesForSlice(s, slice), []);
+  }
+}
+
+function checkDoorBody(s, slice, body) {
+  let match = fieldForSlice(s, slice);
+  let match$1 = casesForSlice(s, slice);
+  if (match !== undefined) {
+    return checkBody(s, match, body);
+  }
+  if (match$1.length === 0) {
+    return {
+      TAG: "Error",
+      _0: `the API has no mutation of the inbound translation ` + slice
+    };
+  }
+  let names = match$1.map(param => param[0]).join(", ");
+  let fieldOf = $$case => Stdlib_Option.map(match$1.find(param => param[0] === $$case), param => param[1]);
+  let unknown = $$case => ({
+    TAG: "Error",
+    _0: slice + ` takes no "` + $$case + `": one of ` + names
+  });
+  if (body === null || Array.isArray(body)) {
+    return {
+      TAG: "Error",
+      _0: slice + `: the body must be an object`
+    };
+  }
+  switch (typeof body) {
+    case "string" :
+      let field = fieldOf(body);
+      if (field !== undefined) {
+        return checkBody(s, field, {});
+      } else {
+        return unknown(body);
+      }
+    case "object" :
+      let match$2 = body["TAG"];
+      if (typeof match$2 === "string") {
+        let field$1 = fieldOf(match$2);
+        if (field$1 !== undefined) {
+          return checkBody(s, field$1, Object.fromEntries(Object.entries(body).filter(param => param[0] !== "TAG")));
+        } else {
+          return unknown(match$2);
+        }
+      }
+      return {
+        TAG: "Error",
+        _0: slice + `: the body says which message it is in "TAG": one of ` + names
+      };
+    default:
+      return {
+        TAG: "Error",
+        _0: slice + `: the body must be an object`
+      };
+  }
+}
+
 export {
   typeRefFragment,
   introspectionQuery,
@@ -495,5 +585,8 @@ export {
   encodeOrThrow,
   checkBody,
   fieldForSlice,
+  casesForSlice,
+  describesSlice,
+  checkDoorBody,
 }
 /* No side effect */

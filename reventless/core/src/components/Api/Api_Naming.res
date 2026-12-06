@@ -56,6 +56,12 @@ let aggregateMutationField = (~plugin: string, ~aggregate: string, ~command: str
 
 let sliceMutationField = (~plugin: string, ~slice: string) => `${plugin}_${slice}`
 
+// One case of an inbound translation whose input is a variant. The slice stays in
+// the name, unlike a DCB command's: a case is usually named after the command it
+// becomes, and `${plugin}_${case}` is that command's own mutation.
+let inboundCaseMutationField = (~plugin: string, ~slice: string, ~case: string) =>
+  `${plugin}_${slice}_${case}`
+
 // DCB StateChangeSlice per-command mutation field. Unlike aggregates — where multiple
 // aggregates coexist under a plugin so the aggregate name must namespace the command —
 // a DCB slice's command constructor already names the operation, and callers/plans

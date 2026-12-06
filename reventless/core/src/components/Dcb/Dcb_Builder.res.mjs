@@ -511,25 +511,37 @@ function Make(DcbEventLogStorage) {
           Component$ReventlessCore.outputs(ots)
         ];
       }));
+      let byCommand = {};
+      stateChangeSlices.forEach(S => {
+        DcbTag$Reventless.extractAllVariantNames(S.Spec.commandSchema).forEach(command => {
+          if (Stdlib_Option.isNone(byCommand[command])) {
+            byCommand[command] = S.Spec.name;
+            return;
+          }
+        });
+      });
+      let sliceDeclaring = command => byCommand[command];
       let inboundTranslationSliceData = inboundTranslationSlices.map(ITS => {
-        let its = ITS.make(publishJsons, publishJsonsAndWait, componentRuntime[ITS.Spec.name], opts);
-        let fieldName = Api_Naming$ReventlessCore.sliceMutationField(name, ITS.Spec.name);
-        let exposed = InboundTranslationSlice_Callback$ReventlessCore.exposesMutation(ITS.Spec.externalInputSchema);
-        InboundTranslationSlice_Callback$ReventlessCore.checkReachable(name, ITS.Spec.name, exposed, Stdlib_Option.isSome(ITS.Spec.endpoint));
+        let its = ITS.make(publishJsons.apply(publish => (msgs => publish(InboundTranslationSlice_Callback$ReventlessCore.retargeted(msgs, sliceDeclaring)))), publishJsonsAndWait.apply(wait => Stdlib_Option.map(wait, wait => (msgs => wait(InboundTranslationSlice_Callback$ReventlessCore.retargeted(msgs, sliceDeclaring))))), componentRuntime[ITS.Spec.name], opts);
+        let externalInputSchema = ITS.Spec.externalInputSchema;
+        let doors = InboundTranslationSlice_Callback$ReventlessCore.exposesMutation(externalInputSchema) ? InboundTranslationSlice_Callback$ReventlessCore.mutationDoors(name, ITS.Spec.name, externalInputSchema) : [];
+        InboundTranslationSlice_Callback$ReventlessCore.checkReachable(name, ITS.Spec.name, Primitive_object.notequal(doors, []), Stdlib_Option.isSome(ITS.Spec.endpoint));
         let registerResolver = HooksConfig.hooks.inboundMutationResolverHook;
-        if (registerResolver !== undefined && exposed) {
-          registerResolver(fieldName, ITS.Spec.externalInputSchema, doorPermissionIn(pluginStructure, ITS.Spec.name, ITS.Spec.commandSchema, ITS.Spec.authorizationOf));
+        if (registerResolver !== undefined) {
+          let permission = doorPermissionIn(pluginStructure, ITS.Spec.name, ITS.Spec.commandSchema, ITS.Spec.authorizationOf);
+          doors.forEach(door => registerResolver(door.fieldName, door.schema, permission));
         }
         let bindReceive = HooksConfig.hooks.inboundMutationBindReceiveHook;
-        if (bindReceive !== undefined && exposed) {
-          Component$ReventlessCore.operations(its).apply(ops => bindReceive(fieldName, (input, caller) => ops.receive(input, caller, undefined)));
+        if (bindReceive !== undefined && Primitive_object.notequal(doors, [])) {
+          Component$ReventlessCore.operations(its).apply(ops => {
+            doors.forEach(door => bindReceive(door.fieldName, ($$arguments, caller) => ops.receive(InboundTranslationSlice_Callback$ReventlessCore.inputOf(door, $$arguments), caller, undefined)));
+          });
         }
         return [
           ITS.Spec.name,
-          fieldName,
+          doors,
           its,
-          ITS.Spec.externalInputSchema,
-          exposed
+          externalInputSchema
         ];
       });
       let inboundTranslationSlicesOutputs = Object.fromEntries(inboundTranslationSliceData.map(param => [
@@ -537,12 +549,12 @@ function Make(DcbEventLogStorage) {
         Component$ReventlessCore.outputs(param[2])
       ]));
       let inboundReceiversOutput = Pulumi.all(inboundTranslationSliceData.map(param => {
-        let fieldName = param[1];
-        return Component$ReventlessCore.operations(param[2]).apply(ops => [
-          fieldName,
-          ops.receive
-        ]);
-      })).apply(pairs => Object.fromEntries(pairs));
+        let doors = param[1];
+        return Component$ReventlessCore.operations(param[2]).apply(ops => doors.map(door => [
+          door.fieldName,
+          ($$arguments, caller, via) => ops.receive(InboundTranslationSlice_Callback$ReventlessCore.inputOf(door, $$arguments), caller, via)
+        ]));
+      })).apply(pairs => Object.fromEntries(pairs.flat()));
       let dcbHandlerBase = DcbCommandTopic.makeFilteringHandler(dcbCommandTopic);
       let byTag = {};
       stateChangeSlices.forEach(S => {
@@ -617,9 +629,9 @@ function Make(DcbEventLogStorage) {
       });
       let dcbResources = Object.values(stateChangeSlicesOutputs).flatMap(outputs => outputs.resources).concat(Object.values(inboundTranslationSlicesOutputs).flatMap(outputs => outputs.resources.concat(Stdlib_Option.mapOr(outputs.queryDb, [], db => db.resources))));
       let asyncDcbResources = Object.values(asyncStateChangeSlicesOutputs).flatMap(outputs => outputs.resources);
-      let exposedInbound = inboundTranslationSliceData.filter(param => param[4]);
-      let inboundFieldNames = exposedInbound.map(param => param[1]);
-      let inboundSchemas = exposedInbound.map(param => param[3]);
+      let inboundDoors = inboundTranslationSliceData.flatMap(param => param[1]);
+      let inboundFieldNames = inboundDoors.map(door => door.fieldName);
+      let inboundSchemas = inboundDoors.map(door => door.schema);
       let dcbMutationData = stateChangeSlices.flatMap(S => {
         let commandSchema = S.Spec.commandSchema;
         if (ApiNoApiHelpers$ReventlessCore.isNoApi(commandSchema)) {
@@ -690,13 +702,15 @@ function Make(DcbEventLogStorage) {
         };
       });
       let mutationEntriesFromInboundSlices = inboundTranslationSlices.filter(ITS => InboundTranslationSlice_Callback$ReventlessCore.exposesMutation(ITS.Spec.externalInputSchema)).map(ITS => {
-        let fieldName = Api_Naming$ReventlessCore.sliceMutationField(name, ITS.Spec.name);
+        let fieldNames = InboundTranslationSlice_Callback$ReventlessCore.mutationDoors(name, ITS.Spec.name, ITS.Spec.externalInputSchema).map(door => door.fieldName);
         let fieldPermissions = {};
         Stdlib_Option.forEach(doorPermissionIn(pluginStructure, ITS.Spec.name, ITS.Spec.commandSchema, ITS.Spec.authorizationOf), rule => {
-          fieldPermissions[fieldName] = rule;
+          fieldNames.forEach(fieldName => {
+            fieldPermissions[fieldName] = rule;
+          });
         });
         return {
-          fieldNames: [fieldName],
+          fieldNames: fieldNames,
           commandSchema: ITS.Spec.externalInputSchema,
           fieldPermissions: fieldPermissions,
           injectIdArg: false

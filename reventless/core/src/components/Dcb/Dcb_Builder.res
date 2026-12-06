@@ -921,72 +921,125 @@ module Make = (
         })
         ->Dict.fromArray
 
+      // The slice that declares a command, by constructor name.
+      let sliceDeclaring = {
+        let byCommand = Dict.make()
+        stateChangeSlices->Array.forEach((module(S: StateChangeSlice.T)) =>
+          S.Spec.commandSchema
+          ->Reventless.DcbTag.extractAllVariantNames
+          ->Array.forEach(command =>
+            if byCommand->Dict.get(command)->Option.isNone {
+              byCommand->Dict.set(command, S.Spec.name)
+            }
+          )
+        )
+        command => byCommand->Dict.get(command)
+      }
+
       // Create InboundTranslationSlices
       let inboundTranslationSliceData =
         inboundTranslationSlices->Array.map((module(ITS: InboundTranslationSlice.T)) => {
+          // Its commands may go to several slices: each is published as the slice's
+          // that declares it, which the one `targetName` cannot say for all of them.
+          let retarget = InboundTranslationSlice_Callback.retargeted(~sliceOf=sliceDeclaring, ...)
           let its = ITS.make(
-            ~publishJsons,
-            ~publishJsonsAndWait,
+            ~publishJsons=publishJsons->Pulumi.Output.apply(publish =>
+              msgs => publish(retarget(msgs))
+            ),
+            ~publishJsonsAndWait=publishJsonsAndWait->Pulumi.Output.apply(wait =>
+              wait->Option.map(wait => msgs => wait(retarget(msgs)))
+            ),
             ~runtime=?componentRuntime->Dict.get(ITS.Spec.name),
             ~opts,
           )
-          let fieldName = Api_Naming.sliceMutationField(~plugin=name, ~slice=ITS.Spec.name)
+          let externalInputSchema = ITS.Spec.externalInputSchema->S.castToUnknown
           // `@noApi` on `externalInput` withholds the mutation; the webhook is
           // then the only door, and a slice with neither could never be reached.
-          let exposed = InboundTranslationSlice_Callback.exposesMutation(
-            ITS.Spec.externalInputSchema->S.castToUnknown,
-          )
+          // An input that is a variant is offered as one mutation per case.
+          let doors = InboundTranslationSlice_Callback.exposesMutation(externalInputSchema)
+            ? InboundTranslationSlice_Callback.mutationDoors(
+                ~plugin=name,
+                ~slice=ITS.Spec.name,
+                externalInputSchema,
+              )
+            : []
           InboundTranslationSlice_Callback.checkReachable(
             ~plugin=name,
             ~slice=ITS.Spec.name,
-            ~mutation=exposed,
+            ~mutation=doors != [],
             ~webhook=ITS.Spec.endpoint->Option.isSome,
           )
 
           switch HooksConfig.hooks.inboundMutationResolverHook {
-          | Some(registerResolver) if exposed =>
-            registerResolver(
-              ~fieldName,
-              ~externalInputSchema=ITS.Spec.externalInputSchema->S.castToUnknown,
-              ~permission=?doorPermissionIn(
-                pluginStructure,
-                ~component=ITS.Spec.name,
-                ITS.Spec.commandSchema,
-                ITS.Spec.authorizationOf,
-              ),
+          | Some(registerResolver) =>
+            let permission = doorPermissionIn(
+              pluginStructure,
+              ~component=ITS.Spec.name,
+              ITS.Spec.commandSchema,
+              ITS.Spec.authorizationOf,
             )
-          | _ => ()
+            doors->Array.forEach(door =>
+              registerResolver(
+                ~fieldName=door.fieldName,
+                ~externalInputSchema=door.schema,
+                ~permission?,
+              )
+            )
+          | None => ()
           }
 
           switch HooksConfig.hooks.inboundMutationBindReceiveHook {
-          | Some(bindReceive) if exposed =>
+          | Some(bindReceive) if doors != [] =>
             let _ =
               its
               ->Component.operations
               ->Pulumi.Output.apply(ops =>
-                bindReceive(~fieldName, ~receive=(input, ~caller=?) => ops.receive(input, ~caller?))
+                doors->Array.forEach(
+                  door =>
+                    bindReceive(
+                      ~fieldName=door.fieldName,
+                      ~receive=(arguments, ~caller=?) =>
+                        ops.receive(
+                          door->InboundTranslationSlice_Callback.inputOf(arguments),
+                          ~caller?,
+                        ),
+                    ),
+                )
               )
           | _ => ()
           }
 
-          (ITS.Spec.name, fieldName, its, ITS.Spec.externalInputSchema->S.castToUnknown, exposed)
+          (ITS.Spec.name, doors, its, externalInputSchema)
         })
 
       let inboundTranslationSlicesOutputs =
         inboundTranslationSliceData
-        ->Array.map(((specName, _, its, _, _)) => (specName, its->Component.outputs))
+        ->Array.map(((specName, _, its, _)) => (specName, its->Component.outputs))
         ->Dict.fromArray
 
-      // Collect InboundTranslationSlice receive functions for composite handler routing
+      // Collect InboundTranslationSlice receive functions for composite handler routing,
+      // one per mutation: a case's puts its tag back on the arguments it is handed.
       let inboundReceiversOutput =
         inboundTranslationSliceData
-        ->Array.map(((_, fieldName, its, _, _)) =>
+        ->Array.map(((_, doors, its, _)) =>
           its
           ->Component.operations
-          ->Pulumi.Output.apply(ops => (fieldName, ops.receive))
+          ->Pulumi.Output.apply(ops =>
+            doors->Array.map(
+              door => (
+                door.fieldName,
+                (arguments, ~caller=?, ~door as via=?) =>
+                  ops.receive(
+                    door->InboundTranslationSlice_Callback.inputOf(arguments),
+                    ~caller?,
+                    ~door=?via,
+                  ),
+              ),
+            )
+          )
         )
         ->Pulumi.Output.all
-        ->Pulumi.Output.apply(pairs => pairs->Dict.fromArray)
+        ->Pulumi.Output.apply(pairs => pairs->Array.flat->Dict.fromArray)
 
       // Composite handler: SQS commands (StateChangeSlice) + direct invocations (InboundTranslation)
       // + AppSync direct invocations (CommandGenerator.payload format)
@@ -1134,10 +1187,9 @@ module Make = (
         ->Dict.valuesToArray
         ->Array.flatMap(outputs => outputs.resources)
 
-      let exposedInbound =
-        inboundTranslationSliceData->Array.filter(((_, _, _, _, exposed)) => exposed)
-      let inboundFieldNames = exposedInbound->Array.map(((_, fieldName, _, _, _)) => fieldName)
-      let inboundSchemas = exposedInbound->Array.map(((_, _, _, schema, _)) => schema)
+      let inboundDoors = inboundTranslationSliceData->Array.flatMap(((_, doors, _, _)) => doors)
+      let inboundFieldNames = inboundDoors->Array.map(door => door.fieldName)
+      let inboundSchemas = inboundDoors->Array.map(door => door.schema)
 
       // Collect DCB mutation field names + TAGs for AppSync resolver creation
       // (excludes @noApi slices — includes both sync and async)
@@ -1292,16 +1344,25 @@ module Make = (
           )
         )
         ->Array.map((module(ITS: InboundTranslationSlice.T)) => {
-          let fieldName = Api_Naming.sliceMutationField(~plugin=name, ~slice=ITS.Spec.name)
+          // One field per case of a variant input, each named for its case, which
+          // is how the schema generator finds the case a field's arguments are.
+          let fieldNames =
+            InboundTranslationSlice_Callback.mutationDoors(
+              ~plugin=name,
+              ~slice=ITS.Spec.name,
+              ITS.Spec.externalInputSchema->S.castToUnknown,
+            )->Array.map(door => door.fieldName)
           let fieldPermissions = Dict.make()
           doorPermissionIn(
             pluginStructure,
             ~component=ITS.Spec.name,
             ITS.Spec.commandSchema,
             ITS.Spec.authorizationOf,
-          )->Option.forEach(rule => fieldPermissions->Dict.set(fieldName, rule))
+          )->Option.forEach(rule =>
+            fieldNames->Array.forEach(fieldName => fieldPermissions->Dict.set(fieldName, rule))
+          )
           {
-            ReventlessInfra.Api.fieldNames: [fieldName],
+            ReventlessInfra.Api.fieldNames,
             commandSchema: ITS.Spec.externalInputSchema->S.castToUnknown,
             fieldPermissions,
             injectIdArg: false,

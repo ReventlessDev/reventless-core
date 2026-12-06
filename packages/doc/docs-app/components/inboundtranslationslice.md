@@ -97,7 +97,7 @@ when the spec declares no [webhook URL](#a-webhook-url), and `type role`, the pl
 |-------|------|-------------|
 | `externalInput` | `@schema type` | The external data format received from the outside world |
 | `command` | `@schema type` | The domain command produced by the anti-corruption layer |
-| `targetName` | `string` | Name of the aggregate or StateChangeSlice that receives the produced command |
+| `targetName` | `string` | Name of the aggregate or StateChangeSlice that receives the produced command. Where the commands go to [several slices](#one-slice-for-several-messages), the first of them |
 | `endpoint` | `option<endpointConfig<role>>` | The slice's [webhook URL](#a-webhook-url), if it has one |
 | `capabilityNeeds` | `array<CapabilityNeed.t>` | The platform capabilities `translate` reaches for; `[]` for a slice that only maps input. See [Reaching a capability](#reaching-a-capability) |
 
@@ -353,6 +353,54 @@ no `@noApi` — every declared slice gets its mutation.
 The field answers under the slice's `authorizationOf`, which defaults to
 `AllowAuthenticated` (see [Authorization](../authorization.md)). A caller that
 must reach it without signing in needs `AllowAnonymous` written on the spec.
+
+### One slice for several messages
+
+A device or a service often sends several kinds of message: a charger starts a
+session, reports its meter, ends the session. Each could have a slice and a URL of
+its own. One slice can take them all instead, when `externalInput` is a variant
+with a case per message and `command` has the command each becomes:
+
+```rescript
+// TakeFromCharger.res
+@@reventless.spec
+
+@schema
+type externalInput =
+  | StartSession({sessionId: SessionId.t, chargerId: ChargerId.t, meterReading: float})
+  | ReportMeterReading({sessionId: SessionId.t, meterReading: float})
+  | EndSession({sessionId: SessionId.t, meterReading: float})
+
+@schema
+type command =
+  | StartSession({sessionId: SessionId.t, chargerId: ChargerId.t, meterReading: float})
+  | ReportMeterReading({sessionId: SessionId.t, meterReading: float})
+  | EndSession({sessionId: SessionId.t, meterReading: float})
+
+let targetName = "StartSession"
+```
+
+`translate` switches on the case and returns that message's command.
+
+- **The webhook stays one URL**, with one secret. The body says which message it
+  is in `TAG`, beside that message's fields:
+  `{"TAG": "EndSession", "sessionId": "s-1", "meterReading": 12.5}`. A case that
+  holds nothing is posted as its name alone, `"Heartbeat"`. A body of no case is
+  refused like any body that does not parse.
+- **There is one mutation per case**, named `<Plugin>_<Slice>_<Case>`
+  (`Charging_TakeFromCharger_EndSession`), its arguments that case's fields. GraphQL
+  has no input that is one of several shapes, and this way a caller sending one
+  message is held to that message's required fields. The slice stays in the name
+  because a case is usually named after its command, and `<Plugin>_<Case>` is that
+  command's own mutation.
+- **Each command is published as its own slice's.** `targetName` names one target;
+  a command a StateChangeSlice of the plugin declares is sent as that slice's,
+  whichever `targetName` says.
+- **One rule opens every door of the slice**, as for a record: a caller who may
+  send any of its commands passes, and each command is then checked against its own.
+- **A field marked sensitive in any case** is withheld from the audit row.
+
+A slice whose input is a record is unchanged: one mutation, `<Plugin>_<Slice>`.
 
 ### A webhook URL
 

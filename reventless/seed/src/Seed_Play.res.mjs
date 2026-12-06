@@ -1170,34 +1170,33 @@ function dataSet(path, nameOpt) {
             let slice = step.slice;
             let match = Seed_Doors$ReventlessSeed.find(doors.contents, slice);
             if (match !== undefined) {
-              let field$1 = Seed_Commands$ReventlessSeed.fieldForSlice(read, slice);
-              if (field$1 !== undefined) {
-                let message$1 = Seed_Commands$ReventlessSeed.checkBody(read, field$1, fill(step.body, [
-                  [
-                    "run",
-                    run
-                  ],
-                  [
-                    "rep",
-                    "1"
-                  ],
-                  [
-                    "now",
-                    "2026-01-01T00:00:00.000Z"
-                  ]
-                ]));
-                if (message$1.TAG === "Ok") {
-                  return;
-                }
+              if (!Seed_Commands$ReventlessSeed.describesSlice(read, slice)) {
                 throw {
                   RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
-                  _1: path + `: ` + stepName(file$1, i) + `: ` + message$1._0,
+                  _1: path + `: the API has no mutation of the inbound translation ` + slice,
                   Error: new Error()
                 };
               }
+              let message$1 = Seed_Commands$ReventlessSeed.checkDoorBody(read, slice, fill(step.body, [
+                [
+                  "run",
+                  run
+                ],
+                [
+                  "rep",
+                  "1"
+                ],
+                [
+                  "now",
+                  "2026-01-01T00:00:00.000Z"
+                ]
+              ]));
+              if (message$1.TAG === "Ok") {
+                return;
+              }
               throw {
                 RE_EXN_ID: Seed_Types$ReventlessSeed.Failed,
-                _1: path + `: the API has no mutation of the inbound translation ` + slice,
+                _1: path + `: ` + stepName(file$1, i) + `: ` + message$1._0,
                 Error: new Error()
               };
             }

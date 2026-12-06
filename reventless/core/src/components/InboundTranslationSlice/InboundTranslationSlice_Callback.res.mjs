@@ -3,6 +3,7 @@
 import * as Sury from "sury";
 import * as Uuid from "uuid";
 import * as Effect from "@reventlessdev/rescript-effect/src/Effect.res.mjs";
+import * as Belt_Array from "@rescript/runtime/lib/es6/Belt_Array.js";
 import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.js";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
@@ -18,9 +19,11 @@ import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/U
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
+import * as Api_Naming$ReventlessCore from "../Api/Api_Naming.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as CommandSent$ReventlessCore from "../../CommandSent.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
+import * as SchemaWalker$ReventlessCore from "../../plugin/component/SchemaWalker.res.mjs";
 import * as ApiNoApiHelpers$ReventlessCore from "../Api/ApiNoApiHelpers.res.mjs";
 import * as CommandTopic_Helpers$ReventlessCore from "../CommandTopic/CommandTopic_Helpers.res.mjs";
 import * as InboundTranslationSlice$ReventlessInfra from "@reventlessdev/reventless-infra/src/components/InboundTranslationSlice.res.mjs";
@@ -120,6 +123,94 @@ function checkReachable(plugin, slice, mutation, webhook) {
   }
 }
 
+function caseOf(member) {
+  switch (member.type) {
+    case "string" :
+      let name = member.const;
+      if (name !== undefined) {
+        return name;
+      } else {
+        return;
+      }
+    case "object" :
+      return SchemaWalker$ReventlessCore.tagConstOf(member.properties);
+    default:
+      return;
+  }
+}
+
+function mutationDoors(plugin, slice, externalInputSchema) {
+  let whole = Api_Naming$ReventlessCore.sliceMutationField(plugin, slice);
+  if (externalInputSchema.type !== "anyOf") {
+    return [{
+        fieldName: whole,
+        schema: externalInputSchema,
+        case: caseOf(externalInputSchema)
+      }];
+  }
+  let excluded = ApiNoApiHelpers$ReventlessCore.excludedByMembers(externalInputSchema);
+  return Stdlib_Array.filterMap(externalInputSchema.anyOf, member => Stdlib_Option.map(Stdlib_Option.filter(caseOf(member), $$case => !excluded.includes($$case)), $$case => ({
+    fieldName: Api_Naming$ReventlessCore.inboundCaseMutationField(plugin, slice, $$case),
+    schema: member,
+    case: $$case
+  })));
+}
+
+function inputOf(door, $$arguments) {
+  let match = door.case;
+  let match$1 = door.schema;
+  if (match === undefined) {
+    return $$arguments;
+  }
+  if (match$1.type === "string") {
+    return match;
+  }
+  if (typeof $$arguments === "object" && $$arguments !== null && !Array.isArray($$arguments)) {
+    return Object.fromEntries([[
+        "TAG",
+        match
+      ]].concat(Object.entries($$arguments)));
+  }
+  return Object.fromEntries([[
+      "TAG",
+      match
+    ]]);
+}
+
+function retargeted(msgs, sliceOf) {
+  return msgs.map(msg => {
+    let service = sliceOf(Message$Reventless.variantNameOfJson(msg.commandJson));
+    if (service === undefined) {
+      return msg;
+    }
+    if (service === msg.meta.service) {
+      return msg;
+    }
+    let newrecord = {...msg};
+    let newrecord$1 = {...msg.meta};
+    newrecord$1.service = service;
+    newrecord.meta = newrecord$1;
+    return newrecord;
+  });
+}
+
+function sensitiveFields(externalInputSchema) {
+  if (externalInputSchema.type === "anyOf") {
+    return Stdlib_Array.reduce(externalInputSchema.anyOf.flatMap(Sensitive$Reventless.fieldNames), [], (acc, name) => {
+      if (acc.includes(name)) {
+        return acc;
+      } else {
+        return Belt_Array.concatMany([
+          acc,
+          [name]
+        ]);
+      }
+    });
+  } else {
+    return Sensitive$Reventless.fieldNames(externalInputSchema);
+  }
+}
+
 let withheld = "[withheld]";
 
 function redactInput(inputJson, sensitive) {
@@ -152,7 +243,7 @@ function redactBody(body, sensitive) {
 function Make(Spec) {
   return Translation => {
     let auditLog = {};
-    let sensitive = Sensitive$Reventless.fieldNames(Spec.externalInputSchema);
+    let sensitive = sensitiveFields(Spec.externalInputSchema);
     let makeMeta = () => Message$ReventlessCore.generateMeta(Spec.targetName, undefined, undefined, undefined, undefined, undefined, undefined);
     let messageOf = (exn, fallback) => Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), fallback);
     let failWith = (requestId, input, door, caller, errorCode, cause, error) => {
@@ -329,6 +420,11 @@ export {
   doorCaller,
   exposesMutation,
   checkReachable,
+  caseOf,
+  mutationDoors,
+  inputOf,
+  retargeted,
+  sensitiveFields,
   withheld,
   redactInput,
   redactBody,

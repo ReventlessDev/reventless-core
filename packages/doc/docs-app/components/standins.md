@@ -48,6 +48,12 @@ let charger = Standin.Thing.make({
 })
 ```
 
+A send names the inbound translation and gives the body its door is posted. For a
+translation that takes [several messages](./inboundtranslationslice.md#one-slice-for-several-messages)
+the body says which one in `TAG`: `{slice: "TakeFromCharger", body: {"TAG":
+"EndSession", ...}}`. Before posting, the runtime checks the body against the
+mutation of that case, as it checks a record's against the slice's one mutation.
+
 - **A send** names the inbound translation and carries the body its door takes. Before it is
   posted, the body is checked against the API's own description, so a misspelled field is named
   rather than refused at the door.

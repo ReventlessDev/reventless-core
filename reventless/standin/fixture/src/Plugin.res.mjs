@@ -9,6 +9,7 @@ import * as LimitPower$ChargingPlugin from "./Charger/StateChange/LimitPower.res
 import * as MeterCharger$ChargingPlugin from "./Metering/InboundTranslation/MeterCharger.res.mjs";
 import * as RecordReading$ChargingPlugin from "./Metering/StateChange/RecordReading.res.mjs";
 import * as RegisterCharger$ChargingPlugin from "./Charger/StateChange/RegisterCharger.res.mjs";
+import * as TakeFromCharger$ChargingPlugin from "./Charger/InboundTranslation/TakeFromCharger.res.mjs";
 import * as TellChargerPower$ChargingPlugin from "./Charger/OutboundTranslation/TellChargerPower.res.mjs";
 import * as Chargers_Projection$ChargingPlugin from "./Charger/StateView/Chargers_Projection.res.mjs";
 import * as LimitPower_Decision$ChargingPlugin from "./Charger/StateChange/LimitPower_Decision.res.mjs";
@@ -16,6 +17,7 @@ import * as Sessions_Projection$ChargingPlugin from "./Metering/StateView/Sessio
 import * as RecordReading_Decision$ChargingPlugin from "./Metering/StateChange/RecordReading_Decision.res.mjs";
 import * as MeterCharger_Translation$ChargingPlugin from "./Metering/InboundTranslation/MeterCharger_Translation.res.mjs";
 import * as RegisterCharger_Decision$ChargingPlugin from "./Charger/StateChange/RegisterCharger_Decision.res.mjs";
+import * as TakeFromCharger_Translation$ChargingPlugin from "./Charger/InboundTranslation/TakeFromCharger_Translation.res.mjs";
 import * as TellChargerPower_Translation$ChargingPlugin from "./Charger/OutboundTranslation/TellChargerPower_Translation.res.mjs";
 
 let dcbSliceSchemas = [
@@ -160,6 +162,20 @@ function Make(Platform) {
     translate: MeterCharger_Translation$ChargingPlugin.translate,
     moduleUrl: MeterCharger_Translation$ChargingPlugin.moduleUrl
   });
+  let TakeFromChargerSlice = Platform.InboundTranslationSlice.Make({
+    name: TakeFromCharger$ChargingPlugin.name,
+    moduleUrl: TakeFromCharger$ChargingPlugin.moduleUrl,
+    externalInputSchema: TakeFromCharger$ChargingPlugin.externalInputSchema,
+    commandSchema: TakeFromCharger$ChargingPlugin.commandSchema,
+    targetName: TakeFromCharger$ChargingPlugin.targetName,
+    externalSystem: TakeFromCharger$ChargingPlugin.externalSystem,
+    authorizationOf: TakeFromCharger$ChargingPlugin.authorizationOf,
+    endpoint: TakeFromCharger$ChargingPlugin.endpoint,
+    capabilityNeeds: TakeFromCharger$ChargingPlugin.capabilityNeeds
+  })({
+    translate: TakeFromCharger_Translation$ChargingPlugin.translate,
+    moduleUrl: TakeFromCharger_Translation$ChargingPlugin.moduleUrl
+  });
   let pluginStructure = Platform.Plugin.makePluginDefinition("Charging", undefined, undefined, [
     ChargersSlice,
     SessionsSlice
@@ -167,7 +183,10 @@ function Make(Platform) {
     LimitPowerSlice,
     RecordReadingSlice,
     RegisterChargerSlice
-  ], undefined, [TellChargerPowerSlice], [MeterChargerSlice], undefined, undefined, Object.fromEntries([
+  ], undefined, [TellChargerPowerSlice], [
+    MeterChargerSlice,
+    TakeFromChargerSlice
+  ], undefined, undefined, Object.fromEntries([
     [
       "Chargers",
       "Charger"
@@ -193,6 +212,10 @@ function Make(Platform) {
       "Metering"
     ],
     [
+      "TakeFromCharger",
+      "Charger"
+    ],
+    [
       "TellChargerPower",
       "Charger"
     ]
@@ -204,7 +227,10 @@ function Make(Platform) {
   ], [
     ChargersSlice,
     SessionsSlice
-  ], undefined, [TellChargerPowerSlice], [MeterChargerSlice], undefined, undefined, Stdlib_Option.map(process.env.CHARGING_UI_BUNDLE_URL, url => Platform.Plugin.makeAutoUIManifest(url, "Charging", pluginStructure, ["platform-summary"], ["resource-detail"])), pluginStructure, undefined);
+  ], undefined, [TellChargerPowerSlice], [
+    MeterChargerSlice,
+    TakeFromChargerSlice
+  ], undefined, undefined, Stdlib_Option.map(process.env.CHARGING_UI_BUNDLE_URL, url => Platform.Plugin.makeAutoUIManifest(url, "Charging", pluginStructure, ["platform-summary"], ["resource-detail"])), pluginStructure, undefined);
   return {
     LimitPowerSlice: LimitPowerSlice,
     RecordReadingSlice: RecordReadingSlice,
@@ -213,6 +239,7 @@ function Make(Platform) {
     SessionsSlice: SessionsSlice,
     TellChargerPowerSlice: TellChargerPowerSlice,
     MeterChargerSlice: MeterChargerSlice,
+    TakeFromChargerSlice: TakeFromChargerSlice,
     pluginStructure: pluginStructure,
     make: make
   };

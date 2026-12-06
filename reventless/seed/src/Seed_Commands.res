@@ -232,3 +232,66 @@ let fieldForSlice = (s: t, ~slice: string): option<string> =>
   | [field] => Some(field)
   | _ => None
   }
+
+/** The cases of the inbound translation named `slice` whose input is a variant,
+    each with its mutation `<Plugin>_<slice>_<Case>`. None for an input that is a
+    record, and when several plugins have such a slice. */
+let casesForSlice = (s: t, ~slice: string): array<(string, string)> => {
+  let found =
+    s.mutations
+    ->Dict.keysToArray
+    ->Array.filterMap(field =>
+      switch field->String.split(`_${slice}_`) {
+      | [plugin, case] if plugin != "" && case != "" && !(case->String.includes("_")) =>
+        Some((plugin, case, field))
+      | _ => None
+      }
+    )
+  switch found->Array.map(((plugin, _, _)) => plugin)->Set.fromArray->Set.size {
+  | 1 => found->Array.map(((_, case, field)) => (case, field))
+  | _ => []
+  }
+}
+
+/** Whether the API describes what the door of `slice` takes: its one mutation, or
+    one per case. */
+let describesSlice = (s: t, ~slice: string): bool =>
+  fieldForSlice(s, ~slice)->Option.isSome || casesForSlice(s, ~slice) != []
+
+/**
+ * Whether `body` is what the door of the inbound translation `slice` takes. A
+ * translation whose input is a variant has a mutation per case: its body names
+ * its case in `TAG`, beside that case's fields, or is the case's name alone where
+ * the case holds nothing, and is checked by that case's mutation.
+ */
+let checkDoorBody = (s: t, ~slice: string, body: JSON.t): result<unit, string> =>
+  switch (fieldForSlice(s, ~slice), casesForSlice(s, ~slice)) {
+  | (Some(field), _) => checkBody(s, ~field, body)
+  | (None, []) => Error(`the API has no mutation of the inbound translation ${slice}`)
+  | (None, cases) =>
+    let names = cases->Array.map(((case, _)) => case)->Array.join(", ")
+    let fieldOf = case => cases->Array.find(((c, _)) => c == case)->Option.map(((_, f)) => f)
+    let unknown = case => Error(`${slice} takes no "${case}": one of ${names}`)
+    switch body {
+    | String(case) =>
+      switch fieldOf(case) {
+      | Some(field) => checkBody(s, ~field, JSON.Object(Dict.make()))
+      | None => unknown(case)
+      }
+    | Object(fields) =>
+      switch fields->Dict.get("TAG") {
+      | Some(String(case)) =>
+        switch fieldOf(case) {
+        | Some(field) =>
+          checkBody(
+            s,
+            ~field,
+            JSON.Object(fields->Dict.toArray->Array.filter(((k, _)) => k != "TAG")->Dict.fromArray),
+          )
+        | None => unknown(case)
+        }
+      | _ => Error(`${slice}: the body says which message it is in "TAG": one of ${names}`)
+      }
+    | _ => Error(`${slice}: the body must be an object`)
+    }
+  }

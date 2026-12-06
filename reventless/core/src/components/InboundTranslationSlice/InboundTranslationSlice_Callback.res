@@ -108,6 +108,90 @@ let checkReachable = (~plugin: string, ~slice: string, ~mutation: bool, ~webhook
     )
   }
 
+/**
+One mutation of a slice. A slice whose `externalInput` is a record has one, named
+after the slice, its arguments the record's fields. One whose input is a variant
+has one per case, `<Plugin>_<Slice>_<Case>`, its arguments that case's fields:
+GraphQL has no input that is one of several shapes, and a caller sending one
+message should be held to that message's required fields. The webhook door stays
+one URL either way, its body saying which case it is.
+*/
+type mutationDoor = {
+  fieldName: string,
+  /** What the field's arguments are read from: the input, or one case of it. */
+  schema: S.t<unknown>,
+  /** The case this field sends, where the input is a variant. */
+  case?: string,
+}
+
+let caseOf = (member: S.t<unknown>): option<string> =>
+  switch member {
+  | Object({properties}) => SchemaWalker.tagConstOf(properties)
+  | String({const: ?Some(name)}) => Some(name)
+  | _ => None
+  }
+
+/** The mutations a slice's input is offered as, a case marked `@noApi` left out. */
+let mutationDoors = (~plugin: string, ~slice: string, externalInputSchema: S.t<unknown>): array<
+  mutationDoor,
+> => {
+  let whole = Api_Naming.sliceMutationField(~plugin, ~slice)
+  switch externalInputSchema {
+  | AnyOf({anyOf}) =>
+    let excluded = ApiNoApiHelpers.excludedByMembers(externalInputSchema)
+    anyOf->Array.filterMap(member =>
+      member
+      ->caseOf
+      ->Option.filter(case => !(excluded->Array.includes(case)))
+      ->Option.map(case => {
+        fieldName: Api_Naming.inboundCaseMutationField(~plugin, ~slice, ~case),
+        schema: member,
+        case,
+      })
+    )
+  // A variant of one case is an object with a tag: one field, which still names its case.
+  | _ => [{fieldName: whole, schema: externalInputSchema, case: ?caseOf(externalInputSchema)}]
+  }
+}
+
+/** A mutation's arguments as the input its slice parses: the case's tag put back,
+    which the field's name carried. A case that holds nothing is its name alone. */
+let inputOf = (door: mutationDoor, arguments: JSON.t): JSON.t =>
+  switch (door.case, door.schema, arguments) {
+  | (Some(case), String(_), _) => JSON.String(case)
+  | (Some(case), _, Object(fields)) =>
+    JSON.Object(Dict.fromArray(Array.concat([("TAG", JSON.String(case))], fields->Dict.toArray)))
+  | (Some(case), _, _) => JSON.Object(Dict.fromArray([("TAG", JSON.String(case))]))
+  | (None, _, _) => arguments
+  }
+
+/**
+Each command published as its own slice's. A translation's commands may go to
+several slices, and the one `targetName` its spec names can stand for only one of
+them; `sliceOf` answers the slice that declares a command, and a command none
+declares (an aggregate's) keeps the service it was given.
+*/
+let retargeted = (
+  msgs: array<Reventless.Message.commandJson>,
+  ~sliceOf: string => option<string>,
+): array<Reventless.Message.commandJson> =>
+  msgs->Array.map(msg =>
+    switch msg.commandJson->Reventless.Message.variantNameOfJson->sliceOf {
+    | Some(service) if service != msg.meta.service => {...msg, meta: {...msg.meta, service}}
+    | _ => msg
+    }
+  )
+
+/** The fields an input marks `@sensitive`, in any of its cases. */
+let sensitiveFields = (externalInputSchema: S.t<unknown>): array<string> =>
+  switch externalInputSchema {
+  | AnyOf({anyOf}) =>
+    anyOf
+    ->Array.flatMap(Reventless.Sensitive.fieldNames)
+    ->Array.reduce([], (acc, name) => acc->Array.includes(name) ? acc : [...acc, name])
+  | schema => Reventless.Sensitive.fieldNames(schema)
+  }
+
 /** What an audit row holds in place of a sensitive value. */
 let withheld = JSON.String("[withheld]")
 
@@ -185,7 +269,7 @@ module Make = (
 
   let auditLog: Dict.t<auditRow> = Dict.make()
 
-  let sensitive = Reventless.Sensitive.fieldNames(Spec.externalInputSchema->S.castToUnknown)
+  let sensitive = sensitiveFields(Spec.externalInputSchema->S.castToUnknown)
 
   let now = () => Date.make()->Date.toISOString
 

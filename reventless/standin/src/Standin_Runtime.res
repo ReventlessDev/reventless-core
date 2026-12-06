@@ -154,7 +154,7 @@ let load = (r: t): unit =>
 let check = (r: t, ~slices: array<string>): result<unit, string> =>
   switch slices->Array.find(slice =>
     r.doors->Standin_Doors.find(~slice)->Option.isNone ||
-      r.commands->Seed.Commands.fieldForSlice(~slice)->Option.isNone
+      !(r.commands->Seed.Commands.describesSlice(~slice))
   ) {
   | Some(slice) =>
     Error(`no door, or no mutation to check its body by, for the inbound translation ${slice}`)
@@ -167,12 +167,9 @@ let check = (r: t, ~slices: array<string>): result<unit, string> =>
 let send = (r: t, ~collect: sent => unit=_ => ()): Standin_Kind.sendTo =>
   (~kind, ~id, send) => {
     let work = async () =>
-      switch (
-        r.doors->Standin_Doors.find(~slice=send.slice),
-        r.commands->Seed.Commands.fieldForSlice(~slice=send.slice),
-      ) {
-      | (Some(door), Some(field)) =>
-        switch r.commands->Seed.Commands.checkBody(~field, send.body) {
+      switch r.doors->Standin_Doors.find(~slice=send.slice) {
+      | Some(door) if r.commands->Seed.Commands.describesSlice(~slice=send.slice) =>
+        switch r.commands->Seed.Commands.checkDoorBody(~slice=send.slice, send.body) {
         | Error(why) =>
           Console.error(`[Standin] ${kind} ${id}: not sent — ${why}`)
           Error(`not sent: ${why}`)

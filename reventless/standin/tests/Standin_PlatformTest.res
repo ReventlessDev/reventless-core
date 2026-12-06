@@ -198,4 +198,53 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
     },
     120_000,
   )
+
+  testPromiseWithTimeout(
+    "a door of several messages takes each through one URL, and each as a mutation of its own",
+    async () => {
+      let p = it(off)
+      let client = await FixturePlatform.admin(p)
+      let commands = await client->Seed.Commands.fetch
+      expect(commands->Seed.Commands.casesForSlice(~slice="TakeFromCharger"))->toEqual([
+        ("Joined", "Charging_TakeFromCharger_Joined"),
+        ("Reading", "Charging_TakeFromCharger_Reading"),
+      ])
+      let door = switch Seed.Doors.fromRegistryEntry(~path=p.entry) {
+      | Ok(platform) => platform.doors->Seed.Doors.find(~slice="TakeFromCharger")->Option.getOrThrow
+      | Error(why) => failwith(why)
+      }
+      let post = async body => {
+        let answer = await door->Seed.Doors.post(~body, ~nowSeconds=Date.now() /. 1000.)
+        answer.status
+      }
+      let joined = `{"TAG": "Joined", "chargerId": "bay-7", "name": "bay-7", "maxPowerKw": 11}`
+      // The second is the register decision's own refusal: the message reached it.
+      expect((await post(joined), await post(joined), await post(`{"TAG": "Reboot"}`)))->toEqual((
+        200,
+        422,
+        422,
+      ))
+      let before = await client->Seed.Client.countNodes(~field="Charging_Sessions")
+      let _ = await client->Seed.Client.send(
+        Seed.mutation(
+          "Charging_TakeFromCharger_Reading",
+          [
+            ("readingId", String("bay-7-r1")),
+            ("chargerId", String("bay-7")),
+            ("sessionId", String("bay-7-s1")),
+            ("energyWh", Float(2.)),
+            ("powerW", Float(7000.)),
+            ("at", String("2026-01-01T00:00:00.000Z")),
+          ],
+        ),
+      )
+      await waitFor(
+        async () =>
+          (await client->Seed.Client.countNodes(~field="Charging_Sessions")) == before + 1,
+        ~until=Date.now() +. 30_000.,
+        ~what="the reading sent as a mutation to be recorded",
+      )
+    },
+    120_000,
+  )
 })

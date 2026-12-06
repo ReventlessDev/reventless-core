@@ -22,6 +22,10 @@ module TellChargerPower = ReventlessGwt.Flow_GWT.OutboundStep(
 
 // Ways in
 module MeterCharger = ReventlessGwt.Flow_GWT.InboundStep(MeterCharger, MeterCharger_Translation)
+module TakeFromCharger = ReventlessGwt.Flow_GWT.InboundStep(
+  TakeFromCharger,
+  TakeFromCharger_Translation,
+)
 
 // What reacts and what decides, for `thenNothingElseReacts` and `whenSettled`.
 let parts: ReventlessGwt.Flow_GWT.parts = {

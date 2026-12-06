@@ -56,7 +56,10 @@ module type Spec = {
   let name: string
   let moduleUrl: string
 
-  /** The external input type received from the outside world. Must carry `@schema`. */
+  /** The external input type received from the outside world. Must carry `@schema`.
+      A record is one message. A variant is several, a case each: the webhook's
+      body says which in `TAG`, and each case is a mutation of its own,
+      `<Plugin>_<Slice>_<Case>`. */
   @schema
   type externalInput
 
@@ -64,7 +67,9 @@ module type Spec = {
   @schema
   type command
 
-  /** Name of the aggregate or StateChangeSlice that receives the produced command. */
+  /** Name of the aggregate or StateChangeSlice that receives the produced command.
+      Where the commands go to several slices, the first of them: each command is
+      published as the slice's that declares it. */
   let targetName: string
 
   /** The foreign system this slice receives from (e.g. `"SupplierFeed"`), drawn as a

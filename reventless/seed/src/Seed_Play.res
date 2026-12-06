@@ -720,17 +720,15 @@ let dataSet = (~path: string, ~name="file"): Seed_DataSet.t => {
               ),
             )
           | Some(_) =>
-            switch read->Seed_Commands.fieldForSlice(~slice) {
-            | None =>
+            if !(read->Seed_Commands.describesSlice(~slice)) {
               throw(Failed(`${path}: the API has no mutation of the inbound translation ${slice}`))
-            | Some(field) =>
-              switch read->Seed_Commands.checkBody(
-                ~field,
-                fill(body, ~vars=[("run", run), ("rep", "1"), ("now", "2026-01-01T00:00:00.000Z")]),
-              ) {
-              | Error(message) => throw(Failed(`${path}: ${stepName(file, i)}: ${message}`))
-              | Ok() => ()
-              }
+            }
+            switch read->Seed_Commands.checkDoorBody(
+              ~slice,
+              fill(body, ~vars=[("run", run), ("rep", "1"), ("now", "2026-01-01T00:00:00.000Z")]),
+            ) {
+            | Error(message) => throw(Failed(`${path}: ${stepName(file, i)}: ${message}`))
+            | Ok() => ()
             }
           }
         | WaitFor(_) | Read(_) => ()
