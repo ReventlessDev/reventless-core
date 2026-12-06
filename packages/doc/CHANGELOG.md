@@ -718,6 +718,9 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-06
+- docs(guide): the value types' words page compiles again ([90382b7](https://github.com/ReventlessDev/reventless-core/commit/90382b78d3d1df173e692f90777b43194b32aa18))
+- feat(spec): money takes a percent and splits by ratio, each with its rounding said ([d168c56](https://github.com/ReventlessDev/reventless-core/commit/d168c5688934d9024a19e9c0dca0dddfbcc347d3))
 ### 2026-12-03
 - feat(registration): the package ships an invitation door ([7815182](https://github.com/ReventlessDev/reventless-core/commit/78151829a096798082c13790ad8fdbc7f5a03557))
 ### 2026-12-02
