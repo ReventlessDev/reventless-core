@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.50 (2026-12-06)
+
+### Features
+
+* **seed:** a play step keeps values its view shows, to pass them on ([6f0ccc0](https://github.com/ReventlessDev/reventless-core/commit/6f0ccc0ccfe4bf3179d4da64c88a95aa631858f0))
+
+
 # 1.0.0-alpha.49 (2026-12-06)
 
 ### Features

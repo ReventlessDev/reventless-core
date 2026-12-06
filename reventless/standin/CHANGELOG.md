@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.13 (2026-12-06)
+
+### Features
+
+* **standin:** timers and sessions are switched apart, sessions start switched off, and each twin keeps its last send ([fc66609](https://github.com/ReventlessDev/reventless-core/commit/fc666099707277a73cac235d0b8943fd0576d5a1))
+
+
 # 1.0.0-alpha.12 (2026-12-06)
 
 ### Features
