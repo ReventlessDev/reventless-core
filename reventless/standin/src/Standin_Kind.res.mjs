@@ -319,11 +319,11 @@ function settingsOf(json, base, unitMsOpt) {
   return Stdlib_Result.map(checkSettings(s), () => s);
 }
 
-let calm = {
-  silence: 0.002,
-  repeats: 0.01,
-  late: 0.01,
-  drift: 0.05
+let exact = {
+  silence: 0,
+  repeats: 0,
+  late: 0,
+  drift: 0
 };
 
 function hash(text) {
@@ -347,24 +347,30 @@ function drifted(now, driftMs) {
 }
 
 function phaseJson(p) {
-  return Object.fromEntries([
+  return Object.fromEntries(Belt_Array.concatMany([
     [
-      "on",
-      p.on
+      [
+        "on",
+        p.on
+      ],
+      [
+        "leftMs",
+        p.leftMs
+      ],
+      [
+        "due",
+        p.due
+      ],
+      [
+        "holds",
+        p.holds.map(prim => prim)
+      ]
     ],
-    [
-      "leftMs",
-      p.leftMs
-    ],
-    [
-      "due",
-      p.due
-    ],
-    [
-      "holds",
-      p.holds.map(prim => prim)
-    ]
-  ]);
+    Primitive_object.equal(p.byHand, true) ? [[
+          "byHand",
+          true
+        ]] : []
+  ]));
 }
 
 function phaseOfJson(json) {
@@ -394,7 +400,8 @@ function phaseOfJson(json) {
     on: match,
     leftMs: match$1,
     due: Primitive_object.equal(json["due"], true),
-    holds: tmp
+    holds: tmp,
+    byHand: Primitive_object.equal(json["byHand"], true) ? true : undefined
   };
 }
 
@@ -480,7 +487,7 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
   };
   let restored = {};
   let rates = {
-    contents: calm
+    contents: exact
   };
   let deliver = (twin, id, sends, sendTo) => {
     let next = twin.queue.then(async () => {
@@ -507,7 +514,8 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
     twin.queue = Stdlib_Promise.$$catch(next.then(param => {}), param => Promise.resolve());
     return next;
   };
-  let sendBegin = (twin, id, o, fields, now, sendTo) => {
+  let sendBegin = (twin, id, o, fields, now, byHandOpt, sendTo) => {
+    let byHand = byHandOpt !== undefined ? byHandOpt : false;
     let why = o.begins.build(id, twin.state, fields, drifted(now, twin.driftMs));
     if (why.TAG !== "Ok") {
       return {
@@ -520,7 +528,8 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
     let holds = holdsOf(o, fields);
     p.on = true;
     p.due = false;
-    p.leftMs = between(twin.chance, setFor(o).lasts);
+    p.byHand = byHand ? true : undefined;
+    p.leftMs = byHand ? 0 : between(twin.chance, setFor(o).lasts);
     p.holds = holds;
     return {
       TAG: "Ok",
@@ -543,6 +552,9 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
   let step = (id, twin, o, elapsedMs, now, clock, drawn, sendTo) => {
     let s = setFor(o);
     let p = phaseOf(twin, o);
+    if (p.on && Primitive_object.equal(p.byHand, true)) {
+      return;
+    }
     p.leftMs = p.leftMs - elapsedMs;
     if (p.leftMs > 0) {
       return;
@@ -584,7 +596,7 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
         pool[Seed_Random$ReventlessSeed.int(twin.chance, 0, pool.length - 1 | 0)]
       ];
     }));
-    let sent = sendBegin(twin, id, o, fields, now, sendTo);
+    let sent = sendBegin(twin, id, o, fields, now, undefined, sendTo);
     if (sent.TAG === "Ok") {
       return sent._0;
     }
@@ -754,7 +766,7 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
       }
       let o = occasions.find(o => o.begins.name === message);
       if (o !== undefined) {
-        let why = sendBegin(match, id, o, fields, now, sendTo);
+        let why = sendBegin(match, id, o, fields, now, true, sendTo);
         if (why.TAG !== "Ok") {
           return {
             TAG: "Error",
@@ -870,6 +882,10 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
                       Math.max(0, p.leftMs) / 1000
                     ]
                   ],
+                  p.on && Primitive_object.equal(p.byHand, true) ? [[
+                        "byHand",
+                        true
+                      ]] : [],
                   Stdlib_Option.mapOr(p.refused, [], why => [[
                       "refused",
                       why
@@ -1181,11 +1197,11 @@ function service(def) {
 
 let minutesOfDay = 1440;
 
-let exact = {
-  silence: 0,
-  repeats: 0,
-  late: 0,
-  drift: 0
+let calm = {
+  silence: 0.002,
+  repeats: 0.01,
+  late: 0.01,
+  drift: 0.05
 };
 
 export {

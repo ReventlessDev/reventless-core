@@ -394,8 +394,17 @@ describe("Standin.Kind occasions:", () => {
     async () => {
       let kind = make()
       let _ = kind.sync(~seed=3, at([("s1", 1)]))
-      let fields = Dict.fromArray([("token", JSON.Encode.string("AMP-1"))])
-      expect(await kind.byHand(~id="s1-1", ~message="begin", ~fields, ~now, quiet))->toEqual(Ok())
+      expect(
+        await kind.wave(
+          ~name="session",
+          ~share=1.,
+          ~spreadMs=0.,
+          ~now,
+          ~clock=morning,
+          ~drawn=_ => pool,
+          quiet,
+        ),
+      )->toEqual(Ok(1))
       expect(kind.setOccasion(~name="session", {...own, every: minutes(0., 0.)}))->toEqual(Ok())
       expect(slices(await play(kind, ~steps=120, ~pool)))->toEqual(["End"])
       expect(kind.setOccasion(~name="visit", own))->toEqual(Error("Charger has no occasion visit"))
@@ -411,16 +420,24 @@ describe("Standin.Kind occasions:", () => {
     },
   )
 
-  test("a session begun by hand shows in the twin, and ends by itself", async () => {
-    let kind = make()
-    let _ = kind.sync(~seed=3, at([("s1", 1)]))
-    let fields = Dict.fromArray([("token", JSON.Encode.string("AMP-2"))])
-    let _ = await kind.byHand(~id="s1-1", ~message="begin", ~fields, ~now, quiet)
-    let on = () => occasion(kind, "s1-1")->Option.flatMap(o => o->Seed.Commands.get("on"))
-    expect(on())->toEqual(Some(JSON.Boolean(true)))
-    expect(slices(await play(kind, ~steps=41, ~pool=[])))->toEqual(["End"])
-    expect(on())->toEqual(Some(JSON.Boolean(false)))
-  })
+  test(
+    "a session begun by hand shows in the twin as begun by hand, and lasts until it is ended by hand",
+    async () => {
+      let kind = make()
+      let _ = kind.sync(~seed=3, at([("s1", 1)]))
+      let fields = Dict.fromArray([("token", JSON.Encode.string("AMP-2"))])
+      let _ = await kind.byHand(~id="s1-1", ~message="begin", ~fields, ~now, quiet)
+      let field = name => occasion(kind, "s1-1")->Option.flatMap(o => o->Seed.Commands.get(name))
+      expect((field("on"), field("byHand")))->toEqual((
+        Some(JSON.Boolean(true)),
+        Some(JSON.Boolean(true)),
+      ))
+      expect(slices(await play(kind, ~steps=600, ~pool=[])))->toEqual([])
+      expect(field("on"))->toEqual(Some(JSON.Boolean(true)))
+      let _ = await kind.byHand(~id="s1-1", ~message="end", ~fields=Dict.make(), ~now, quiet)
+      expect((field("on"), field("byHand")))->toEqual((Some(JSON.Boolean(false)), None))
+    },
+  )
 
   test(
     "its settings, each twin's place and each site's wave are kept, and handed to the next run",

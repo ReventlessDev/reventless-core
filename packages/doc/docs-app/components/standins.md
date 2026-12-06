@@ -72,7 +72,22 @@ ReventlessLocal.LocalStandins.use({kinds: [charger], speed: 10.})
 Platform.startServers()
 ```
 
-Once the servers listen, the stand-ins read their views, make their twins and run their timers.
+Once the servers listen, the stand-ins read their views and make their twins. Their timers run
+from the start: a charger reports its meter every minute while it charges. Their occasions (sessions
+begun and ended by themselves) start switched off. Each is switched on its own, in the workspace's
+Devices tab or with `POST /__inmemory/standins/switch`:
+
+| Body | Switches |
+|---|---|
+| `{"kind", "timer", "on"}` | That timer |
+| `{"kind", "occasions": true, "on"}` | The kind's occasions |
+| `{"kind", "on"}` | All the kind plays by itself |
+
+`POST /__inmemory/standins/timer` `{"kind", "timer", "everyMinutes"}` sets how often a timer runs,
+kept between runs. Switched off, a kind still sends by hand and hears what it is told. An occasion
+begun by hand (its beginning message sent by hand) lasts until its ending message is sent by hand.
+A reading given by hand moves a metered twin's register to it, so what it sends by itself after
+goes on from there.
 A thing added to its view gets a twin with the next event. They run in the platform's process for
 convenience and still use only the public doors: views through GraphQL, as an identity of their
 own, and sends through the webhook doors.
@@ -80,6 +95,7 @@ own, and sends through the webhook doors.
 | Variable | What it does |
 |---|---|
 | `REVENTLESS_STANDINS=off` | Nothing starts; every thing told something is not reachable |
+| `REVENTLESS_STANDINS=play` | Occasions begin and end by themselves from the start |
 | `REVENTLESS_STANDINS_SPEED` | How fast simulated time runs, such as `10x` |
 | `REVENTLESS_STANDINS_SEED` | The seed of the run's random values |
 
@@ -103,8 +119,8 @@ records the call, and `thenSent` reads it. See [Platform Capabilities](../platfo
 
 ## Behaving as things do
 
-A stand-in kinder than the thing makes every run green. Each kind has four rates, on and low by
-default, and changed while it runs:
+A stand-in kinder than the thing makes every run green. Each kind has four rates, off (0) at the
+start, so a run does only what is asked of it, and turned up while it runs:
 
 - **silence**: a twin stops sending for a few ticks, and comes back half the time with the
   readings it kept. One can also be silenced on purpose, which its state says;
@@ -119,7 +135,7 @@ draws unchanged, and one seed repeats a run.
 
 | Route | What it does |
 |---|---|
-| `GET /__inmemory/standins` | Every kind: its instances with their state, its rates, whether it runs; the last sends with the doors' answers |
+| `GET /__inmemory/standins` | Every kind: its instances with their state, its rates, whether it runs; the last sends with the doors' answers, kept between runs, and each twin's last one, however long ago |
 | `POST /__inmemory/standins/send` | `kind`, `id`, `message`, `fields`: sends one message for one twin now, and says what the door answered |
 | `POST /__inmemory/standins/switch` | `kind`, `on`: a kind switched off sends nothing by itself |
 | `POST /__inmemory/standins/misbehave` | `kind` and any of `silence`, `repeats`, `late`, `drift`; with `silenceInstance` and `ticks`, silences that twin |

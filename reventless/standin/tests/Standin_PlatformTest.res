@@ -44,7 +44,10 @@ let powerW = (state, id) =>
 
 beforeAllAsyncWithTimeout(async () => {
   let (a, b) = (
-    FixturePlatform.start(~port, ~vars=[("REVENTLESS_STANDINS_SPEED", "600x")]),
+    FixturePlatform.start(
+      ~port,
+      ~vars=[("REVENTLESS_STANDINS", "play"), ("REVENTLESS_STANDINS_SPEED", "600x")],
+    ),
     FixturePlatform.start(~port=port + 5, ~vars=[("REVENTLESS_STANDINS", "off")]),
   )
   let (a, b) = (await a, await b)
@@ -157,6 +160,47 @@ describe("a local platform's stand-ins, in the fixture app:", () => {
         ~path="/__inmemory/standins/switch",
         ~body=`{"kind": "Charger", "on": true}`,
       )
+    },
+    120_000,
+  )
+
+  testPromiseWithTimeout(
+    "a timer is switched and set on its own, and served with its interval and whether it runs",
+    async () => {
+      let p = it(on)
+      let timers = async () =>
+        switch (await stateOf(p))->Seed.Commands.items("kinds") {
+        | [kind] => kind->Seed.Commands.get("timers")
+        | _ => None
+        }
+      let post = (path, body) =>
+        p->FixturePlatform.request(~method="POST", ~path=`/__inmemory/standins${path}`, ~body)
+      expect(await timers())->toEqual(
+        Some(JSON.parseOrThrow(`[{"name": "meter", "everyMinutes": 1, "on": true}]`)),
+      )
+      let (status, _) = await post("/switch", `{"kind": "Charger", "timer": "meter", "on": false}`)
+      expect(status)->toBe(200)
+      await Seed.Client.sleep(300)
+      let before = readings(await stateOf(p), "bay-2")
+      await Seed.Client.sleep(600)
+      expect(readings(await stateOf(p), "bay-2"))->toBe(before)
+      let (status, _) = await post(
+        "/timer",
+        `{"kind": "Charger", "timer": "meter", "everyMinutes": 5}`,
+      )
+      expect(status)->toBe(200)
+      expect(await timers())->toEqual(
+        Some(JSON.parseOrThrow(`[{"name": "meter", "everyMinutes": 5, "on": false}]`)),
+      )
+      let (status, _) = await post(
+        "/timer",
+        `{"kind": "Charger", "timer": "meter", "everyMinutes": 0}`,
+      )
+      expect(status)->toBe(400)
+      let (status, _) = await post("/switch", `{"kind": "Charger", "timer": "pulse", "on": true}`)
+      expect(status)->toBe(404)
+      let _ = await post("/timer", `{"kind": "Charger", "timer": "meter", "everyMinutes": 1}`)
+      let _ = await post("/switch", `{"kind": "Charger", "timer": "meter", "on": true}`)
     },
     120_000,
   )

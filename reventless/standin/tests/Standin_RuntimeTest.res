@@ -191,7 +191,7 @@ describe("Standin.Runtime, against the fixture app:", () => {
   // A device keeps what it counted when it restarts: a twin's state is kept in the run's file, and
   // the next run's twin for the same thing goes on from it, not from a new state.
   testPromiseWithTimeout(
-    "a run keeps its twins' states in its file, and the next run goes on from them",
+    "a run keeps its twins' states and last sends in its file, and the next run goes on from them",
     async () => {
       let keepIn = NodePath.join([
         NodeOs.tmpdir(),
@@ -237,6 +237,19 @@ describe("Standin.Runtime, against the fixture app:", () => {
       expect(kept->Option.isSome)->toBe(true)
       expect(stateOf(second, "bay-1"))->toEqual(kept)
       expect(stateOf(fresh, "bay-1") == kept)->toBe(false)
+      // What it sent is kept too: the next run says when each twin last sent, as the first did.
+      let lastAt = (runtime, id) =>
+        runtime
+        ->Standin.Runtime.recent
+        ->Array.findLast((s: Standin.Runtime.sent) => s.id == id)
+        ->Option.map(s => s.at)
+      expect(lastAt(first, "bay-1")->Option.isSome)->toBe(true)
+      expect(lastAt(second, "bay-1"))->toEqual(lastAt(first, "bay-1"))
+      expect(lastAt(fresh, "bay-1"))->toEqual(None)
+
+      // Pushed out of the last sends by others' newer ones, a twin's last send is still said.
+      second.recent = second.recent->Array.filter(s => s.id != "bay-1")
+      expect(lastAt(second, "bay-1"))->toEqual(lastAt(first, "bay-1"))
       NodeFs.rmSync(keepIn, {force: true})
     },
     120_000,

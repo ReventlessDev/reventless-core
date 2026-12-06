@@ -40,6 +40,11 @@ function isOff(envOpt) {
   return Primitive_object.equal(Stdlib_Option.map(env[envVar], prim => prim.toLowerCase()), "off");
 }
 
+function playsAtStart(envOpt) {
+  let env = envOpt !== undefined ? envOpt : process.env;
+  return Primitive_object.equal(Stdlib_Option.map(env[envVar], prim => prim.toLowerCase()), "play");
+}
+
 let running = {
   contents: undefined
 };
@@ -148,7 +153,7 @@ async function start(config, domainPort, envOpt) {
   } catch (exn) {
     return error("the API's description could not be read; the stand-ins do not run");
   }
-  let runtime = Standin_Runtime$ReventlessStandin.make(client, doors(base + `/webhooks`), commands, config.kinds, speedFrom(config, env), Stdlib_Option.getOr(Stdlib_Option.flatMap(env["REVENTLESS_STANDINS_SEED"], s => Stdlib_Int.fromString(s, undefined)), Stdlib_Option.getOr(config.seed, 1)), undefined, undefined, keptFile(), undefined);
+  let runtime = Standin_Runtime$ReventlessStandin.make(client, doors(base + `/webhooks`), commands, config.kinds, speedFrom(config, env), Stdlib_Option.getOr(Stdlib_Option.flatMap(env["REVENTLESS_STANDINS_SEED"], s => Stdlib_Int.fromString(s, undefined)), Stdlib_Option.getOr(config.seed, 1)), undefined, undefined, keptFile(), playsAtStart(env) ? [] : config.kinds.map(k => k.name), undefined, undefined);
   LocalCapabilities$ReventlessLocal.registerDevices(devicesOf(runtime));
   await Standin_Runtime$ReventlessStandin.start(runtime);
   let pending = {
@@ -165,7 +170,9 @@ async function start(config, domainPort, envOpt) {
     }
   });
   running.contents = runtime;
-  return info(config.kinds.map(k => k.name).join(", ") + ` at ` + runtime.speed.toString() + `x, served at ` + base + `/__inmemory/standins`);
+  return info(config.kinds.map(k => k.name).join(", ") + ` at ` + runtime.speed.toString() + `x, ` + (
+    playsAtStart(env) ? "playing" : "occasions switched off until switched on"
+  ) + `, served at ` + base + `/__inmemory/standins`);
 }
 
 function str(prim) {
@@ -237,41 +244,6 @@ function occasionJson(o) {
   ]));
 }
 
-function sentJson(s) {
-  return Object.fromEntries(Belt_Array.concatMany([
-    [
-      [
-        "kind",
-        s.kind
-      ],
-      [
-        "id",
-        s.id
-      ],
-      [
-        "slice",
-        s.slice
-      ],
-      [
-        "status",
-        s.status
-      ],
-      [
-        "at",
-        s.at
-      ],
-      [
-        "body",
-        s.body
-      ]
-    ],
-    Stdlib_Option.mapOr(s.error, [], e => [[
-        "error",
-        e
-      ]])
-  ]));
-}
-
 function stateJson(r) {
   return Object.fromEntries([
     [
@@ -292,6 +264,30 @@ function stateJson(r) {
         [
           "on",
           Standin_Runtime$ReventlessStandin.isOn(r, k.name)
+        ],
+        [
+          "occasionsOn",
+          Standin_Runtime$ReventlessStandin.occasionsOn(r, k.name)
+        ],
+        [
+          "timers",
+          k.timers.map(param => {
+            let timer = param[0];
+            return Object.fromEntries([
+              [
+                "name",
+                timer
+              ],
+              [
+                "everyMinutes",
+                Standin_Runtime$ReventlessStandin.everyOf(r, k.name, timer, param[1]) / 60000
+              ],
+              [
+                "on",
+                Standin_Runtime$ReventlessStandin.timerOn(r, k.name, timer)
+              ]
+            ]);
+          })
         ],
         [
           "byHandOnly",
@@ -327,7 +323,7 @@ function stateJson(r) {
     ],
     [
       "recent",
-      Standin_Runtime$ReventlessStandin.recent(r).map(sentJson)
+      Standin_Runtime$ReventlessStandin.recent(r).map(Standin_Runtime$ReventlessStandin.sentToJson)
     ]
   ]);
 }
@@ -376,7 +372,7 @@ async function sendByHand(r, d) {
       200,
       Object.fromEntries([[
           "sent",
-          why._0.map(sentJson)
+          why._0.map(Standin_Runtime$ReventlessStandin.sentToJson)
         ]])
     ];
   } else {
@@ -402,8 +398,12 @@ function switchKind(r, d) {
       errorJson("give kind and on")
     ];
   }
-  let why = Standin_Runtime$ReventlessStandin.switchKind(r, match, match$1);
-  if (why.TAG === "Ok") {
+  let match$2 = field(d, "timer");
+  let match$3 = d["occasions"];
+  let switched = match$2 !== undefined ? Standin_Runtime$ReventlessStandin.switchTimer(r, match, match$2, match$1) : (
+      match$3 === true ? Standin_Runtime$ReventlessStandin.switchOccasions(r, match, match$1) : Standin_Runtime$ReventlessStandin.switchKind(r, match, match$1)
+    );
+  if (switched.TAG === "Ok") {
     return [
       200,
       stateJson(r)
@@ -411,6 +411,42 @@ function switchKind(r, d) {
   } else {
     return [
       404,
+      errorJson(switched._0)
+    ];
+  }
+}
+
+function setTimer(r, d) {
+  let match = field(d, "kind");
+  let match$1 = field(d, "timer");
+  let match$2 = number(d, "everyMinutes");
+  if (match === undefined) {
+    return [
+      400,
+      errorJson("give kind, timer and everyMinutes")
+    ];
+  }
+  if (match$1 === undefined) {
+    return [
+      400,
+      errorJson("give kind, timer and everyMinutes")
+    ];
+  }
+  if (match$2 === undefined) {
+    return [
+      400,
+      errorJson("give kind, timer and everyMinutes")
+    ];
+  }
+  let why = Standin_Runtime$ReventlessStandin.setTimer(r, match, match$1, match$2 * 60000);
+  if (why.TAG === "Ok") {
+    return [
+      200,
+      stateJson(r)
+    ];
+  } else {
+    return [
+      400,
       errorJson(why._0)
     ];
   }
@@ -565,7 +601,7 @@ async function wave(r, d) {
       ],
       [
         "sent",
-        match$1[1].map(sentJson)
+        match$1[1].map(Standin_Runtime$ReventlessStandin.sentToJson)
       ]
     ])
   ];
@@ -594,7 +630,7 @@ async function endAll(r, d) {
       ],
       [
         "sent",
-        match$1[1].map(sentJson)
+        match$1[1].map(Standin_Runtime$ReventlessStandin.sentToJson)
       ]
     ])
   ];
@@ -674,6 +710,13 @@ async function route(method, path, body) {
             exit$1 = 2;
           }
           break;
+        case "/timer" :
+          if (parsed !== undefined) {
+            tmp = setTimer(r, parsed);
+          } else {
+            exit$1 = 2;
+          }
+          break;
         case "/wave" :
           if (parsed !== undefined) {
             tmp = await wave(r, parsed);
@@ -733,7 +776,8 @@ function registerTools() {
     stateJson(r)
   ]);
   tool("local_standin_send", "Sends one of a kind's messages for one instance now, through the door the real thing uses, and says what the door answered.", `{"kind": {"type": "string"}, "id": {"type": "string"}, "message": {"type": "string"}, "fields": {"type": "object"}}`, `["kind", "id", "message"]`, sendByHand);
-  tool("local_standin_switch", "Switches a kind on or off: off, its instances send nothing by themselves.", `{"kind": {"type": "string"}, "on": {"type": "boolean"}}`, `["kind", "on"]`, switchKind);
+  tool("local_standin_switch", "Switches what a kind plays by itself on or off: with timer, that timer (such as a meter reading every minute); with occasions: true, its occasions (sessions begun and ended by themselves); with neither, all of it. By hand it still sends.", `{"kind": {"type": "string"}, "on": {"type": "boolean"}, "timer": {"type": "string"}, "occasions": {"type": "boolean"}}`, `["kind", "on"]`, switchKind);
+  tool("local_standin_timer", "Sets how often one of a kind's timers runs, in simulated minutes. The kinds' timers are listed by local_standins.", `{"kind": {"type": "string"}, "timer": {"type": "string"}, "everyMinutes": {"type": "number"}}`, `["kind", "timer", "everyMinutes"]`, setTimer);
   tool("local_standin_misbehave", "Changes how a kind misbehaves: the chance (0 to 1) of silence, repeats, late sends and clock drift; with silenceInstance and ticks, silences that instance on purpose.", `{"kind": {"type": "string"}, "silence": {"type": "number"}, "silenceInstance": {"type": "string"}, "repeats": {"type": "number"}, "late": {"type": "number"}, "drift": {"type": "number"}, "ticks": {"type": "number"}}`, `["kind"]`, misbehave);
   let span = `{"oneOf": [{"type": "number"}, {"type": "object", "properties": {"from": {"type": "number"}, "to": {"type": "number"}}}]}`;
   tool("local_standin_occasion", "Sets how one of a kind's occasions (such as a charging session) plays by itself, in simulated minutes and times of the day; each part given replaces the one it has. every: the wait before an instance begins one on its own, drawn from {from, to} (0 to 0: none on their own). lasts: how long one lasts, drawn from {from, to}. window: {from: \"07:00\", to: \"22:00\"}, the hours they begin in, or null for all day. waves: {every: {from, to}, share, spread}, one begun every so often on a share (0 to 1) of each group's idle instances (a charger's site), within spread minutes, or null for none. The kinds' occasions and their settings are listed by local_standins.", `{"kind": {"type": "string"}, "occasion": {"type": "string"}, "every": ` + span + `, "lasts": ` + span + `, "window": {"type": ["object", "null"]}, "waves": {"type": ["object", "null"]}}`, `["kind", "occasion"]`, setOccasion);
@@ -747,6 +791,8 @@ let Seed;
 
 let minute = 60000;
 
+let sentJson = Standin_Runtime$ReventlessStandin.sentToJson;
+
 export {
   Standin,
   Seed,
@@ -754,6 +800,7 @@ export {
   use,
   envVar,
   isOff,
+  playsAtStart,
   running,
   identity,
   log,
@@ -775,6 +822,7 @@ export {
   number,
   sendByHand,
   switchKind,
+  setTimer,
   misbehave,
   occasionOf,
   setOccasion,

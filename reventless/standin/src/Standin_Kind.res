@@ -306,10 +306,11 @@ type service<'state> = {
 
 type rates = {silence: float, repeats: float, late: float, drift: float}
 
-/** On by default, and low, so a plain run stays calm. */
+/** Low, so a run that turns misbehaviour on stays calm. */
 let calm = {silence: 0.002, repeats: 0.01, late: 0.01, drift: 0.05}
 
-/** None at all: every send once, in order, on time. */
+/** None at all: every send once, in order, on time. A kind starts with it: misbehaviour is turned
+    on by hand. */
 let exact = {silence: 0., repeats: 0., late: 0., drift: 0.}
 
 // ── Erased ──────────────────────────────────────────────────────────────────
@@ -406,12 +407,14 @@ let randomFor = (~seed: int, ~kind: string, ~id: string): Seed.Random.t =>
   Seed.Random.make(~seed=seed->Int.bitwiseXor(hash(`${kind}/${id}`)))
 
 /** Where a twin is in one occasion: in it or idle, and for how much longer, in simulated time;
-    whether a wave has it begin when that wait is over, and the drawn values it holds while in it. */
+    whether a wave has it begin when that wait is over, and the drawn values it holds while in it.
+    One begun by hand (`byHand`) lasts until it is ended by hand: its time does not run. */
 type phase = {
   mutable on: bool,
   mutable leftMs: float,
   mutable due: bool,
   mutable holds: array<string>,
+  mutable byHand?: bool,
   // Why the app refused the last one it began, until one is taken.
   mutable refused?: string,
 }
@@ -442,12 +445,15 @@ let drifted = (now: Date.t, ~driftMs: float): Date.t =>
 
 let phaseJson = (p: phase): JSON.t =>
   JSON.Encode.object(
-    Dict.fromArray([
-      ("on", JSON.Encode.bool(p.on)),
-      ("leftMs", JSON.Encode.float(p.leftMs)),
-      ("due", JSON.Encode.bool(p.due)),
-      ("holds", p.holds->Array.map(JSON.Encode.string)->JSON.Encode.array),
-    ]),
+    Dict.fromArray(
+      [
+        ("on", JSON.Encode.bool(p.on)),
+        ("leftMs", JSON.Encode.float(p.leftMs)),
+        ("due", JSON.Encode.bool(p.due)),
+        ("holds", p.holds->Array.map(JSON.Encode.string)->JSON.Encode.array),
+        ...p.byHand == Some(true) ? [("byHand", JSON.Encode.bool(true))] : [],
+      ],
+    ),
   )
 
 let phaseOfJson = (json: JSON.t): option<phase> =>
@@ -459,6 +465,7 @@ let phaseOfJson = (json: JSON.t): option<phase> =>
         on,
         leftMs,
         due: v->Dict.get("due") == Some(Boolean(true)),
+        byHand: ?(v->Dict.get("byHand") == Some(Boolean(true)) ? Some(true) : None),
         holds: switch v->Dict.get("holds") {
         | Some(Array(items)) => items->Array.filterMap(JSON.Decode.string)
         | _ => []
@@ -555,7 +562,7 @@ let erase = (
   // States an earlier run kept, taken by the twin made for their id. A state is plain data (a
   // record of numbers, strings, options and JSON), so it is kept as its JSON.
   let restored: dict<JSON.t> = Dict.make()
-  let rates = ref(calm)
+  let rates = ref(exact)
   // Sends one after another, after the twin's earlier ones: taken, or the first refusal.
   let deliver = (twin: twin<'state>, ~id, sends: array<send>, sendTo: sendTo): promise<
     result<unit, string>,
@@ -594,11 +601,17 @@ let erase = (
   // and holds what it drew, while the app is asked, so no other begins with them; it takes the
   // state the message gives only once the app has taken it. Refused, it is not in it, lets go of
   // what it drew, says why, and waits as after one it ended (a wave's beginning is not made again).
-  // What went out, or why the message would not be built.
-  let sendBegin = (twin: twin<'state>, ~id, o: occasion<'state>, fields, ~now, sendTo): result<
-    promise<unit>,
-    string,
-  > =>
+  // What went out, or why the message would not be built. Begun `byHand`, it lasts until it is
+  // ended by hand.
+  let sendBegin = (
+    twin: twin<'state>,
+    ~id,
+    o: occasion<'state>,
+    fields,
+    ~now,
+    ~byHand=false,
+    sendTo,
+  ): result<promise<unit>, string> =>
     switch o.begins.build(~id, twin.state, ~fields, ~now=drifted(now, ~driftMs=twin.driftMs)) {
     | Error(why) => Error(why)
     | Ok(step) =>
@@ -606,7 +619,8 @@ let erase = (
       let holds = holdsOf(o, fields)
       p.on = true
       p.due = false
-      p.leftMs = between(twin.chance, setFor(o).lasts)
+      p.byHand = byHand ? Some(true) : None
+      p.leftMs = byHand ? 0. : between(twin.chance, setFor(o).lasts)
       p.holds = holds
       Ok(
         deliver(twin, ~id, step.sends, sendTo)->Promise.thenResolve(answer =>
@@ -642,50 +656,55 @@ let erase = (
   ): option<promise<unit>> => {
     let s = setFor(o)
     let p = phaseOf(twin, o)
-    p.leftMs = p.leftMs -. elapsedMs
-    if p.leftMs > 0. {
-      None
-    } else if p.on {
-      p.on = false
-      p.holds = []
-      p.leftMs = wait(twin, o)
-      sendEnd(twin, ~id, o, ~now, sendTo)
-    } else if !p.due && s.every.toMs <= 0. {
-      p.leftMs = 0.
-      None
-    } else if !p.due && !inWindow(s.window, ~clock) {
-      p.leftMs = wait(twin, o)
+    if p.on && p.byHand == Some(true) {
+      // Begun by hand, it is ended by hand.
       None
     } else {
-      p.due = false
-      let taken = held()
-      let values =
-        o.draws
-        ->Option.getOr([])
-        ->Array.map(d => (
-          d.field,
-          drawn(d)->Array.filter(v => !(taken->Array.includes(JSON.stringify(v)))),
-        ))
-      if values->Array.some(((_, pool)) => pool == []) {
-        // Nothing free to begin it with (no driver has a token, or every one is charging): it
-        // waits again.
+      p.leftMs = p.leftMs -. elapsedMs
+      if p.leftMs > 0. {
+        None
+      } else if p.on {
+        p.on = false
+        p.holds = []
+        p.leftMs = wait(twin, o)
+        sendEnd(twin, ~id, o, ~now, sendTo)
+      } else if !p.due && s.every.toMs <= 0. {
+        p.leftMs = 0.
+        None
+      } else if !p.due && !inWindow(s.window, ~clock) {
         p.leftMs = wait(twin, o)
         None
       } else {
-        let fields =
-          values
-          ->Array.map(((field, pool)) => (
-            field,
-            pool->Array.getUnsafe(
-              Seed.Random.int(twin.chance, ~min=0, ~max=Array.length(pool) - 1),
-            ),
+        p.due = false
+        let taken = held()
+        let values =
+          o.draws
+          ->Option.getOr([])
+          ->Array.map(d => (
+            d.field,
+            drawn(d)->Array.filter(v => !(taken->Array.includes(JSON.stringify(v)))),
           ))
-          ->Dict.fromArray
-        switch sendBegin(twin, ~id, o, fields, ~now, sendTo) {
-        | Ok(sent) => Some(sent)
-        | Error(_) =>
+        if values->Array.some(((_, pool)) => pool == []) {
+          // Nothing free to begin it with (no driver has a token, or every one is charging): it
+          // waits again.
           p.leftMs = wait(twin, o)
           None
+        } else {
+          let fields =
+            values
+            ->Array.map(((field, pool)) => (
+              field,
+              pool->Array.getUnsafe(
+                Seed.Random.int(twin.chance, ~min=0, ~max=Array.length(pool) - 1),
+              ),
+            ))
+            ->Dict.fromArray
+          switch sendBegin(twin, ~id, o, fields, ~now, sendTo) {
+          | Ok(sent) => Some(sent)
+          | Error(_) =>
+            p.leftMs = wait(twin, o)
+            None
+          }
         }
       }
     }
@@ -840,11 +859,11 @@ let erase = (
       | (None, _) => Error(`${name} has no instance ${id}`)
       | (_, None) => Error(`${name} sends no message ${message}`)
       | (Some(twin), Some(m)) =>
-        // Begun by hand, an occasion is begun as the twin begins one, and refused alike; the
-        // door's answer goes back with the run's records.
+        // Begun by hand, an occasion is begun as the twin begins one, and refused alike, but
+        // lasts until it is ended by hand; the door's answer goes back with the run's records.
         switch occasions->Array.find(o => o.begins.name == message) {
         | Some(o) =>
-          switch sendBegin(twin, ~id, o, fields, ~now, sendTo) {
+          switch sendBegin(twin, ~id, o, fields, ~now, ~byHand=true, sendTo) {
           | Error(why) => Error(why)
           | Ok(sent) =>
             await sent
@@ -1095,6 +1114,9 @@ let erase = (
                             ("on", JSON.Encode.bool(p.on)),
                             ("due", JSON.Encode.bool(p.due)),
                             ("leftSeconds", JSON.Encode.float(Math.max(0., p.leftMs) /. 1000.)),
+                            ...p.on && p.byHand == Some(true)
+                              ? [("byHand", JSON.Encode.bool(true))]
+                              : [],
                             ...p.refused->Option.mapOr(
                               [],
                               why => [("refused", JSON.Encode.string(why))],

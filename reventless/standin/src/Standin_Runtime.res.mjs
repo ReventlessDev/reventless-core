@@ -2,15 +2,81 @@
 
 import * as Nodefs from "node:fs";
 import * as Nodepath from "node:path";
+import * as Belt_Array from "@rescript/runtime/lib/es6/Belt_Array.js";
+import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.js";
 import * as Nodetimers from "node:timers";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
+import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as Seed_Pace$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Pace.res.mjs";
 import * as Seed_Client$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Client.res.mjs";
 import * as Seed_Commands$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Commands.res.mjs";
 import * as Standin_Doors$ReventlessStandin from "./Standin_Doors.res.mjs";
+
+function sentToJson(s) {
+  return Object.fromEntries(Belt_Array.concatMany([
+    [
+      [
+        "kind",
+        s.kind
+      ],
+      [
+        "id",
+        s.id
+      ],
+      [
+        "slice",
+        s.slice
+      ],
+      [
+        "status",
+        s.status
+      ],
+      [
+        "at",
+        s.at
+      ],
+      [
+        "body",
+        s.body
+      ]
+    ],
+    Stdlib_Option.mapOr(s.error, [], e => [[
+        "error",
+        e
+      ]])
+  ]));
+}
+
+function sentOfJson(json) {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) {
+    return;
+  }
+  let str = k => {
+    let match = json[k];
+    if (typeof match === "string") {
+      return match;
+    }
+  };
+  let match = str("kind");
+  let match$1 = str("id");
+  let match$2 = str("slice");
+  let match$3 = json["status"];
+  let match$4 = str("at");
+  if (match !== undefined && match$1 !== undefined && match$2 !== undefined && typeof match$3 === "number" && match$4 !== undefined) {
+    return {
+      kind: match,
+      id: match$1,
+      slice: match$2,
+      body: Stdlib_Option.getOr(json["body"], null),
+      status: match$3 | 0,
+      at: match$4,
+      error: str("error")
+    };
+  }
+}
 
 function refusalOf(status, body) {
   if (status >= 200 && status < 300) {
@@ -44,11 +110,27 @@ function drawKey(d) {
 
 let playKey = "@occasions";
 
-function make(client, doors, commands, kinds, speedOpt, seedOpt, refreshMsOpt, onSentOpt, keepIn, param) {
+let timersKey = "@timers";
+
+let recentKey = "@recent";
+
+let lastKey = "@last";
+
+function twinKey(kind, id) {
+  return kind + `/` + id;
+}
+
+function timerKey(kind, timer) {
+  return kind + `/` + timer;
+}
+
+function make(client, doors, commands, kinds, speedOpt, seedOpt, refreshMsOpt, onSentOpt, keepIn, offOpt, timersOffOpt, param) {
   let speed = speedOpt !== undefined ? speedOpt : 1;
   let seed = seedOpt !== undefined ? seedOpt : 1;
   let refreshMs = refreshMsOpt !== undefined ? refreshMsOpt : 60000;
   let onSent = onSentOpt !== undefined ? onSentOpt : param => {};
+  let off = offOpt !== undefined ? offOpt : [];
+  let timersOff = timersOffOpt !== undefined ? timersOffOpt : [];
   return {
     client: client,
     doors: doors,
@@ -59,10 +141,14 @@ function make(client, doors, commands, kinds, speedOpt, seedOpt, refreshMsOpt, o
     refreshMs: refreshMs,
     onSent: onSent,
     recent: [],
+    last: {},
     handles: [],
     inFlight: [],
     running: false,
-    off: [],
+    off: off,
+    timersOff: timersOff,
+    every: {},
+    timerHandles: {},
     keepIn: keepIn,
     drawn: {},
     clockMs: undefined
@@ -86,6 +172,9 @@ function save(r) {
     k.name,
     k.keptPlay()
   ]));
+  all[timersKey] = Stdlib_Dict.mapValues(r.every, prim => prim);
+  all[recentKey] = r.recent.map(sentToJson);
+  all[lastKey] = Stdlib_Dict.mapValues(r.last, sentToJson);
   try {
     Nodefs.mkdirSync(Nodepath.dirname(path), {
       recursive: true
@@ -119,13 +208,36 @@ function load(r) {
     }
   });
   let match = all[playKey];
-  if (match === undefined) {
+  if (typeof match === "object" && match !== null && !Array.isArray(match)) {
+    r.kinds.forEach(k => Stdlib_Option.forEach(match[k.name], k.restorePlay));
+  }
+  let match$1 = all[recentKey];
+  if (Array.isArray(match$1)) {
+    r.recent = Stdlib_Array.filterMap(match$1, sentOfJson).slice(-200);
+  }
+  let match$2 = all[lastKey];
+  if (typeof match$2 === "object" && match$2 !== null && !Array.isArray(match$2)) {
+    Object.entries(match$2).forEach(param => {
+      let key = param[0];
+      Stdlib_Option.forEach(sentOfJson(param[1]), s => {
+        r.last[key] = s;
+      });
+    });
+  }
+  let match$3 = all[timersKey];
+  if (match$3 === undefined) {
     return;
   }
-  if (typeof match !== "object" || match === null || Array.isArray(match)) {
+  if (typeof match$3 !== "object" || match$3 === null || Array.isArray(match$3)) {
     return;
   }
-  r.kinds.forEach(k => Stdlib_Option.forEach(match[k.name], k.restorePlay));
+  Object.entries(match$3).forEach(param => {
+    let ms = param[1];
+    if (typeof ms === "number" && ms > 0) {
+      r.every[param[0]] = ms;
+      return;
+    }
+  });
 }
 
 function check(r, slices) {
@@ -182,6 +294,7 @@ function send(r, collectOpt) {
             error: record_error
           };
           r.recent = r.recent.concat([record]).slice(-200);
+          r.last[twinKey(kind, id)] = record;
           r.onSent(record);
           collect(record);
           if (answer.status >= 300 || answer.status === 0) {
@@ -277,6 +390,28 @@ function drawnFor(r, d) {
   return Stdlib_Option.getOr(r.drawn[drawKey(d)], []);
 }
 
+function timerOn(r, kind, timer) {
+  return !r.timersOff.includes(timerKey(kind, timer));
+}
+
+function everyOf(r, kind, timer, own) {
+  return Stdlib_Option.getOr(r.every[timerKey(kind, timer)], own);
+}
+
+function runTimer(r, kind, timer, own) {
+  let key = timerKey(kind.name, timer);
+  Stdlib_Option.forEach(r.timerHandles[key], prim => {
+    Nodetimers.clearInterval(prim);
+  });
+  let everyMs = everyOf(r, kind.name, timer, own);
+  r.timerHandles[key] = Nodetimers.setInterval(() => {
+    if (r.running && timerOn(r, kind.name, timer)) {
+      kind.fire(timer, new Date(), everyMs, send(r, undefined)).then(() => save(r));
+      return;
+    }
+  }, Math.max(Seed_Pace$ReventlessSeed.realMs(r.speed, everyMs), 1));
+}
+
 async function start(r) {
   if (r.running) {
     return;
@@ -286,22 +421,14 @@ async function start(r) {
   load(r);
   await refresh(r);
   r.kinds.forEach(kind => {
-    if (!r.off.includes(kind.name)) {
-      kind.timers.forEach(param => {
-        kind.fire(param[0], new Date(), 0, send(r, undefined)).then(() => save(r));
-      });
-      return;
-    }
-  });
-  let timers = r.kinds.flatMap(kind => kind.timers.map(param => {
-    let timer = param[0];
-    return Nodetimers.setInterval(() => {
-      if (r.running && !r.off.includes(kind.name)) {
-        kind.fire(timer, new Date(), undefined, send(r, undefined)).then(() => save(r));
-        return;
+    kind.timers.forEach(param => {
+      let timer = param[0];
+      if (timerOn(r, kind.name, timer)) {
+        kind.fire(timer, new Date(), 0, send(r, undefined)).then(() => save(r));
       }
-    }, Math.max(Seed_Pace$ReventlessSeed.realMs(r.speed, param[1]), 1));
-  }));
+      runTimer(r, kind, timer, param[1]);
+    });
+  });
   let playing = r.kinds.filter(kind => Primitive_object.notequal(kind.occasions(), []));
   let plays = [Nodetimers.setInterval(() => {
       if (r.running) {
@@ -321,7 +448,7 @@ async function start(r) {
       return;
     }
   }, r.refreshMs);
-  r.handles = timers.concat(plays).concat([reread]);
+  r.handles = plays.concat([reread]);
 }
 
 async function stop(r) {
@@ -330,6 +457,10 @@ async function stop(r) {
     Nodetimers.clearInterval(prim);
   });
   r.handles = [];
+  Object.values(r.timerHandles).forEach(prim => {
+    Nodetimers.clearInterval(prim);
+  });
+  r.timerHandles = {};
   await Promise.all(r.inFlight);
   return save(r);
 }
@@ -461,10 +592,10 @@ function silence(r, kind, id, ticks) {
   }
 }
 
-function switchKind(r, kind, on) {
+function switchOccasions(r, kind, on) {
   let match = r.kinds.find(k => k.name === kind);
   if (match !== undefined) {
-    r.off = on ? r.off.filter(k => k !== kind) : r.off.concat([kind]);
+    r.off = r.off.filter(k => k !== kind).concat(on ? [] : [kind]);
     return {
       TAG: "Ok",
       _0: undefined
@@ -477,12 +608,98 @@ function switchKind(r, kind, on) {
   }
 }
 
-function isOn(r, kind) {
+function switchTimer(r, kind, timer, on) {
+  let k = r.kinds.find(k => k.name === kind);
+  if (k === undefined) {
+    return {
+      TAG: "Error",
+      _0: `no kind ` + kind
+    };
+  }
+  if (!k.timers.some(param => param[0] === timer)) {
+    return {
+      TAG: "Error",
+      _0: kind + ` has no timer ` + timer
+    };
+  }
+  let key = timerKey(kind, timer);
+  r.timersOff = r.timersOff.filter(k => k !== key).concat(on ? [] : [key]);
+  return {
+    TAG: "Ok",
+    _0: undefined
+  };
+}
+
+function setTimer(r, kind, timer, everyMs) {
+  let k = r.kinds.find(k => k.name === kind);
+  if (k === undefined) {
+    return {
+      TAG: "Error",
+      _0: `no kind ` + kind
+    };
+  }
+  let match = k.timers.find(param => param[0] === timer);
+  if (match !== undefined) {
+    if (everyMs <= 0) {
+      return {
+        TAG: "Error",
+        _0: "a timer runs every so many minutes, more than 0"
+      };
+    } else {
+      r.every[timerKey(kind, timer)] = everyMs;
+      if (r.running) {
+        runTimer(r, k, timer, match[1]);
+      }
+      save(r);
+      return {
+        TAG: "Ok",
+        _0: undefined
+      };
+    }
+  } else {
+    return {
+      TAG: "Error",
+      _0: kind + ` has no timer ` + timer
+    };
+  }
+}
+
+function switchKind(r, kind, on) {
+  return Stdlib_Result.map(switchOccasions(r, kind, on), () => Stdlib_Option.forEach(r.kinds.find(k => k.name === kind), k => {
+    k.timers.forEach(param => {
+      switchTimer(r, kind, param[0], on);
+    });
+  }));
+}
+
+function occasionsOn(r, kind) {
   return !r.off.includes(kind);
 }
 
+function isOn(r, kind) {
+  return Stdlib_Option.mapOr(r.kinds.find(k => k.name === kind), false, k => {
+    if (Primitive_object.notequal(k.occasions(), []) && occasionsOn(r, kind)) {
+      return true;
+    } else {
+      return k.timers.some(param => timerOn(r, kind, param[0]));
+    }
+  });
+}
+
 function recent(r) {
-  return r.recent;
+  let listed = s => r.recent.some(x => {
+    if (x.kind === s.kind) {
+      return x.id === s.id;
+    } else {
+      return false;
+    }
+  });
+  let older = Object.values(r.last).filter(s => !listed(s));
+  if (older.length !== 0) {
+    return older.concat(r.recent).toSorted((a, b) => Primitive_string.compare(a.at, b.at));
+  } else {
+    return r.recent;
+  }
 }
 
 let playEveryMs = 60000;
@@ -490,10 +707,17 @@ let playEveryMs = 60000;
 let keep = 200;
 
 export {
+  sentToJson,
+  sentOfJson,
   refusalOf,
   playEveryMs,
   drawKey,
   playKey,
+  timersKey,
+  recentKey,
+  lastKey,
+  twinKey,
+  timerKey,
   keep,
   make,
   clock,
@@ -504,6 +728,9 @@ export {
   rowId,
   refresh,
   drawnFor,
+  timerOn,
+  everyOf,
+  runTimer,
   start,
   stop,
   byHand,
@@ -514,7 +741,11 @@ export {
   wave,
   endAll,
   silence,
+  switchOccasions,
+  switchTimer,
+  setTimer,
   switchKind,
+  occasionsOn,
   isOn,
   recent,
 }

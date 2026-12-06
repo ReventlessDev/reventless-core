@@ -17,6 +17,47 @@ type sent = {
   error?: string,
 }
 
+/** A send as JSON, as it is served and kept between runs. */
+let sentToJson = (s: sent): JSON.t =>
+  JSON.Encode.object(
+    Dict.fromArray(
+      [
+        ("kind", JSON.Encode.string(s.kind)),
+        ("id", JSON.Encode.string(s.id)),
+        ("slice", JSON.Encode.string(s.slice)),
+        ("status", JSON.Encode.int(s.status)),
+        ("at", JSON.Encode.string(s.at)),
+        ("body", s.body),
+        ...s.error->Option.mapOr([], e => [("error", JSON.Encode.string(e))]),
+      ],
+    ),
+  )
+
+/** A send kept by an earlier run; none where it is not one. */
+let sentOfJson = (json: JSON.t): option<sent> =>
+  switch json {
+  | Object(d) =>
+    let str = k =>
+      switch d->Dict.get(k) {
+      | Some(String(v)) => Some(v)
+      | _ => None
+      }
+    switch (str("kind"), str("id"), str("slice"), d->Dict.get("status"), str("at")) {
+    | (Some(kind), Some(id), Some(slice), Some(Number(status)), Some(at)) =>
+      Some({
+        kind,
+        id,
+        slice,
+        body: d->Dict.get("body")->Option.getOr(JSON.Null),
+        status: status->Float.toInt,
+        at,
+        error: ?str("error"),
+      })
+    | _ => None
+    }
+  | _ => None
+  }
+
 /** Why a door refused a post, as its answer says (`{"error": "ChargerNotUnderSite"}`); none for
     a post it took, or an answer that says nothing. */
 let refusalOf = (~status: int, body: string): option<string> =>
@@ -47,11 +88,19 @@ type t = {
   // Called for every post; the runtime keeps the last ones too.
   onSent: sent => unit,
   mutable recent: array<sent>,
+  // Each twin's last send, by `twinKey`: kept when newer sends of others push it out of `recent`.
+  mutable last: dict<sent>,
   mutable handles: array<NodeTimers.timeout>,
   mutable inFlight: array<promise<unit>>,
   mutable running: bool,
-  // Kinds switched off: their timers do not run; by hand they still send.
+  // Kinds whose occasions are switched off: none begins or ends by itself; by hand they still do.
   mutable off: array<string>,
+  // Timers switched off, by `timerKey`: they do not run; by hand the kind still sends.
+  mutable timersOff: array<string>,
+  // Each timer's interval where it was changed while running, by `timerKey`, in simulated ms.
+  mutable every: dict<float>,
+  // The running interval of each timer, by `timerKey`.
+  mutable timerHandles: dict<NodeTimers.timeout>,
   // The file the twins' states are kept in between runs, `{kind: {id: state}}`; none, they start
   // afresh each run.
   keepIn?: string,
@@ -72,6 +121,19 @@ let drawKey = (d: Standin_Kind.draw) => `${d.view} ${d.from}`
 /** Where the occasions' settings and places are kept in the run's file, beside the kinds'. */
 let playKey = "@occasions"
 
+/** Where the timers' intervals are kept in the run's file, beside the kinds'. */
+let timersKey = "@timers"
+
+/** Where the last sends, and each twin's last one, are kept in the run's file. */
+let recentKey = "@recent"
+let lastKey = "@last"
+
+/** A twin of a kind, as one key. */
+let twinKey = (~kind: string, ~id: string) => `${kind}/${id}`
+
+/** A timer of a kind, as one key. */
+let timerKey = (~kind: string, ~timer: string) => `${kind}/${timer}`
+
 let keep = 200
 
 let make = (
@@ -84,6 +146,8 @@ let make = (
   ~refreshMs=60_000,
   ~onSent=_ => (),
   ~keepIn=?,
+  ~off=[],
+  ~timersOff=[],
   (),
 ): t => {
   client,
@@ -95,10 +159,14 @@ let make = (
   refreshMs,
   onSent,
   recent: [],
+  last: Dict.make(),
   handles: [],
   inFlight: [],
   running: false,
-  off: [],
+  off,
+  timersOff,
+  every: Dict.make(),
+  timerHandles: Dict.make(),
   ?keepIn,
   drawn: Dict.make(),
   clockMs: None,
@@ -118,6 +186,9 @@ let save = (r: t): unit =>
       playKey,
       r.kinds->Array.map(k => (k.name, k.keptPlay()))->Dict.fromArray->JSON.Encode.object,
     )
+    all->Dict.set(timersKey, r.every->Dict.mapValues(JSON.Encode.float)->JSON.Encode.object)
+    all->Dict.set(recentKey, r.recent->Array.map(sentToJson)->JSON.Encode.array)
+    all->Dict.set(lastKey, r.last->Dict.mapValues(sentToJson)->JSON.Encode.object)
     try {
       NodeFs.mkdirSync(NodePath.dirname(path), {recursive: true})
       NodeFs.writeFileSync(path, JSON.stringify(JSON.Encode.object(all)))
@@ -142,6 +213,29 @@ let load = (r: t): unit =>
       switch all->Dict.get(playKey) {
       | Some(Object(play)) =>
         r.kinds->Array.forEach(k => play->Dict.get(k.name)->Option.forEach(k.restorePlay))
+      | _ => ()
+      }
+      switch all->Dict.get(recentKey) {
+      | Some(Array(xs)) => r.recent = xs->Array.filterMap(sentOfJson)->Array.slice(~start=-keep)
+      | _ => ()
+      }
+      switch all->Dict.get(lastKey) {
+      | Some(Object(xs)) =>
+        xs
+        ->Dict.toArray
+        ->Array.forEach(((key, x)) => sentOfJson(x)->Option.forEach(s => r.last->Dict.set(key, s)))
+      | _ => ()
+      }
+      switch all->Dict.get(timersKey) {
+      | Some(Object(every)) =>
+        every
+        ->Dict.toArray
+        ->Array.forEach(((key, ms)) =>
+          switch ms {
+          | Number(ms) if ms > 0. => r.every->Dict.set(key, ms)
+          | _ => ()
+          }
+        )
       | _ => ()
       }
     | _ => ()
@@ -191,6 +285,7 @@ let send = (r: t, ~collect: sent => unit=_ => ()): Standin_Kind.sendTo =>
             error: ?refusalOf(~status=answer.status, answer.body),
           }
           r.recent = r.recent->Array.concat([record])->Array.slice(~start=-keep)
+          r.last->Dict.set(twinKey(~kind, ~id), record)
           r.onSent(record)
           collect(record)
           if answer.status >= 300 || answer.status == 0 {
@@ -265,6 +360,28 @@ let refresh = async (r: t): unit => {
 let drawnFor = (r: t, d: Standin_Kind.draw): array<JSON.t> =>
   r.drawn->Dict.get(drawKey(d))->Option.getOr([])
 
+/** Whether a kind's timer runs: it is not switched off. */
+let timerOn = (r: t, ~kind: string, ~timer: string): bool =>
+  !(r.timersOff->Array.includes(timerKey(~kind, ~timer)))
+
+/** A timer's interval in simulated ms: as changed while running, else the kind's own. */
+let everyOf = (r: t, ~kind: string, ~timer: string, ~own: float): float =>
+  r.every->Dict.get(timerKey(~kind, ~timer))->Option.getOr(own)
+
+/** Runs one timer of a kind at its interval, at the run's speed, in place of the one it ran at. */
+let runTimer = (r: t, kind: Standin_Kind.t, ~timer: string, ~own: float): unit => {
+  let key = timerKey(~kind=kind.name, ~timer)
+  r.timerHandles->Dict.get(key)->Option.forEach(NodeTimers.clearInterval)
+  let everyMs = everyOf(r, ~kind=kind.name, ~timer, ~own)
+  r.timerHandles->Dict.set(key, NodeTimers.setInterval(() =>
+      if r.running && timerOn(r, ~kind=kind.name, ~timer) {
+        kind.fire(~timer, ~now=Date.make(), ~elapsedMs=everyMs, send(r))
+        ->Promise.thenResolve(() => save(r))
+        ->ignore
+      }
+    , Seed.Pace.realMs(r.speed, everyMs)->Math.Int.max(1)))
+}
+
 /** Starts every kind's timers, at the run's speed, after a first read of the views. Each runs once
     at once, with no time elapsed, as a device reports when it starts: a heartbeat every quarter
     of an hour is not first heard a quarter of an hour after the start. */
@@ -275,26 +392,14 @@ let start = async (r: t): unit =>
     load(r)
     await refresh(r)
     r.kinds->Array.forEach(kind =>
-      if !(r.off->Array.includes(kind.name)) {
-        kind.timers->Array.forEach(((timer, _)) =>
+      kind.timers->Array.forEach(((timer, own)) => {
+        if timerOn(r, ~kind=kind.name, ~timer) {
           kind.fire(~timer, ~now=Date.make(), ~elapsedMs=0., send(r))
           ->Promise.thenResolve(() => save(r))
           ->ignore
-        )
-      }
-    )
-    let timers = r.kinds->Array.flatMap(kind =>
-      kind.timers->Array.map(((timer, everyMs)) =>
-        NodeTimers.setInterval(
-          () =>
-            if r.running && !(r.off->Array.includes(kind.name)) {
-              kind.fire(~timer, ~now=Date.make(), send(r))
-              ->Promise.thenResolve(() => save(r))
-              ->ignore
-            },
-          Seed.Pace.realMs(r.speed, everyMs)->Math.Int.max(1),
-        )
-      )
+        }
+        runTimer(r, kind, ~timer, ~own)
+      })
     )
     // The clock and the occasions, moved on every simulated minute: the clock always, the
     // occasions of each kind that has any and is on.
@@ -322,7 +427,7 @@ let start = async (r: t): unit =>
         refresh(r)->ignore
       }
     , r.refreshMs)
-    r.handles = timers->Array.concat(plays)->Array.concat([reread])
+    r.handles = plays->Array.concat([reread])
   }
 
 /** Ends every timer and waits for the sends already under way: none is left half done. */
@@ -330,6 +435,8 @@ let stop = async (r: t): unit => {
   r.running = false
   r.handles->Array.forEach(NodeTimers.clearInterval)
   r.handles = []
+  r.timerHandles->Dict.valuesToArray->Array.forEach(NodeTimers.clearInterval)
+  r.timerHandles = Dict.make()
   let _ = await Promise.all(r.inFlight)
   save(r)
 }
@@ -455,16 +562,77 @@ let silence = (r: t, ~kind: string, ~id: string, ~ticks: int): result<unit, stri
   | Some(k) => k.silence(~id, ~ticks)
   }
 
-/** Switches a kind's timers on or off; by hand it still sends. */
-let switchKind = (r: t, ~kind: string, ~on: bool): result<unit, string> =>
+/** Switches a kind's occasions on or off: whether they begin and end by themselves. By hand they
+    still do, and its timers run as they are switched. Switched on, they play from the next minute. */
+let switchOccasions = (r: t, ~kind: string, ~on: bool): result<unit, string> =>
   switch r.kinds->Array.find(k => k.name == kind) {
   | None => Error(`no kind ${kind}`)
   | Some(_) =>
-    r.off = on ? r.off->Array.filter(k => k != kind) : r.off->Array.concat([kind])
+    r.off = r.off->Array.filter(k => k != kind)->Array.concat(on ? [] : [kind])
     Ok()
   }
 
-let isOn = (r: t, ~kind: string): bool => !(r.off->Array.includes(kind))
+/** Switches one of a kind's timers on or off; by hand the kind still sends. Switched on, it runs
+    from its next tick. */
+let switchTimer = (r: t, ~kind: string, ~timer: string, ~on: bool): result<unit, string> =>
+  switch r.kinds->Array.find(k => k.name == kind) {
+  | None => Error(`no kind ${kind}`)
+  | Some(k) if !(k.timers->Array.some(((name, _)) => name == timer)) =>
+    Error(`${kind} has no timer ${timer}`)
+  | Some(_) =>
+    let key = timerKey(~kind, ~timer)
+    r.timersOff = r.timersOff->Array.filter(k => k != key)->Array.concat(on ? [] : [key])
+    Ok()
+  }
+
+/** Sets how often one of a kind's timers runs, in simulated ms; running, it runs at it from now. */
+let setTimer = (r: t, ~kind: string, ~timer: string, ~everyMs: float): result<unit, string> =>
+  switch r.kinds->Array.find(k => k.name == kind) {
+  | None => Error(`no kind ${kind}`)
+  | Some(k) =>
+    switch k.timers->Array.find(((name, _)) => name == timer) {
+    | None => Error(`${kind} has no timer ${timer}`)
+    | Some(_) if everyMs <= 0. => Error("a timer runs every so many minutes, more than 0")
+    | Some((_, own)) =>
+      r.every->Dict.set(timerKey(~kind, ~timer), everyMs)
+      if r.running {
+        runTimer(r, k, ~timer, ~own)
+      }
+      save(r)
+      Ok()
+    }
+  }
+
+/** Switches all a kind plays by itself, its occasions and every timer, on or off; by hand it still
+    sends. */
+let switchKind = (r: t, ~kind: string, ~on: bool): result<unit, string> =>
+  switchOccasions(r, ~kind, ~on)->Result.map(() =>
+    r.kinds
+    ->Array.find(k => k.name == kind)
+    ->Option.forEach(k =>
+      k.timers->Array.forEach(((timer, _)) => switchTimer(r, ~kind, ~timer, ~on)->ignore)
+    )
+  )
+
+/** Whether a kind's occasions begin and end by themselves. */
+let occasionsOn = (r: t, ~kind: string): bool => !(r.off->Array.includes(kind))
+
+/** Whether a kind plays anything by itself: its occasions, or any of its timers. */
+let isOn = (r: t, ~kind: string): bool =>
+  r.kinds
+  ->Array.find(k => k.name == kind)
+  ->Option.mapOr(false, k =>
+    (k.occasions() != [] && occasionsOn(r, ~kind)) ||
+      k.timers->Array.some(((timer, _)) => timerOn(r, ~kind, ~timer))
+  )
 
 /** The last sends, oldest first. */
-let recent = (r: t): array<sent> => r.recent
+/** The last sends, oldest first, kept between runs; with each twin's last one where newer sends
+    of others pushed it out, so every twin that ever sent says when it last did. */
+let recent = (r: t): array<sent> => {
+  let listed = (s: sent) => r.recent->Array.some(x => x.kind == s.kind && x.id == s.id)
+  switch r.last->Dict.valuesToArray->Array.filter(s => !listed(s)) {
+  | [] => r.recent
+  | older => Array.concat(older, r.recent)->Array.toSorted((a, b) => String.compare(a.at, b.at))
+  }
+}

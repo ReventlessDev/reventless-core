@@ -3,6 +3,11 @@
 // while they run. They stay a client of the platform: they read views through
 // GraphQL and send through the inbound translations' doors, in this process only
 // for convenience. Served at `/__inmemory/standins` and as domain MCP tools.
+// Their timers run from the start (a charger reports its meter every minute while it charges);
+// their occasions (sessions begun and ended by themselves) start switched off until they are
+// switched on (the workspace's Devices tab, or `/__inmemory/standins/switch`), unless
+// `REVENTLESS_STANDINS=play`. Each timer is switched, and its interval set, on its own. Off, a
+// kind still sends by hand and hears what it is told.
 
 module Standin = ReventlessStandin.Standin
 module Seed = ReventlessSeed.Seed
@@ -22,6 +27,12 @@ let envVar = "REVENTLESS_STANDINS"
 
 let isOff = (~env=NodeProcess.env): bool =>
   env->Dict.get(envVar)->Option.map(String.toLowerCase) == Some("off")
+
+/** Whether the kinds' occasions begin and end by themselves from the start: only with
+    `REVENTLESS_STANDINS=play`. Without it they wait to be switched on, so a run begins nothing
+    nobody asked for. */
+let playsAtStart = (~env=NodeProcess.env): bool =>
+  env->Dict.get(envVar)->Option.map(String.toLowerCase) == Some("play")
 
 let running: ref<option<Standin.Runtime.t>> = ref(None)
 
@@ -109,6 +120,7 @@ let start = async (config: config, ~domainPort: int, ~env=NodeProcess.env): unit
         ->Option.flatMap(s => Int.fromString(s))
         ->Option.getOr(config.seed->Option.getOr(1)),
         ~keepIn=?keptFile(),
+        ~off=playsAtStart(~env) ? [] : config.kinds->Array.map(k => k.name),
         (),
       )
       LocalCapabilities.registerDevices(devicesOf(runtime))
@@ -128,9 +140,9 @@ let start = async (config: config, ~domainPort: int, ~env=NodeProcess.env): unit
       info(
         `${config.kinds
           ->Array.map(k => k.name)
-          ->Array.join(
-            ", ",
-          )} at ${runtime.speed->Float.toString}x, served at ${base}/__inmemory/standins`,
+          ->Array.join(", ")} at ${runtime.speed->Float.toString}x, ${playsAtStart(~env)
+            ? "playing"
+            : "occasions switched off until switched on"}, served at ${base}/__inmemory/standins`,
       )
     }
   }
@@ -181,20 +193,7 @@ let occasionJson = (o: Standin.Kind.shown): JSON.t =>
     ),
   )
 
-let sentJson = (s: Standin.Runtime.sent): JSON.t =>
-  JSON.Encode.object(
-    Dict.fromArray(
-      [
-        ("kind", str(s.kind)),
-        ("id", str(s.id)),
-        ("slice", str(s.slice)),
-        ("status", JSON.Encode.int(s.status)),
-        ("at", str(s.at)),
-        ("body", s.body),
-        ...s.error->Option.mapOr([], e => [("error", str(e))]),
-      ],
-    ),
-  )
+let sentJson = Standin.Runtime.sentToJson
 
 /** Every kind with its twins and their state, its rates and whether it runs; the last sends. */
 let stateJson = (r: Standin.Runtime.t): JSON.t =>
@@ -210,6 +209,26 @@ let stateJson = (r: Standin.Runtime.t): JSON.t =>
             Dict.fromArray([
               ("name", str(k.name)),
               ("on", JSON.Encode.bool(r->Standin.Runtime.isOn(~kind=k.name))),
+              ("occasionsOn", JSON.Encode.bool(r->Standin.Runtime.occasionsOn(~kind=k.name))),
+              (
+                "timers",
+                k.timers
+                ->Array.map(((timer, own)) =>
+                  JSON.Encode.object(
+                    Dict.fromArray([
+                      ("name", str(timer)),
+                      (
+                        "everyMinutes",
+                        JSON.Encode.float(
+                          r->Standin.Runtime.everyOf(~kind=k.name, ~timer, ~own) /. minute,
+                        ),
+                      ),
+                      ("on", JSON.Encode.bool(r->Standin.Runtime.timerOn(~kind=k.name, ~timer))),
+                    ]),
+                  )
+                )
+                ->JSON.Encode.array,
+              ),
               ("byHandOnly", JSON.Encode.bool(k.timers == [])),
               ("messages", k.messages->Array.map(str)->JSON.Encode.array),
               ("rates", ratesJson(k.rates())),
@@ -258,14 +277,32 @@ let sendByHand = async (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
   | _ => (400, errorJson("give kind, id and message"))
   }
 
+/** Switches what a kind plays by itself: with `timer`, that timer; with `occasions: true`, its
+    occasions; else all of it. */
 let switchKind = (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
   switch (field(d, "kind"), d->Dict.get("on")->Option.flatMap(JSON.Decode.bool)) {
   | (Some(kind), Some(on)) =>
-    switch r->Standin.Runtime.switchKind(~kind, ~on) {
+    let switched = switch (field(d, "timer"), d->Dict.get("occasions")) {
+    | (Some(timer), _) => r->Standin.Runtime.switchTimer(~kind, ~timer, ~on)
+    | (None, Some(Boolean(true))) => r->Standin.Runtime.switchOccasions(~kind, ~on)
+    | _ => r->Standin.Runtime.switchKind(~kind, ~on)
+    }
+    switch switched {
     | Ok() => (200, stateJson(r))
     | Error(why) => (404, errorJson(why))
     }
   | _ => (400, errorJson("give kind and on"))
+  }
+
+/** Sets how often one of a kind's timers runs, in simulated minutes. */
+let setTimer = (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
+  switch (field(d, "kind"), field(d, "timer"), number(d, "everyMinutes")) {
+  | (Some(kind), Some(timer), Some(minutes)) =>
+    switch r->Standin.Runtime.setTimer(~kind, ~timer, ~everyMs=minutes *. minute) {
+    | Ok() => (200, stateJson(r))
+    | Error(why) => (400, errorJson(why))
+    }
+  | _ => (400, errorJson("give kind, timer and everyMinutes"))
   }
 
 /** Changes a kind's misbehaviour (any of its four rates), and with `silenceInstance` and
@@ -396,6 +433,7 @@ let route = async (~method: string, ~path: string, ~body: string): option<(int, 
         | ("GET", "" | "/", _) => (200, stateJson(r))
         | ("POST", "/send", Some(d)) => await sendByHand(r, d)
         | ("POST", "/switch", Some(d)) => switchKind(r, d)
+        | ("POST", "/timer", Some(d)) => setTimer(r, d)
         | ("POST", "/misbehave", Some(d)) => misbehave(r, d)
         | ("POST", "/occasion", Some(d)) => setOccasion(r, d)
         | ("POST", "/wave", Some(d)) => await wave(r, d)
@@ -448,10 +486,17 @@ let registerTools = () => {
   )
   tool(
     ~name="local_standin_switch",
-    ~description="Switches a kind on or off: off, its instances send nothing by themselves.",
-    ~properties=`{"kind": {"type": "string"}, "on": {"type": "boolean"}}`,
+    ~description="Switches what a kind plays by itself on or off: with timer, that timer (such as a meter reading every minute); with occasions: true, its occasions (sessions begun and ended by themselves); with neither, all of it. By hand it still sends.",
+    ~properties=`{"kind": {"type": "string"}, "on": {"type": "boolean"}, "timer": {"type": "string"}, "occasions": {"type": "boolean"}}`,
     ~required=`["kind", "on"]`,
     ~run=async (r, d) => switchKind(r, d),
+  )
+  tool(
+    ~name="local_standin_timer",
+    ~description="Sets how often one of a kind's timers runs, in simulated minutes. The kinds' timers are listed by local_standins.",
+    ~properties=`{"kind": {"type": "string"}, "timer": {"type": "string"}, "everyMinutes": {"type": "number"}}`,
+    ~required=`["kind", "timer", "everyMinutes"]`,
+    ~run=async (r, d) => setTimer(r, d),
   )
   tool(
     ~name="local_standin_misbehave",
