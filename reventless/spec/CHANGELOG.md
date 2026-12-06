@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.226 (2026-12-06)
+
+### Features
+
+* **spec:** money takes a percent and splits by ratio, each with its rounding said ([d168c56](https://github.com/ReventlessDev/reventless-core/commit/d168c5688934d9024a19e9c0dca0dddfbcc347d3))
+
+
 # 3.0.0-alpha.225 (2026-12-05)
 
 ### Features
