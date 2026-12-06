@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.26 (2026-12-06)
+
+### Features
+
+* **core:** one inbound translation takes several messages ([c4cfd53](https://github.com/ReventlessDev/reventless-core/commit/c4cfd5324af1317f2ae79ba858f753e794d0de1d))
+
+
 # 1.0.0-alpha.25 (2026-12-06)
 
 **Note:** Version bump only for package @reventlessdev/reventless-standin-fixture
