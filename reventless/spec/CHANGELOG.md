@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.228 (2026-12-07)
+
+### Bug Fixes
+
+* **spec:** a key a decision reads whole is another entity's, for its partition ([3d72e5c](https://github.com/ReventlessDev/reventless-core/commit/3d72e5c87e77533a97037a5a305d8e09ec3e9cc6))
+
+
 # 3.0.0-alpha.227 (2026-12-06)
 
 ### Features
