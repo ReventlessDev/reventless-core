@@ -60,15 +60,15 @@ SQLite writes one file at the configured path. You can poke at it with the stand
 ```bash
 sqlite3 ./.reventless/local.db
 sqlite> .tables
-event_log  qdb_Orders  qdb_Products
+event_log  qdb_Ordering__Orders  qdb_Catalog__Products
 sqlite> SELECT * FROM event_log LIMIT 5;
-sqlite> SELECT partition_key, item FROM qdb_Orders LIMIT 5;
+sqlite> SELECT partition_key, item FROM qdb_Ordering__Orders LIMIT 5;
 ```
 
 The schema is:
 
 - `event_log(log_name, aggregate_id, seq_nr, payload, PRIMARY KEY(log_name, aggregate_id, seq_nr))`
-- `qdb_<name>(partition_key, sub_key, item, PRIMARY KEY(partition_key, sub_key))` — one table per QueryDb
+- `qdb_<key>(partition_key, sub_key, item, PRIMARY KEY(partition_key, sub_key))` — one table per QueryDb; `<key>` is `<System>__<Name>` for a system's read model, the name alone for the platform's own (see [QueryDb](/infrastructure/local/adapters/querydb))
 
 Delete the file to reset everything. Committing a sample `local.db` into a fixtures folder is a reasonable way to share a deterministic demo dataset with collaborators.
 

@@ -65,7 +65,13 @@ depends on index-shaped queries or TTL expiry.
 
 ### Schema
 
-One table per registered QueryDb, named `qdb_<name>` (dashes become underscores):
+One table per registered QueryDb, named `qdb_<key>` (dashes become underscores). A system's
+read model is kept by its system and its name, `<System>__<Name>` (`qdb_Flexibility__TellChargerTodo`):
+two systems may each have a read model of one name, and one local platform runs them all in one
+process, so each keeps its own rows, bus registrations and catch-up point. The platform's own
+stores, which belong to no system, are kept by their name alone (`qdb_Plugins`). A database
+written before read models were kept by their system is moved in place on start: the first
+system that makes a name takes its table, catch-up points and recorded shape.
 
 ```sql
 CREATE TABLE qdb_<name> (
