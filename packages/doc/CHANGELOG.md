@@ -718,6 +718,8 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-08
+- feat(automation): an automation works through a view's rows while a time lasts ([e95920c](https://github.com/ReventlessDev/reventless-core/commit/e95920c73d5c1e25851780f14b7e3c8958ad80e4))
 ### 2026-12-07
 - docs(local): a read model's table is named by its system and its name ([ea42951](https://github.com/ReventlessDev/reventless-core/commit/ea429511f2abe6a166e30ed93a4d67ceaf855f1a))
 ### 2026-12-07
