@@ -947,6 +947,64 @@ describe("DcbScopeInference:", () => {
         expect(Reventless.DcbValidation.validateWholeReads(~shapes=boundary))->toEqual([])
       },
     )
+
+    // A step that turns down every session in a call's area: it decides over the call, reads
+    // every session whole, and writes one event per session that names both. The session is
+    // another entity's, read or not by its key, so the call is what is left.
+    testSync(
+      "a key read whole is another entity's: it is subtracted and never given back",
+      () => {
+        let addGridArea = slice(
+          "AddGridArea",
+          ~command=[scal("gridAreaId")],
+          ~produced=[ev("GridAreaAdded", [scal("gridAreaId")])],
+        )
+        let gridArea = ev("GridAreaAdded", [scal("gridAreaId")])
+        let requestReduction = slice(
+          "RequestReduction",
+          ~command=[scal("reductionCallId")],
+          ~consumed=[gridArea],
+          ~produced=[ev("ReductionRequested", [scal("reductionCallId"), scal("gridAreaId")])],
+          ~chapter="Call",
+        )
+        let startSession = slice(
+          "StartSession",
+          ~command=[scal("sessionId")],
+          ~consumed=[gridArea],
+          ~produced=[ev("SessionStarted", [scal("sessionId"), scal("gridAreaId")])],
+          ~chapter="Session",
+        )
+        let throttle = slice(
+          "ThrottleSessionsForCall",
+          ~command=[scal("reductionCallId")],
+          ~consumed=[
+            ev("ReductionRequested", [scal("reductionCallId"), scal("gridAreaId")]),
+            ev(
+              "SessionThrottled",
+              [scal("reductionCallId"), scal("gridAreaId"), scal("sessionId")],
+            ),
+            whole("SessionStarted", [scal("sessionId"), scal("gridAreaId")]),
+          ],
+          ~produced=[
+            ev(
+              "SessionThrottled",
+              [scal("reductionCallId"), scal("gridAreaId"), scal("sessionId")],
+            ),
+          ],
+          ~chapter="Call",
+        )
+        let inferred = DSI.infer([addGridArea, requestReduction, startSession, throttle])
+        expect(inferred.ambiguities)->toEqual([])
+        expect(inferred.partitionBySlice->Dict.get("ThrottleSessionsForCall"))->toEqual(
+          Some("reductionCallId"),
+        )
+        expect(throttle->DSI.foreignConsumedKeys)->toEqual([
+          "gridAreaId",
+          "reductionCallId",
+          "sessionId",
+        ])
+      },
+    )
   })
 
   describe("ambiguity surfacing", () => {

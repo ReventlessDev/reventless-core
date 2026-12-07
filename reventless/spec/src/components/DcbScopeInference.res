@@ -44,8 +44,10 @@ The four rules (over the representation):
    AND-ing it into the clause would hide every order event that does not carry it,
    so it is payload. See `commandPayloadKeys`.
 
-A consumed arm marked `@readWhole` takes no part in any rule: the slice reads every event of the
-type by the kind tag (`kindTagKey`), whatever its command carries. See `withWholeKinds`.
+A consumed arm marked `@readWhole` is read by no key: the slice reads every event of the type by
+the kind tag (`kindTagKey`), whatever its command carries (see `withWholeKinds`), so it takes no
+part in rules 2 to 4. In rule 1 its keys are still another entity's: they are subtracted, and they
+are never given back.
 */
 /** A field the slice graph treats as an entity identity.
 
@@ -247,9 +249,21 @@ sees only one slice).
 let foreignConsumedKeys = (s: sliceShape): array<string> => {
   let ownProduced = Set.make()
   s.produced->Array.forEach(e => ownProduced->Set.add(e.eventType))
+  // An arm read whole counts too: the slice reads it by its kind, not by these keys, but they are
+  // still another entity's. `ThrottleSessionsForCall` reads every `SessionStarted` and writes
+  // `SessionThrottled({reductionCallId, sessionId})`: the session is not what it decides over.
   dedupSorted(
-    s->partitionArms->Array.flatMap(e => ownProduced->Set.has(e.eventType) ? [] : e->keysOfEvent),
+    s.consumed->Array.flatMap(e => ownProduced->Set.has(e.eventType) ? [] : e->keysOfEvent),
   )
+}
+
+/** The arms a slice reads whole that it does not itself produce. Their keys are other entities'
+    (they take part in rule 1's subtraction), and reading every event of a kind is never reading
+    one's own entity's history, so they never give a key back. */
+let foreignWholeArms = (s: sliceShape): array<eventShape> => {
+  let own = Set.make()
+  s.produced->Array.forEach(e => own->Set.add(e.eventType))
+  s.consumed->Array.filter(e => e.whole == Some(true) && !(own->Set.has(e.eventType)))
 }
 
 /**
@@ -475,6 +489,7 @@ let resolvePartitions = (slices: array<sliceShape>): partitionResolution => {
         s
         ->foreignArms
         ->Array.filter(e => e->keysOfEvent->Array.includes(k) && !armIsIdentity(e, k, known))
+        ->Array.concat(s->foreignWholeArms->Array.filter(e => e->keysOfEvent->Array.includes(k)))
         ->Array.map(e => e.eventType)
       arms->Array.length > 0 ? Some((k, arms)) : None
     })

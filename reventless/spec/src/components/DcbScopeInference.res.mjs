@@ -80,13 +80,27 @@ function foreignConsumedKeys(s) {
   s.produced.forEach(e => {
     ownProduced.add(e.eventType);
   });
-  return dedupSorted(partitionArms(s).flatMap(e => {
+  return dedupSorted(s.consumed.flatMap(e => {
     if (ownProduced.has(e.eventType)) {
       return [];
     } else {
       return e.idFields.map(tagKeyOf);
     }
   }));
+}
+
+function foreignWholeArms(s) {
+  let own = new Set();
+  s.produced.forEach(e => {
+    own.add(e.eventType);
+  });
+  return s.consumed.filter(e => {
+    if (Primitive_object.equal(e.whole, true)) {
+      return !own.has(e.eventType);
+    } else {
+      return false;
+    }
+  });
 }
 
 function readByKeys(arms, partition) {
@@ -242,7 +256,7 @@ function resolvePartitions(slices) {
       } else {
         return false;
       }
-    }).map(e => e.eventType);
+    }).concat(foreignWholeArms(s).filter(e => e.idFields.map(tagKeyOf).includes(k))).map(e => e.eventType);
     if (arms.length !== 0) {
       return [
         k,
@@ -490,6 +504,7 @@ export {
   consumedKeys,
   commandScalarKeys,
   foreignConsumedKeys,
+  foreignWholeArms,
   readByKeys,
   foreignArms,
   producersOf,
