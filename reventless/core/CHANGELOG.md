@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.367 (2026-12-07)
+
+### Features
+
+* **local:** two systems may each keep a read model of one name ([6ce9090](https://github.com/ReventlessDev/reventless-core/commit/6ce90907b6263f895631b0d881bd9514c1cce182))
+
+
 # 3.0.0-alpha.366 (2026-12-06)
 
 ### Features
