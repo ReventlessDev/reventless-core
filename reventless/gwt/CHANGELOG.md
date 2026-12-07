@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.318 (2026-12-07)
+
+### Features
+
+* **automation:** an automation works through a view's rows while a time lasts ([e95920c](https://github.com/ReventlessDev/reventless-core/commit/e95920c73d5c1e25851780f14b7e3c8958ad80e4))
+
+
 # 1.0.0-alpha.317 (2026-12-07)
 
 **Note:** Version bump only for package @reventlessdev/reventless-gwt
