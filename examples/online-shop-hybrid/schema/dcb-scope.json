@@ -3,6 +3,8 @@
     "partitionBySlice": {
       "AddCategory": "categoryId",
       "AddProduct": "productId",
+      "AnnounceSale": "saleId",
+      "ApplySalePrice": "productId",
       "ArchiveCategory": "categoryId",
       "ArchiveProduct": "productId",
       "CategoryImages": "categoryId",
@@ -17,7 +19,8 @@
       "UnarchiveProduct": "productId"
     },
     "crossPartitionTagKeys": [
-      "categoryId"
+      "categoryId",
+      "saleId"
     ],
     "crossPartitionPairs": [],
     "partitionKeyByEventType": {
@@ -42,7 +45,9 @@
       "ProductNameChanged": "productId",
       "ProductPriceChanged": "productId",
       "ProductPrimaryImageSet": "productId",
-      "ProductUnarchived": "productId"
+      "ProductUnarchived": "productId",
+      "SaleAnnounced": "saleId",
+      "SalePriceApplied": "productId"
     }
   },
   "ordering": {

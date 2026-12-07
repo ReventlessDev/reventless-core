@@ -5,6 +5,8 @@
 // Decisions
 module AddCategory = ReventlessGwt.Flow_GWT.DecisionStep(AddCategory, AddCategory_Decision)
 module AddProduct = ReventlessGwt.Flow_GWT.DecisionStep(AddProduct, AddProduct_Decision)
+module AnnounceSale = ReventlessGwt.Flow_GWT.DecisionStep(AnnounceSale, AnnounceSale_Decision)
+module ApplySalePrice = ReventlessGwt.Flow_GWT.DecisionStep(ApplySalePrice, ApplySalePrice_Decision)
 module ArchiveCategory = ReventlessGwt.Flow_GWT.DecisionStep(
   ArchiveCategory,
   ArchiveCategory_Decision,
@@ -47,6 +49,12 @@ module Categories = ReventlessGwt.Flow_GWT.ViewStep(Categories, Categories_Proje
 module ProductDemand = ReventlessGwt.Flow_GWT.ViewStep(ProductDemand, ProductDemand_Projection)
 module Products = ReventlessGwt.Flow_GWT.ViewStep(Products, Products_Projection)
 
+// Automations
+module MarkDownCategoryForSale = ReventlessGwt.Flow_GWT.AutomationStep(
+  MarkDownCategoryForSale,
+  MarkDownCategoryForSale_Automation,
+)
+
 // Ways in
 module ImportProduct = ReventlessGwt.Flow_GWT.InboundStep(ImportProduct, ImportProduct_Translation)
 
@@ -60,10 +68,12 @@ module Orders_Extension = ReventlessGwt.Flow_GWT.ExtensionStep(Orders_Extension.
 
 // What reacts and what decides, for `thenNothingElseReacts` and `whenSettled`.
 let parts: ReventlessGwt.Flow_GWT.parts = {
-  reacting: [Orders_Extension.reacting],
+  reacting: [MarkDownCategoryForSale.reacting, Orders_Extension.reacting],
   deciding: [
     AddCategory.deciding,
     AddProduct.deciding,
+    AnnounceSale.deciding,
+    ApplySalePrice.deciding,
     ArchiveCategory.deciding,
     ArchiveProduct.deciding,
     CategoryImages.deciding,

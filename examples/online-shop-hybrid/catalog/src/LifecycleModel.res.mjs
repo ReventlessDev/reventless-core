@@ -17,6 +17,13 @@ let model = [
     targets: ["Listed"]
   },
   {
+    component: "AnnounceSale",
+    command: "AnnounceSale",
+    level: "Collection",
+    allowedStates: [],
+    targets: []
+  },
+  {
     component: "ArchiveCategory",
     command: "ArchiveCategory",
     level: "Instance",

@@ -1342,7 +1342,7 @@ function AutomationStep(Spec) {
       let ticks = ticksOpt !== undefined ? ticksOpt : [];
       let fromLog = routedLog(s).flatMap(param => param[1]);
       let handled = handledBy(s, key);
-      let commands = A.sweep(fromLog.concat(ticks), s.now, undefined).commands.filter(param => !handled.includes(param[0]));
+      let commands = A.sweep(fromLog.concat(ticks), s.now, undefined, undefined).commands.filter(param => !handled.includes(param[0]));
       return [
         markHandled(s, key, commands.map(param => param[0])),
         commands

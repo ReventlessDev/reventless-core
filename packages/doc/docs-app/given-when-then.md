@@ -577,6 +577,8 @@ describe("AutoShipOrder AutomationSlice", () => {
 | `thenCommand(id, cmd)`, `thenNoCommand` | what either one publishes |
 | `givenEvents([event(e), …])` → `whenSweep` | every event routed by its source's name and decoded, exactly as the runtime does; `event(e, ~sourceId, ~recordedAt)` wraps a typed event |
 | `->atTime(t)` → `whenSweep(~now)` | the events without a time of their own were recorded at `t`; the sweep runs at `~now`, or, left out, at the latest recorded time. A deadline reads `givenEvents([placed])->atTime(day0)->whenSweep(~now=day3)` |
+| `whenSweep(~rows)`, `rowsOf(schema, rows)` | for an automation that works through a view: the view's rows the sweep is handed, not a projection of the events. `rowsOf` encodes typed rows with the view's schema, as the runtime reads them |
+| `->andThenSweep(~now, ~rows=?)` | a later sweep: the items still open at `~now` send to the targets they have not sent to yet, and `thenCommands` then checks this sweep's commands alone |
 | `thenCommands(pairs)`, `andThenEvents([…])`, `thenScenarioTodos(items)` | the commands the sweep issues; later events that resolve rows; the rows still open |
 
 The sweep applies events in order, as the runtime's to-do list does: the first

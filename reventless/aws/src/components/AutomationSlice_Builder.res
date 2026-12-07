@@ -22,6 +22,11 @@ module DeployTimeSchedules = {
   }
 }
 
+// Its Lambda reads the rows an automation works through (AutomationSliceEntryPoint_Ops).
+module DeployTimeRows = {
+  let readerFor = (~slice as _) => None
+}
+
 module Make = (
   Api: {
     let api: unit => Types.AppSync.api
@@ -37,6 +42,7 @@ module Make = (
     Api,
     DeployTimeSchedules,
     OutboundTranslationSlice_Builder.DeployTimeCapabilities,
+    DeployTimeRows,
   )
 
   module Make = (
@@ -99,6 +105,7 @@ module Make = (
           [],
           db => db.resources,
         ),
+        ~rows=?ReventlessCore.AutomationSlice_Rows.of_(Automation.worksThrough),
       )
 
       as_

@@ -68,8 +68,10 @@ type Platform_AutomationSliceDef {
   consumedEventTypes: [String!]!
   name: String!
   producedCommandTypes: [String!]!
+  rowsWhere: [String!]
   schedule: String
   targetName: String
+  worksThrough: String
 }
 
 type Platform_CommandDef {

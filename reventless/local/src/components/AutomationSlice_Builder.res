@@ -27,6 +27,7 @@ module Make = (Bus: LocalBus.T) => {
     Api,
     LocalAutomationSchedules,
     LocalCapabilities,
+    LocalAutomationRows.Make(Bus),
   )
 
   module Make = (

@@ -149,6 +149,25 @@ describe("AutomationSliceEntryPoint_Ops.parseHandlerConfigWithModules", () => {
     }
   })
 
+  testSync("an entry that works through a view carries its table and indexes", () => {
+    let config = compactConfig([
+      obj([
+        ("n", str("Restock")),
+        ("q", str("RestockTodo-abc")),
+        (
+          "r",
+          obj([("t", str("OpenBaskets-abc")), ("i", obj([("categoryId", str("byCategory"))]))]),
+        ),
+      ]),
+    ])
+    let e =
+      AutomationSliceEntryPoint_Ops.parseHandlerConfigWithModules(modules, config)->Array.getUnsafe(
+        0,
+      )
+    expect(e.rowsTable)->toEqual(Some("OpenBaskets-abc"))
+    expect(e.rowsIndexes)->toEqual(Some(Dict.fromArray([("categoryId", "byCategory")])))
+  })
+
   testSync("per-entry queue and urn override the shared defaults", () => {
     let config = compactConfig([
       obj([
@@ -223,7 +242,8 @@ describe("AutomationSliceEntryPoint_Ops.makeAutomationJsonEventsHandler", () => 
         receivedCtx := Some(ctx)
         steps->Array.push("phase1")
       },
-      phase2: async (_publish, ~publishJsonsAndWait as _=?) => steps->Array.push("phase2"),
+      phase2: async (_publish, ~publishJsonsAndWait as _=?, ~readRows as _=?) =>
+        steps->Array.push("phase2"),
       schedules: Dict.make(),
       takeScheduleChanges: () => [],
       rebuildSchedules: _ => (),
@@ -262,7 +282,8 @@ describe("AutomationSliceEntryPoint_Ops.makeAutomationJsonEventsHandler", () => 
     let callback: AutomationSliceEntryPoint_Ops.automationCallback = {
       todoItems: Dict.make(),
       phase1: async (_jsons, _ctx, ~capabilities as _) => steps->Array.push("phase1"),
-      phase2: async (_publish, ~publishJsonsAndWait as _=?) => steps->Array.push("phase2"),
+      phase2: async (_publish, ~publishJsonsAndWait as _=?, ~readRows as _=?) =>
+        steps->Array.push("phase2"),
       schedules: Dict.make(),
       takeScheduleChanges: () => [Put({key: "r1", time: daily})],
       rebuildSchedules: _ => (),

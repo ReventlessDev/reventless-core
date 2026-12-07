@@ -29,7 +29,7 @@ import * as AutomationSlice_Callback$ReventlessCore from "./AutomationSlice_Call
 import * as AutomationSlice_Schedules$ReventlessCore from "./AutomationSlice_Schedules.res.mjs";
 
 function Make(RuntimeEnvironment) {
-  return QueryDbStorage => (QueryDbResolvers => (EventCollectorChannel => (EventCollectorRuntimeBuilder => (Api => (Schedules => (Capabilities => {
+  return QueryDbStorage => (QueryDbResolvers => (EventCollectorChannel => (EventCollectorRuntimeBuilder => (Api => (Schedules => (Capabilities => (Rows => {
     let Make = Spec => (Automation => {
       let Callback = AutomationSlice_Callback$ReventlessCore.Make(Spec)(Automation);
       let queryDbName = Spec.name + "Todo";
@@ -116,6 +116,7 @@ function Make(RuntimeEnvironment) {
             }, opts)) : undefined;
           let schedulesOps = schedulesDb !== undefined ? Component$ReventlessCore.operations(Primitive_option.valFromOption(schedulesDb)).apply(ops => ops) : Pulumi.output(undefined);
           let platform = Schedules.platformFor(Spec.name);
+          let readRows = Stdlib_Option.flatMap(Automation.worksThrough, param => Rows.readerFor(Spec.name));
           let storedSchedules = {
             contents: []
           };
@@ -143,7 +144,7 @@ function Make(RuntimeEnvironment) {
                 await syncSchedules(schedulesOps, storedSchedules);
                 await AutomationSlice_Schedules$ReventlessCore.tell(platform, changes);
               }
-              Stdlib_Promise.$$catch(Callback.phase2(publishJsonsFn, publishJsonsAndWait).then(() => syncToQueryDb(queryDbOps)), exn => {
+              Stdlib_Promise.$$catch(Callback.phase2(publishJsonsFn, publishJsonsAndWait, readRows).then(() => syncToQueryDb(queryDbOps)), exn => {
                 let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), "unknown");
                 Effect.runSync(EffectLogger$ReventlessCore.logError(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, `detached phase 2 error: ` + errMsg));
                 return Promise.resolve();
@@ -166,7 +167,7 @@ function Make(RuntimeEnvironment) {
             let queryDbOps = param[2];
             let publishJsonsFn = param[1];
             let processPending = async () => {
-              await Callback.phase2(publishJsonsFn, publishJsonsAndWait);
+              await Callback.phase2(publishJsonsFn, publishJsonsAndWait, readRows);
               return await syncToQueryDb(queryDbOps);
             };
             let reconcileSchedules = async () => {
@@ -216,7 +217,7 @@ function Make(RuntimeEnvironment) {
       finish: EventCollectorRuntimeBuilder.finish,
       Make: Make
     };
-  }))))));
+  })))))));
 }
 
 export {

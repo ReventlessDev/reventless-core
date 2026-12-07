@@ -4,6 +4,7 @@ import * as Sury from "sury";
 import * as Effect from "@reventlessdev/rescript-effect/src/Effect.res.mjs";
 import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.js";
 import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
+import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
 import * as Clock from "effect/Clock";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
@@ -11,6 +12,7 @@ import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/Pii.res.mjs";
 import * as Clock$Reventless from "@reventlessdev/reventless-spec/src/components/Clock.res.mjs";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
@@ -30,6 +32,12 @@ let todoStatusSchema = Sury.union([
   Sury.literal("Abandoned")
 ]);
 
+let sentToSchema = Sury.$schema(s => ({
+  target: s.m(Sury.string),
+  sentAt: s.m(Sury.$option(Sury.string)),
+  tries: s.m(Sury.int32)
+}));
+
 let todoRowSchema = Sury.$schema(s => ({
   item: s.m(Sury.json),
   status: s.m(todoStatusSchema),
@@ -39,7 +47,10 @@ let todoRowSchema = Sury.$schema(s => ({
   retryCount: s.m(Sury.int32),
   maxRetries: s.m(Sury.$option(Sury.int32)),
   lastError: s.m(Sury.$option(Sury.string)),
-  source: s.m(Sury.$option(Message$ReventlessCore.flowSourceSchema))
+  source: s.m(Sury.$option(Message$ReventlessCore.flowSourceSchema)),
+  openUntil: s.m(Sury.$option(Sury.number)),
+  answered: s.m(Sury.$option(Sury.array(Sury.string))),
+  inFlight: s.m(Sury.$option(Sury.array(sentToSchema)))
 }));
 
 function todoRowSchemaFor(itemSchema) {
@@ -52,7 +63,10 @@ function todoRowSchemaFor(itemSchema) {
     retryCount: s.m(Sury.int32),
     maxRetries: s.m(Sury.$option(Sury.int32)),
     lastError: s.m(Sury.$option(Sury.string)),
-    source: s.m(Sury.$option(Message$ReventlessCore.flowSourceSchema))
+    source: s.m(Sury.$option(Message$ReventlessCore.flowSourceSchema)),
+    openUntil: s.m(Sury.$option(Sury.number)),
+    answered: s.m(Sury.$option(Sury.array(Sury.string))),
+    inFlight: s.m(Sury.$option(Sury.array(sentToSchema)))
   }));
 }
 
@@ -249,21 +263,24 @@ function Make(Spec) {
       let collected = param.collected;
       for (let i = 0, i_finish = collected.length; i < i_finish; ++i) {
         let match = collected[i];
+        let item = match[1];
         let key = match[0];
         let id = storedKey(key, capabilities);
         if (id !== undefined && !Stdlib_Option.isSome(todoItems[id])) {
-          let why = await storedItem(key, match[1]);
+          let why = await storedItem(key, item);
           if (why.TAG === "Ok") {
             let row_item = why._0;
             let row_createdAt = new Date().toISOString();
             let row_maxRetries = Spec.maxRetries;
+            let row_openUntil = Automation.openUntil(item);
             let row = {
               item: row_item,
               status: "Pending",
               createdAt: row_createdAt,
               retryCount: 0,
               maxRetries: row_maxRetries,
-              source: source
+              source: source,
+              openUntil: row_openUntil
             };
             todoItems[id] = row;
           } else {
@@ -342,7 +359,186 @@ function Make(Spec) {
       });
       scheduleChanges.contents = [];
     };
-    let phase2 = async (publishJsons, publishJsonsAndWait) => {
+    let inFlightOf = row => Object.fromEntries(Stdlib_Option.getOr(row.inFlight, []).map(s => [
+      s.target,
+      s
+    ]));
+    let isOpenItem = row => {
+      if (Stdlib_Option.isSome(row.openUntil)) {
+        return true;
+      } else {
+        return Stdlib_Option.isSome(Automation.worksThrough);
+      }
+    };
+    let sweeping = {};
+    let messageOf = exn => Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), "unknown");
+    let closed = row => {
+      let newrecord = {...row};
+      newrecord.inFlight = undefined;
+      newrecord.answered = undefined;
+      newrecord.completedAt = new Date().toISOString();
+      newrecord.status = "Completed";
+      return newrecord;
+    };
+    let wanted = async (key, item, now, readRows) => {
+      let W = Automation.worksThrough;
+      if (W === undefined) {
+        return {
+          TAG: "Ok",
+          _0: Stdlib_Option.mapOr(Automation.process(key, item, now), [], c => [c])
+        };
+      }
+      if (readRows === undefined) {
+        return {
+          TAG: "Error",
+          _0: `this platform reads no rows of ` + W.view
+        };
+      }
+      let where = W.rowsWhere.map(param => [
+        param[0],
+        param[1](item)
+      ]);
+      let rows;
+      try {
+        rows = await readRows(W.view, where);
+      } catch (raw_exn) {
+        let exn = Primitive_exceptions.internalToException(raw_exn);
+        return {
+          TAG: "Error",
+          _0: `the rows of ` + W.view + ` could not be read: ` + messageOf(exn)
+        };
+      }
+      let decoded = Stdlib_Array.filterMap(rows, json => {
+        let row;
+        try {
+          row = Util_Sury$Reventless.fromJson(json, W.rowSchema);
+        } catch (raw_exn) {
+          let exn = Primitive_exceptions.internalToException(raw_exn);
+          Effect.runSync(EffectLogger$ReventlessCore.logError(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, `a row of ` + W.view + ` could not be decoded and is left out: ` + messageOf(exn)));
+          return;
+        }
+        return Primitive_option.some(row);
+      });
+      return {
+        TAG: "Ok",
+        _0: W.processRows(key, item, decoded, now)
+      };
+    };
+    let sweepOpenRow = async (id, row, readRows, currentTime) => {
+      let comp = `AutomationSlice(` + Spec.name + `)`;
+      let ids = Stdlib_Option.map(row.source, EffectLogger$ReventlessCore.idsOfSource);
+      let until = row.openUntil;
+      if (until !== undefined && currentTime >= until) {
+        todoItems[id] = closed(row);
+        return [];
+      }
+      let field = await openRow(id, row);
+      switch (field.TAG) {
+        case "Open" :
+          let why = await wanted(field.key, field.item, currentTime, readRows);
+          if (why.TAG === "Ok") {
+            let answered = Stdlib_Option.getOr(row.answered, []).slice();
+            let inFlight = inFlightOf(row);
+            let lastError = {
+              contents: row.lastError
+            };
+            let awaiting = sent => {
+              let at = Stdlib_Option.flatMap(sent, s => s.sentAt);
+              if (at !== undefined) {
+                return currentTime - new Date(at).getTime() < processingTimeoutMs;
+              } else {
+                return false;
+              }
+            };
+            let seen = {};
+            let sends = [];
+            why._0.forEach(param => {
+              let target = param[0];
+              if (target in seen || answered.includes(target)) {
+                return;
+              }
+              seen[target] = true;
+              let prior = inFlight[target];
+              let tries = Stdlib_Option.mapOr(prior, 0, s => s.tries);
+              if (awaiting(prior)) {
+                return;
+              }
+              if (tries >= Spec.maxRetries) {
+                let why = target + ` was sent its command ` + tries.toString() + ` times without an answer, and is not sent again`;
+                answered.push(target);
+                Stdlib_Dict.$$delete(inFlight, target);
+                lastError.contents = why;
+                return Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, ids, id + `: ` + why));
+              }
+              let commandJson;
+              try {
+                commandJson = Util_Sury$Reventless.toJson(param[1], Spec.commandSchema);
+              } catch (raw_exn) {
+                let exn = Primitive_exceptions.internalToException(raw_exn);
+                let why$1 = `the command for ` + target + ` could not be encoded: ` + messageOf(exn);
+                inFlight[target] = {
+                  target: target,
+                  tries: tries + 1 | 0
+                };
+                lastError.contents = why$1;
+                return Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, ids, id + `: ` + why$1));
+              }
+              inFlight[target] = {
+                target: target,
+                sentAt: new Date().toISOString(),
+                tries: tries + 1 | 0
+              };
+              sends.push([
+                {
+                  id: target,
+                  meta: makeMeta(row),
+                  commandJson: commandJson
+                },
+                target
+              ]);
+            });
+            Object.keys(inFlight).forEach(target => {
+              if (!(target in seen) && !awaiting(inFlight[target])) {
+                return Stdlib_Dict.$$delete(inFlight, target);
+              }
+            });
+            let newrecord = {...row};
+            newrecord.inFlight = Object.values(inFlight);
+            newrecord.answered = answered;
+            newrecord.lastError = lastError.contents;
+            let done = Stdlib_Option.isNone(row.openUntil) && sends.length === 0 && Object.keys(inFlight).length === 0;
+            todoItems[id] = done ? closed(newrecord) : newrecord;
+            return sends;
+          }
+          Effect.runSync(EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, id + `: ` + why._0 + `; it stays open and the next sweep tries again`));
+          return [];
+        case "Gone" :
+          Effect.runSync(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, id + `: its ` + field._0 + ` was erased; nothing to do`));
+          todoItems[id] = closed(row);
+          return [];
+        case "Unopened" :
+          Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `failed to decode todoItem: ` + field._0));
+          return [];
+      }
+    };
+    let answeredBy = (id, target, refusal) => {
+      let row = todoItems[id];
+      if (row === undefined) {
+        return;
+      }
+      if (row.status !== "Pending") {
+        return;
+      }
+      let inFlight = inFlightOf(row);
+      Stdlib_Dict.$$delete(inFlight, target);
+      let answered = Stdlib_Option.getOr(row.answered, []);
+      let newrecord = {...row};
+      newrecord.inFlight = Object.values(inFlight);
+      newrecord.answered = answered.includes(target) ? answered : answered.concat([target]);
+      newrecord.lastError = Stdlib_Option.orElse(refusal, row.lastError);
+      todoItems[id] = newrecord;
+    };
+    let phase2 = async (publishJsons, publishJsonsAndWait, readRows) => {
       let publishJsons$1 = CommandSent$ReventlessCore.announcing(`AutomationSlice(` + Spec.name + `)`, publishJsons);
       let publishJsonsAndWait$1 = Stdlib_Option.map(publishJsonsAndWait, wait => CommandSent$ReventlessCore.announcingAndWaiting(`AutomationSlice(` + Spec.name + `)`, wait));
       let rowOfMsgId = {};
@@ -382,7 +578,7 @@ function Make(Spec) {
       });
       let pending = Object.entries(todoItems).filter(param => {
         let row = param[1];
-        if (row.status === "Pending") {
+        if (row.status === "Pending" && !isOpenItem(row)) {
           return true;
         } else if (row.status === "Failed") {
           return row.retryCount < Spec.maxRetries;
@@ -443,10 +639,55 @@ function Make(Spec) {
             break;
         }
       }
+      let openOfMsgId = {};
+      let openIds = Object.entries(todoItems).filter(param => {
+        let row = param[1];
+        if (row.status === "Pending" && isOpenItem(row)) {
+          return !(param[0] in sweeping);
+        } else {
+          return false;
+        }
+      }).map(param => param[0]);
+      openIds.forEach(id => {
+        sweeping[id] = true;
+      });
+      for (let i$1 = 0, i_finish$1 = openIds.length; i$1 < i_finish$1; ++i$1) {
+        let id$1 = openIds[i$1];
+        let row$1 = todoItems[id$1];
+        if (row$1 !== undefined) {
+          let sends;
+          try {
+            sends = await sweepOpenRow(id$1, row$1, readRows, currentTime);
+          } catch (raw_exn$1) {
+            let exn$1 = Primitive_exceptions.internalToException(raw_exn$1);
+            Effect.runSync(EffectLogger$ReventlessCore.logError(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, id$1 + `: the open item could not be swept: ` + messageOf(exn$1)));
+            sends = [];
+          }
+          sends.forEach(param => {
+            let msg = param[0];
+            openOfMsgId[msg.meta.msgId] = [
+              id$1,
+              param[1]
+            ];
+            commands.push(msg);
+          });
+        }
+      }
       let recordOutcome = outcome => {
         switch (outcome.TAG) {
+          case "Accepted" :
+            return Stdlib_Option.forEach(openOfMsgId[outcome.msgId], param => answeredBy(param[0], param[1], undefined));
           case "Rejected" :
-            let match = Stdlib_Option.flatMap(rowOfMsgId[outcome.msgId], id => Stdlib_Option.map(todoItems[id], row => [
+            let errorDetail = outcome.errorDetail;
+            let errorCode = outcome.errorCode;
+            let msgId = outcome.msgId;
+            if (msgId in openOfMsgId) {
+              return Stdlib_Option.forEach(openOfMsgId[msgId], param => {
+                let target = param[1];
+                answeredBy(param[0], target, target + `: ` + CommandTopic_Helpers$ReventlessCore.describeRefusal(errorCode, errorDetail));
+              });
+            }
+            let match = Stdlib_Option.flatMap(rowOfMsgId[msgId], id => Stdlib_Option.map(todoItems[id], row => [
               id,
               row
             ]));
@@ -458,7 +699,7 @@ function Make(Spec) {
               return;
             }
             let id = match[0];
-            let lastError = CommandTopic_Helpers$ReventlessCore.describeRefusal(outcome.errorCode, outcome.errorDetail);
+            let lastError = CommandTopic_Helpers$ReventlessCore.describeRefusal(errorCode, errorDetail);
             let updated = afterRefusal(row, outcome.cause, lastError);
             todoItems[id] = updated;
             if (updated.status === "Abandoned") {
@@ -467,7 +708,6 @@ function Make(Spec) {
             } else {
               return;
             }
-          case "Accepted" :
           case "Pending" :
             return;
         }
@@ -479,9 +719,9 @@ function Make(Spec) {
           } else {
             await publishJsons$1(commands);
           }
-        } catch (raw_exn$1) {
-          let exn$1 = Primitive_exceptions.internalToException(raw_exn$1);
-          let errMsg$1 = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn$1), Stdlib_JsExn.message), "unknown");
+        } catch (raw_exn$2) {
+          let exn$2 = Primitive_exceptions.internalToException(raw_exn$2);
+          let errMsg$1 = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn$2), Stdlib_JsExn.message), "unknown");
           Effect.runSync(EffectLogger$ReventlessCore.logError(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, `failed to publish commands: ` + errMsg$1));
           pending.forEach(param => {
             let id = param[0];
@@ -499,14 +739,33 @@ function Make(Spec) {
               return;
             }
           });
+          Object.values(openOfMsgId).forEach(param => {
+            let id = param[0];
+            let target = param[1];
+            let row = todoItems[id];
+            if (row === undefined) {
+              return;
+            }
+            let inFlight = inFlightOf(row);
+            Stdlib_Option.forEach(inFlight[target], s => {
+              inFlight[target] = {
+                target: target,
+                tries: s.tries
+              };
+            });
+            let newrecord = {...row};
+            newrecord.inFlight = Object.values(inFlight);
+            todoItems[id] = newrecord;
+          });
         }
       }
+      openIds.forEach(id => Stdlib_Dict.$$delete(sweeping, id));
       let abandonmentCommands = [];
-      for (let i$1 = 0, i_finish$1 = newlyAbandoned.length; i$1 < i_finish$1; ++i$1) {
-        let id$1 = newlyAbandoned[i$1];
-        let row$1 = todoItems[id$1];
-        if (row$1 !== undefined) {
-          let command = await abandonmentCommand(id$1, row$1);
+      for (let i$2 = 0, i_finish$2 = newlyAbandoned.length; i$2 < i_finish$2; ++i$2) {
+        let id$2 = newlyAbandoned[i$2];
+        let row$2 = todoItems[id$2];
+        if (row$2 !== undefined) {
+          let command = await abandonmentCommand(id$2, row$2);
           if (command !== undefined) {
             abandonmentCommands.push(command);
           }
@@ -517,9 +776,9 @@ function Make(Spec) {
       }
       try {
         return await publishJsons$1(abandonmentCommands);
-      } catch (raw_exn$2) {
-        let exn$2 = Primitive_exceptions.internalToException(raw_exn$2);
-        let errMsg$2 = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn$2), Stdlib_JsExn.message), "unknown");
+      } catch (raw_exn$3) {
+        let exn$3 = Primitive_exceptions.internalToException(raw_exn$3);
+        let errMsg$2 = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn$3), Stdlib_JsExn.message), "unknown");
         return Effect.runSync(EffectLogger$ReventlessCore.logError(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, `failed to publish abandonment commands: ` + errMsg$2));
       }
     };
@@ -537,6 +796,7 @@ function Make(Spec) {
 
 export {
   todoStatusSchema,
+  sentToSchema,
   todoRowSchema,
   todoRowSchemaFor,
   tickEvent,

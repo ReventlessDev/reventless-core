@@ -115,6 +115,8 @@ module ShipOrderAutomation: Reventless.AutomationSlice.Automation
     id,
     ShipOrderSpec.CreateShipment({orderId: id}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: ShipOrderSpec.todoItem, ~lastError) => {
     shipOrderExhaustedWith := shipOrderExhaustedWith.contents->Array.concat([lastError])
     None
@@ -128,6 +130,8 @@ module ShipOrderAutomation: Reventless.AutomationSlice.Automation
 module SkipProcessAutomation: Reventless.AutomationSlice.Automation
   with module Spec := SkipProcessSpec = {
   let process = (_id, _item: SkipProcessSpec.todoItem, ~now as _) => None
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: SkipProcessSpec.todoItem, ~lastError as _) => None
   let moduleUrl: string = %raw(`import.meta.url`)
   module M = Reventless.AutomationSlice.Mappings.Make(SkipProcessSpec)

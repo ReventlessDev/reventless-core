@@ -35,6 +35,8 @@ module ShipOrderSlice = {
     item.orderId,
     CreateShipment({orderId: item.orderId, address: item.shippingAddress}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item, ~lastError as _) => None
 }
 

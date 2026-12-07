@@ -2,15 +2,18 @@
 
 import * as Id$Reventless from "@reventlessdev/reventless-spec/src/types/Id.res.mjs";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as SaleId$CatalogPlugin from "./Sale/SaleId.res.mjs";
 import * as ProductId$CatalogSpec from "@reventlessdev/online-shop-hybrid-catalog-spec/src/ProductId.res.mjs";
 import * as Products$CatalogPlugin from "./Product/StateViewStream/Products.res.mjs";
 import * as AddProduct$CatalogPlugin from "./Product/StateChange/AddProduct.res.mjs";
 import * as Categories$CatalogPlugin from "./Category/StateViewStream/Categories.res.mjs";
 import * as CategoryId$CatalogPlugin from "./Category/CategoryId.res.mjs";
 import * as AddCategory$CatalogPlugin from "./Category/StateChange/AddCategory.res.mjs";
+import * as AnnounceSale$CatalogPlugin from "./Sale/StateChange/AnnounceSale.res.mjs";
 import * as ImportProduct$CatalogPlugin from "./Product/InboundTranslation/ImportProduct.res.mjs";
 import * as ProductDemand$CatalogPlugin from "./ProductDemand/StateViewStream/ProductDemand.res.mjs";
 import * as ProductImages$CatalogPlugin from "./Product/StateChange/ProductImages.res.mjs";
+import * as ApplySalePrice$CatalogPlugin from "./Product/StateChange/ApplySalePrice.res.mjs";
 import * as ArchiveProduct$CatalogPlugin from "./Product/StateChange/ArchiveProduct.res.mjs";
 import * as CategoryImages$CatalogPlugin from "./Category/StateChange/CategoryImages.res.mjs";
 import * as ImportProducts$CatalogPlugin from "./Task/ImportProducts.res.mjs";
@@ -28,11 +31,14 @@ import * as Products_Projection$CatalogPlugin from "./Product/StateViewStream/Pr
 import * as RecordProductDemand$CatalogPlugin from "./ProductDemand/StateChange/RecordProductDemand.res.mjs";
 import * as AddCategory_Decision$CatalogPlugin from "./Category/StateChange/AddCategory_Decision.res.mjs";
 import * as Orders_ExtensionPoint$OrderingSpec from "@reventlessdev/online-shop-hybrid-ordering-spec/src/Orders_ExtensionPoint.res.mjs";
+import * as AnnounceSale_Decision$CatalogPlugin from "./Sale/StateChange/AnnounceSale_Decision.res.mjs";
 import * as Categories_Projection$CatalogPlugin from "./Category/StateViewStream/Categories_Projection.res.mjs";
 import * as Products_ExtensionPoint$CatalogSpec from "@reventlessdev/online-shop-hybrid-catalog-spec/src/Products_ExtensionPoint.res.mjs";
 import * as ProductImages_Decision$CatalogPlugin from "./Product/StateChange/ProductImages_Decision.res.mjs";
+import * as ApplySalePrice_Decision$CatalogPlugin from "./Product/StateChange/ApplySalePrice_Decision.res.mjs";
 import * as ArchiveProduct_Decision$CatalogPlugin from "./Product/StateChange/ArchiveProduct_Decision.res.mjs";
 import * as CategoryImages_Decision$CatalogPlugin from "./Category/StateChange/CategoryImages_Decision.res.mjs";
+import * as MarkDownCategoryForSale$CatalogPlugin from "./Sale/Automation/MarkDownCategoryForSale.res.mjs";
 import * as RenameCategory_Decision$CatalogPlugin from "./Category/StateChange/RenameCategory_Decision.res.mjs";
 import * as ArchiveCategory_Decision$CatalogPlugin from "./Category/StateChange/ArchiveCategory_Decision.res.mjs";
 import * as ChangeProductDescription$CatalogPlugin from "./Product/StateChange/ChangeProductDescription.res.mjs";
@@ -46,6 +52,7 @@ import * as DiscontinueProduct_Decision$CatalogPlugin from "./Product/StateChang
 import * as RecordProductDemand_Decision$CatalogPlugin from "./ProductDemand/StateChange/RecordProductDemand_Decision.res.mjs";
 import * as Products_ExtensionPointMapping$CatalogPlugin from "./ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
 import * as ChangeProductDescription_Decision$CatalogPlugin from "./Product/StateChange/ChangeProductDescription_Decision.res.mjs";
+import * as MarkDownCategoryForSale_Automation$CatalogPlugin from "./Sale/Automation/MarkDownCategoryForSale_Automation.res.mjs";
 
 let dcbSliceSchemas = [
   {
@@ -61,6 +68,20 @@ let dcbSliceSchemas = [
     consumedEventSchema: AddProduct$CatalogPlugin.consumedEventSchema,
     eventSchema: AddProduct$CatalogPlugin.eventSchema,
     moduleUrl: AddProduct$CatalogPlugin.moduleUrl
+  },
+  {
+    name: AnnounceSale$CatalogPlugin.name,
+    commandSchema: AnnounceSale$CatalogPlugin.commandSchema,
+    consumedEventSchema: AnnounceSale$CatalogPlugin.consumedEventSchema,
+    eventSchema: AnnounceSale$CatalogPlugin.eventSchema,
+    moduleUrl: AnnounceSale$CatalogPlugin.moduleUrl
+  },
+  {
+    name: ApplySalePrice$CatalogPlugin.name,
+    commandSchema: ApplySalePrice$CatalogPlugin.commandSchema,
+    consumedEventSchema: ApplySalePrice$CatalogPlugin.consumedEventSchema,
+    eventSchema: ApplySalePrice$CatalogPlugin.eventSchema,
+    moduleUrl: ApplySalePrice$CatalogPlugin.moduleUrl
   },
   {
     name: ArchiveCategory$CatalogPlugin.name,
@@ -182,6 +203,40 @@ function Make(Platform) {
     evolve: AddProduct_Decision$CatalogPlugin.evolve,
     decide: AddProduct_Decision$CatalogPlugin.decide,
     moduleUrl: AddProduct_Decision$CatalogPlugin.moduleUrl
+  });
+  let AnnounceSaleSlice = Platform.StateChangeSlice.Make({
+    name: AnnounceSale$CatalogPlugin.name,
+    moduleUrl: AnnounceSale$CatalogPlugin.moduleUrl,
+    consumedEventSchema: AnnounceSale$CatalogPlugin.consumedEventSchema,
+    errorSchema: AnnounceSale$CatalogPlugin.errorSchema,
+    eventSchema: AnnounceSale$CatalogPlugin.eventSchema,
+    commandSchema: AnnounceSale$CatalogPlugin.commandSchema,
+    authorizationOf: AnnounceSale$CatalogPlugin.authorizationOf,
+    commandTransition: AnnounceSale$CatalogPlugin.commandTransition,
+    traits: AnnounceSale$CatalogPlugin.traits,
+    readConsistency: AnnounceSale$CatalogPlugin.readConsistency
+  })({
+    initialState: AnnounceSale_Decision$CatalogPlugin.initialState,
+    evolve: AnnounceSale_Decision$CatalogPlugin.evolve,
+    decide: AnnounceSale_Decision$CatalogPlugin.decide,
+    moduleUrl: AnnounceSale_Decision$CatalogPlugin.moduleUrl
+  });
+  let ApplySalePriceSlice = Platform.StateChangeSlice.Make({
+    name: ApplySalePrice$CatalogPlugin.name,
+    moduleUrl: ApplySalePrice$CatalogPlugin.moduleUrl,
+    consumedEventSchema: ApplySalePrice$CatalogPlugin.consumedEventSchema,
+    errorSchema: ApplySalePrice$CatalogPlugin.errorSchema,
+    eventSchema: ApplySalePrice$CatalogPlugin.eventSchema,
+    commandSchema: ApplySalePrice$CatalogPlugin.commandSchema,
+    authorizationOf: ApplySalePrice$CatalogPlugin.authorizationOf,
+    commandTransition: ApplySalePrice$CatalogPlugin.commandTransition,
+    traits: ApplySalePrice$CatalogPlugin.traits,
+    readConsistency: ApplySalePrice$CatalogPlugin.readConsistency
+  })({
+    initialState: ApplySalePrice_Decision$CatalogPlugin.initialState,
+    evolve: ApplySalePrice_Decision$CatalogPlugin.evolve,
+    decide: ApplySalePrice_Decision$CatalogPlugin.decide,
+    moduleUrl: ApplySalePrice_Decision$CatalogPlugin.moduleUrl
   });
   let ArchiveCategorySlice = Platform.StateChangeSlice.Make({
     name: ArchiveCategory$CatalogPlugin.name,
@@ -429,6 +484,22 @@ function Make(Platform) {
     project: Products_Projection$CatalogPlugin.project,
     moduleUrl: Products_Projection$CatalogPlugin.moduleUrl
   });
+  let MarkDownCategoryForSaleSlice = Platform.AutomationSlice.Make({
+    name: MarkDownCategoryForSale$CatalogPlugin.name,
+    moduleUrl: MarkDownCategoryForSale$CatalogPlugin.moduleUrl,
+    todoItemSchema: MarkDownCategoryForSale$CatalogPlugin.todoItemSchema,
+    commandSchema: MarkDownCategoryForSale$CatalogPlugin.commandSchema,
+    maxRetries: MarkDownCategoryForSale$CatalogPlugin.maxRetries,
+    targetName: MarkDownCategoryForSale$CatalogPlugin.targetName,
+    schedule: MarkDownCategoryForSale$CatalogPlugin.schedule
+  })({
+    process: MarkDownCategoryForSale_Automation$CatalogPlugin.process,
+    onExhausted: MarkDownCategoryForSale_Automation$CatalogPlugin.onExhausted,
+    openUntil: MarkDownCategoryForSale_Automation$CatalogPlugin.openUntil,
+    worksThrough: MarkDownCategoryForSale_Automation$CatalogPlugin.worksThrough,
+    moduleUrl: MarkDownCategoryForSale_Automation$CatalogPlugin.moduleUrl,
+    mappings: MarkDownCategoryForSale_Automation$CatalogPlugin.mappings
+  });
   let ImportProductSlice = Platform.InboundTranslationSlice.Make({
     name: ImportProduct$CatalogPlugin.name,
     moduleUrl: ImportProduct$CatalogPlugin.moduleUrl,
@@ -506,6 +577,8 @@ function Make(Platform) {
   ], [
     AddCategorySlice,
     AddProductSlice,
+    AnnounceSaleSlice,
+    ApplySalePriceSlice,
     ArchiveCategorySlice,
     ArchiveProductSlice,
     CategoryImagesSlice,
@@ -518,7 +591,7 @@ function Make(Platform) {
     RenameCategorySlice,
     UnarchiveCategorySlice,
     UnarchiveProductSlice
-  ], undefined, undefined, [ImportProductSlice], [Orders_Extension], [{
+  ], [MarkDownCategoryForSaleSlice], undefined, [ImportProductSlice], [Orders_Extension], [{
       ExtensionPoint: {
         name: Products_ExtensionPoint$CatalogSpec.name,
         moduleUrl: Products_ExtensionPoint$CatalogSpec.moduleUrl,
@@ -549,6 +622,14 @@ function Make(Platform) {
     ],
     [
       "AddProduct",
+      "Product"
+    ],
+    [
+      "AnnounceSale",
+      "Sale"
+    ],
+    [
+      "ApplySalePrice",
       "Product"
     ],
     [
@@ -588,6 +669,10 @@ function Make(Platform) {
       "Product"
     ],
     [
+      "MarkDownCategoryForSale",
+      "Sale"
+    ],
+    [
       "ProductDemand",
       "ProductDemand"
     ],
@@ -615,10 +700,15 @@ function Make(Platform) {
       "UnarchiveProduct",
       "Product"
     ]
-  ]), LifecycleModel$CatalogPlugin.model, [CategoryId$CatalogPlugin.key], undefined, undefined);
+  ]), LifecycleModel$CatalogPlugin.model, [
+    CategoryId$CatalogPlugin.key,
+    SaleId$CatalogPlugin.key
+  ], undefined, undefined);
   let make = () => Platform.Plugin.make("Catalog", 5, [Products_ExtensionPoint], [Orders_Extension], undefined, undefined, [ImportProductsTask], [
     AddCategorySlice,
     AddProductSlice,
+    AnnounceSaleSlice,
+    ApplySalePriceSlice,
     ArchiveCategorySlice,
     ArchiveProductSlice,
     CategoryImagesSlice,
@@ -635,10 +725,12 @@ function Make(Platform) {
     CategoriesStreamSlice,
     ProductDemandStreamSlice,
     ProductsStreamSlice
-  ], undefined, undefined, [ImportProductSlice], undefined, undefined, Stdlib_Option.map(process.env.CATALOG_UI_BUNDLE_URL, url => Platform.Plugin.makeAutoUIManifest(url, "Catalog", pluginStructure, ["platform-summary"], ["resource-detail"])), pluginStructure, undefined);
+  ], [MarkDownCategoryForSaleSlice], undefined, [ImportProductSlice], undefined, undefined, Stdlib_Option.map(process.env.CATALOG_UI_BUNDLE_URL, url => Platform.Plugin.makeAutoUIManifest(url, "Catalog", pluginStructure, ["platform-summary"], ["resource-detail"])), pluginStructure, undefined);
   return {
     AddCategorySlice: AddCategorySlice,
     AddProductSlice: AddProductSlice,
+    AnnounceSaleSlice: AnnounceSaleSlice,
+    ApplySalePriceSlice: ApplySalePriceSlice,
     ArchiveCategorySlice: ArchiveCategorySlice,
     ArchiveProductSlice: ArchiveProductSlice,
     CategoryImagesSlice: CategoryImagesSlice,
@@ -654,6 +746,7 @@ function Make(Platform) {
     CategoriesStreamSlice: CategoriesStreamSlice,
     ProductDemandStreamSlice: ProductDemandStreamSlice,
     ProductsStreamSlice: ProductsStreamSlice,
+    MarkDownCategoryForSaleSlice: MarkDownCategoryForSaleSlice,
     ImportProductSlice: ImportProductSlice,
     ImportProductsTask: ImportProductsTask,
     Products_ExtensionPoint: Products_ExtensionPoint,

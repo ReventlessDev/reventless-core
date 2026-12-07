@@ -63,6 +63,8 @@ module DigestAutomation: AutomationSlice.Automation with module Spec := DigestSp
     item.recipientId,
     DigestSpec.SendDigest({recipientId: item.recipientId}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: DigestSpec.todoItem, ~lastError as _) => None
   let moduleUrl: string = %raw(`import.meta.url`)
   module M = AutomationSlice.Mappings.Make(DigestSpec)

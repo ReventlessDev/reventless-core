@@ -20,6 +20,22 @@
     "scenarios": 8
   },
   {
+    "component": "AnnounceSale",
+    "command": "AnnounceSale",
+    "level": "Collection",
+    "allowedStates": [],
+    "targets": [],
+    "scenarios": 3
+  },
+  {
+    "component": "ApplySalePrice",
+    "command": "ApplySalePrice",
+    "level": "",
+    "allowedStates": [],
+    "targets": [],
+    "scenarios": 6
+  },
+  {
     "component": "ArchiveCategory",
     "command": "ArchiveCategory",
     "level": "Instance",

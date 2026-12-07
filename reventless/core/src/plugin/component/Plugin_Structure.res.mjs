@@ -35,6 +35,7 @@ import * as DcbScopeInference$Reventless from "@reventlessdev/reventless-spec/sr
 import * as ApiNoApiHelpers$ReventlessCore from "../../components/Api/ApiNoApiHelpers.res.mjs";
 import * as QueryDb_Ordering$ReventlessCore from "../../components/QueryDb/QueryDb_Ordering.res.mjs";
 import * as SuryToJsonSchema$ReventlessCore from "../../components/Api/SuryToJsonSchema.res.mjs";
+import * as AutomationSlice_Rows$ReventlessCore from "../../components/AutomationSlice/AutomationSlice_Rows.res.mjs";
 import * as Capability_Inference$ReventlessCore from "./Capability_Inference.res.mjs";
 import * as GraphQL_FragmentGenerator$ReventlessCore from "../../components/Api/GraphQL_FragmentGenerator.res.mjs";
 
@@ -1478,13 +1479,16 @@ function make(name, aggregatesOpt, readModelsOpt, stateViewSlicesOpt, stateChang
   });
   let automationSliceDefs = automationSlices.map(AS => {
     let allConsumedVariants = Belt_SetString.toArray(Belt_SetString.fromArray(AS.Automation.mappings.filter(M => M.sourceName !== Clock$Reventless.name).flatMap(M => DcbTag$Reventless.extractVariantNames(M.sourceEventSchema))));
+    let worksThrough = AutomationSlice_Rows$ReventlessCore.of_(AS.Automation.worksThrough);
     return {
       name: AS.Spec.name,
       consumedEventTypes: qualify(name, allConsumedVariants),
       producedCommandTypes: qualify(name, DcbTag$Reventless.extractAllVariantNames(AS.Spec.commandSchema)),
       targetName: AS.Spec.targetName,
       chapter: componentChapters[AS.Spec.name],
-      schedule: Stdlib_Option.map(AS.Spec.schedule, time => JSON.stringify(Util_Sury$Reventless.toJson(time, Schedule$Reventless.timeSchema)))
+      schedule: Stdlib_Option.map(AS.Spec.schedule, time => JSON.stringify(Util_Sury$Reventless.toJson(time, Schedule$Reventless.timeSchema))),
+      worksThrough: Stdlib_Option.map(worksThrough, w => w.view),
+      rowsWhere: Stdlib_Option.map(worksThrough, w => w.fields)
     };
   });
   let outboundTranslationSliceDefs = outboundTranslationSlices.map(OTS => ({

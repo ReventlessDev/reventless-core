@@ -74,6 +74,8 @@ module DemandReport_Automation = {
     id,
     DemandReport.RequestDemandReport({day: item.day}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: DemandReport.todoItem, ~lastError as _) => None
 }
 

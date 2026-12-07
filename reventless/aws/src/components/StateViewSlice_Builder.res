@@ -47,6 +47,7 @@ module Make = (
         ~projectionModulePath=Util_Bundle.getModuleSpecifier(Projection.moduleUrl),
         ~queryDbTableName,
         ~queryDbResources=queryDbOutputs.resources,
+        ~indexes=Spec.config.indexes,
       )
       sv
     }

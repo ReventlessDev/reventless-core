@@ -239,6 +239,60 @@ module FromSlice = (
     commands: array<(string, Spec.command)>,
     /** The slice's schedule rows after the events, by key. */
     schedules: dict<AutomationSlice_Schedules.row>,
+    /** Each open item's targets sent a command so far, by item id: a later sweep sends
+        them nothing, as the runtime does once they answer. */
+    answered: array<(string, string)>,
+  }
+
+  /** A view's rows as a sweep is handed them: encoded with the view's schema. */
+  let rowsOf = (schema: S.t<'row>, rows: array<'row>) =>
+    rows->Array.map(row => row->Message.encode(schema))
+
+  module type Rows = Reventless.AutomationSlice.WorksThrough
+    with type item = Spec.todoItem
+    and type command = Spec.command
+
+  /** Whether the item is still open at `now`: an item with no time always is. */
+  let isOpen = (item, ~now) => Automation.openUntil(item)->Option.mapOr(true, until => now < until)
+
+  /** What one item sends at a sweep: `process`'s command, or one per given row that
+      matches the item, each target once and none already `answered`. Rows are matched
+      on `rowsWhere` as the runtime reads them. */
+  let sendsOf = ((id, item), ~now, ~rows, ~answered) => {
+    let wanted = switch Automation.worksThrough {
+    | None => Automation.process(id, item, ~now)->Option.mapOr([], c => [c])
+    | Some(module(W: Rows)) =>
+      let holds = (row, (field, value)) =>
+        row
+        ->JSON.Decode.object
+        ->Option.flatMap(d => d->Dict.get(field))
+        ->Option.flatMap(JSON.Decode.string) == Some(value)
+      let where = W.rowsWhere->Array.map(((field, value)) => (field, value(item)))
+      let matching =
+        rows
+        ->Array.filter(row => where->Array.every(pair => holds(row, pair)))
+        ->Array.map(row => row->Message.decode(W.rowSchema))
+      W.processRows(id, item, matching, ~now)
+    }
+    let seen = []
+    wanted->Array.filter(((target, _)) =>
+      if seen->Array.includes(target) || answered->Array.some(((i, t)) => i == id && t == target) {
+        false
+      } else {
+        seen->Array.push(target)
+        true
+      }
+    )
+  }
+  let sweepTodos = (todos, ~now, ~rows, ~answered) => {
+    let open_ = todos->Array.filter(((_, item)) => isOpen(item, ~now))
+    let sent = open_->Array.map(todo => (todo, sendsOf(todo, ~now, ~rows, ~answered)))
+    (
+      sent->Array.flatMap(((_, sends)) => sends),
+      answered->Array.concat(
+        sent->Array.flatMap((((id, _), sends)) => sends->Array.map(((target, _)) => (id, target))),
+      ),
+    )
   }
 
   let encTodos = (arr: array<(string, Spec.todoItem)>) =>
@@ -358,6 +412,7 @@ module FromSlice = (
     routed: array<AutomationSlice_Route.routed<Spec.todoItem>>,
     ~now,
     ~schedules=declaredRows(~now),
+    ~viewRows=[],
   ) => {
     let rows: array<(string, Spec.todoItem, ref<bool>)> = []
     routed->Array.forEach(r => {
@@ -376,13 +431,12 @@ module FromSlice = (
       )
     })
     let todos = rows->Array.filterMap(((id, item, done)) => done.contents ? None : Some((id, item)))
-    {
-      todos,
-      commands: todos->Array.filterMap(((id, item)) => Automation.process(id, item, ~now)),
-      schedules,
-    }
+    let (commands, answered) = sweepTodos(todos, ~now, ~rows=viewRows, ~answered=[])
+    {todos, commands, schedules, answered}
   }
-  let whenSweep = (events, ~context=testContext, ~now=?) => {
+  /** The events, then a sweep at `now`. An automation that works through a view is
+      handed the `~rows` given, not a projection of the events. */
+  let whenSweep = (events, ~context=testContext, ~now=?, ~rows=[]) => {
     let now = switch (now, latestRecorded(events)) {
     | (Some(now), _) | (None, Some(now)) => now
     | (None, None) => clockNow()
@@ -390,7 +444,14 @@ module FromSlice = (
     let routedEvents = routeEach(events, context)
     let schedules = declaredRows(~now)
     schedules->foldSchedules(routedEvents, ~now)
-    sweep(routedEvents->Array.flatMap(((_, routed)) => routed), ~now, ~schedules)
+    sweep(routedEvents->Array.flatMap(((_, routed)) => routed), ~now, ~schedules, ~viewRows=rows)
+  }
+  /** A later sweep at `now`: the items still open send to the targets they have not
+      sent to, and `commands` holds this sweep's alone. */
+  let andThenSweep = (scenario, ~now, ~rows=[]) => {
+    let todos = scenario.todos->Array.filter(((_, item)) => isOpen(item, ~now))
+    let (commands, answered) = sweepTodos(todos, ~now, ~rows, ~answered=scenario.answered)
+    {...scenario, todos, commands, answered}
   }
   /** A tick from one of the slice's schedules, as the `Clock` source delivers it:
       `key` defaults to the declared schedule's. */
@@ -402,8 +463,8 @@ module FromSlice = (
   }
   /** The given events, then a tick at `at`, swept at `at`: what the slice does when its
       schedule comes due. A tick delivered twice makes one item. */
-  let whenTick = (events, ~key=?, ~at, ~context=testContext) =>
-    whenSweep(events->Array.concat([tick(~key?, at)]), ~context, ~now=at)
+  let whenTick = (events, ~key=?, ~at, ~context=testContext, ~rows=[]) =>
+    whenSweep(events->Array.concat([tick(~key?, at)]), ~context, ~now=at, ~rows)
   let thenCommands = (scenario, expected) =>
     scenario.commands == expected
       ? Outcome.pass

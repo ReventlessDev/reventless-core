@@ -32,6 +32,12 @@ module Make = (
   Capabilities: {
     let capabilities: unit => Reventless.Capabilities.t
   },
+  // How the platform reads a view's rows for an automation that works through one,
+  // asked once the slice is built, in its plugin's attribution. `None` where this
+  // builder's operations do not run.
+  Rows: {
+    let readerFor: (~slice: string) => option<AutomationSlice_Callback.readRows>
+  },
 ) => {
   let finish = EventCollectorRuntimeBuilder.finish
   module Make = (
@@ -204,6 +210,7 @@ module Make = (
       | None => Pulumi.Output.make(None)
       }
       let platform = Schedules.platformFor(~slice=Spec.name)
+      let readRows = Automation.worksThrough->Option.flatMap(_ => Rows.readerFor(~slice=Spec.name))
       let storedSchedules = ref([])
 
       // Filter to only the topics this slice consumes from.
@@ -254,7 +261,7 @@ module Make = (
                   // fire-and-forget shape LocalBus already uses for
                   // cross-plugin EP→Extension routing.
                   let _ =
-                    Callback.phase2(publishJsonsFn, ~publishJsonsAndWait?)
+                    Callback.phase2(publishJsonsFn, ~publishJsonsAndWait?, ~readRows?)
                     ->Promise.then(() => syncToQueryDb(queryDbOps))
                     ->Promise.catch(
                       exn => {
@@ -303,7 +310,7 @@ module Make = (
           publishJsonsAndWait,
         )) => {
           let processPending = async () => {
-            await Callback.phase2(publishJsonsFn, ~publishJsonsAndWait?)
+            await Callback.phase2(publishJsonsFn, ~publishJsonsAndWait?, ~readRows?)
             await syncToQueryDb(queryDbOps)
           }
           let reconcileSchedules = async () =>

@@ -98,6 +98,8 @@ module AutoShipAutomation = {
     id,
     AutoShipSlice.ShipOrder({orderId: id}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _todo, ~lastError as _) => None
 }
 
@@ -253,6 +255,8 @@ module AutoShipByOrderAutomation = {
     id,
     AutoShipByOrderSlice.ShipOrder({order: id}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _todo, ~lastError as _) => None
 }
 
@@ -315,6 +319,8 @@ module RemindAutomation = {
     id,
     RemindSlice.RemindCustomer({orderId: item.orderId}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item, ~lastError as _) => None
 }
 

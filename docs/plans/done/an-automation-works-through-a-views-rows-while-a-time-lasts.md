@@ -1,19 +1,20 @@
 # Plan: an automation works through a view's rows while a time lasts
 
 **Date:** 2026-12-07<br/>
-**Status:** Planned 2026-12-07, steps [WR1 to WR7](#4-the-steps); nothing built.<br/>
+**Status:** Built 2026-12-07, steps [WR1 to WR7](#4-the-steps); what differs from the plan is in
+[§8](#8-as-built).<br/>
 **From:** a review on 2026-12-07 of an app where a rule acts on every
 running thing of a kind in an area while a period another event sets lasts. It could only be
 written as a decision that reads every start of that kind ever recorded (`@readWhole`): a read
 that grows with every one the app ever sees, that still acted on ones long ended, and that never
 reached one starting during the period.<br/>
 **Relates to:**
-[automations that run on a time](done/automations-that-run-on-a-time.md), whose schedules and
+[automations that run on a time](automations-that-run-on-a-time.md), whose schedules and
 `~now` this builds on;
-[the automation slice plan](done/automation-slice.md), the to-do list this extends;
-[a decision reads a small kind of event whole](../../reventless/spec/src/components/DcbScopeInference.res),
+[the automation slice plan](automation-slice.md), the to-do list this extends;
+[a decision reads a small kind of event whole](../../../reventless/spec/src/components/DcbScopeInference.res),
 the whole read this replaces for kinds that grow;
-[the automation guide](../../packages/doc/docs-app/components/automationslice.md).
+[the automation guide](../../../packages/doc/docs-app/components/automationslice.md).
 
 > **Questions and short answers**
 >
@@ -43,18 +44,18 @@ The steps are numbered WR1 to WR7, WR for *works through rows*; the decisions WR
 
 - **An automation's to-do list comes from events.** Each mapping's `collect` turns an event into
   items, `resolve` closes one, and a `Clock` tick can make one
-  ([AutomationSlice.res](../../reventless/spec/src/components/AutomationSlice.res)). Nothing
+  ([AutomationSlice.res](../../../reventless/spec/src/components/AutomationSlice.res)). Nothing
   else adds to it.
 - **`process` is handed one item and the time** (`(id, todoItem, ~now) => option<(targetId,
   command)>`): one command, or `None` to wait, after which the next sweep offers the item again.
 - **An item is done once its command is answered.** A row goes `Pending`, `Processing`,
   `Completed`, or `Failed` and `Abandoned` after its retries
-  ([AutomationSlice_Callback.res](../../reventless/core/src/components/AutomationSlice/AutomationSlice_Callback.res)).
+  ([AutomationSlice_Callback.res](../../../reventless/core/src/components/AutomationSlice/AutomationSlice_Callback.res)).
 - **The sweep runs on the plugin's heartbeat** and offers every pending row
-  ([Plugin_Builder.res](../../reventless/core/src/plugin/component/Plugin_Builder.res)).
+  ([Plugin_Builder.res](../../../reventless/core/src/plugin/component/Plugin_Builder.res)).
 - **The to-do list is itself a QueryDb** (`<Slice>Todo`), stored by the same adapter as a view's
   rows, locally and on AWS
-  ([AutomationSlice_Builder.res](../../reventless/core/src/components/AutomationSlice/AutomationSlice_Builder.res)).
+  ([AutomationSlice_Builder.res](../../../reventless/core/src/components/AutomationSlice/AutomationSlice_Builder.res)).
 
 ## 2. What is missing
 
@@ -183,13 +184,13 @@ view, decides. A scenario of the automation gives the rows of steps 2 and 5 as f
 - A sweep that cannot read the rows leaves the item open and logs why, and the next sweep tries
   again.
 - **Tests:** a local run in the example; the deployed check as in
-  [automations that run on a time](done/automations-that-run-on-a-time.md#the-deployed-check-2026-10-16).
+  [automations that run on a time](automations-that-run-on-a-time.md#the-deployed-check-2026-10-16).
 
 ### WR6. An example and the guide
 
 - An example in the online shop's ordering: *when a customer is deactivated, each of their orders
   not yet shipped is cancelled*, with `@index` added to the `Orders` view's `customerId`.
-- [The automation guide](../../packages/doc/docs-app/components/automationslice.md) gains *Work
+- [The automation guide](../../../packages/doc/docs-app/components/automationslice.md) gains *Work
   through a view's rows*, with when to use it rather than a whole read.
 
 ### WR7. Release
@@ -212,12 +213,25 @@ view, decides. A scenario of the automation gives the rows of steps 2 and 5 as f
    heartbeat (5 minutes by default), or within a minute with `every: 1 minute`
    ([WRQ5](#5-what-was-decided)). Hearing the order's event does not reach it sooner on its own:
    that sweep may read the view before the view has the order. Does a rule ever need less than a
-   minute, which AWS's schedules cannot give?
+   minute, which AWS's schedules cannot give? **Recommendation:** no change until a rule needs it.
 2. **Many rows.** A key with thousands of matching rows is a read and a burst of commands per
    sweep. Page the read and spread the commands over sweeps, or leave it to the first app that
-   needs it?
+   needs it? **Recommendation:** leave it; the per-target budget already keeps a burst from
+   repeating.
 3. **A view in another plugin.** `Rows` names a view of the same plugin. A view another plugin
-   publishes would need its contract to say it may be read so.
+   publishes would need its contract to say it may be read so. **Recommendation:** same plugin
+   only, until an app asks.
+4. **A ReadModel on AWS.** On AWS the automation's function is put together before the plugin's
+   ReadModels exist, so it can only be handed a StateView's table; a ReadModel in `module Rows`
+   is refused at deploy ([§8](#8-as-built)). Build the function later, or leave it to the first
+   app that needs a ReadModel? **Recommendation:** leave it; a view worked through is a StateView
+   in both examples.
+5. **A payload id on a consumed arm widens another slice's read.** An id a slice declares on a
+   consumed arm only to fold it (a product's category) makes that event indexed by the id, and
+   every slice that reads the event and holds the id in its command then reads all of them. A
+   `@noDcbTag` on the arm does not stop it. Should the inference count an arm's key as read only
+   where the slice reads by it? **Recommendation:** yes, in the DCB inference's own change, with
+   the catalog case as its failing example.
 
 ## 7. Risks
 
@@ -225,3 +239,32 @@ view, decides. A scenario of the automation gives the rows of steps 2 and 5 as f
   closed at its time, and its ids go with it.
 - **A view's rows carry personal data.** `processRows` sees them as the view stores them; a
   sealed field stays sealed, as on a view's page.
+
+## 8. As built
+
+- **`rowsWhere` is a list of fields, each with a function of the item**
+  (`[("categoryId", item => …)]`), not a function giving pairs. The fields are then known without
+  an item, so the plugin's build checks each is an `@index` of the view, and the plugin's structure
+  lists them (`worksThrough`, `rowsWhere` on the automation's definition).
+- **`processRows` is handed `array<Rows.state>`**, the view's own row type; there is no
+  `Rows.row`.
+- **The example is a sale in the catalog**, not the deactivation in ordering: *a sale announced
+  for a category marks down each listed product in it while the sale lasts*
+  (`AnnounceSale`, `ApplySalePrice`, `MarkDownCategoryForSale`, working through `Products` by
+  `categoryId`). It also shows an item that waits for a start and closes at an end.
+- **`ApplySalePrice` does not check the product's category.** Its first version read the category
+  off `ProductAdded` to refuse a product of another category. Declaring `categoryId` on that
+  consumed arm made the inference index `ProductAdded` by `categoryId`, so `AddProduct` read every
+  product of the category and refused the second one as already added. A product keeps the
+  category it was added in, so the view's row already says it; the check went
+  ([open question 5](#6-open-questions)).
+- **The to-do row keeps the targets in flight as a list** of `{target, sentAt?, tries}`, so the
+  row's GraphQL type gives them as objects.
+- **Per target**, the item keeps the targets answered and those in flight with their tries. A
+  target that fails to send is due at the next sweep, up to `maxRetries`, then given up and
+  counted as answered, with the item's `lastError` saying why.
+- **AWS** reads the rows with a DynamoDB `Query` on the index of the first field and filters on
+  the rest, granted on the view's table indexes; only a StateView can be worked through there
+  ([open question 4](#6-open-questions)).
+- **The guide's section** is
+  [Working through a view's rows](../../../packages/doc/docs-app/components/automationslice.md#working-through-a-views-rows).

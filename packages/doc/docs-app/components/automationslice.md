@@ -118,6 +118,8 @@ of that same file.
 
 **`process`** -- `(string, todoItem, ~now) => option<(string, command)>`. For each pending item, `process` decides what command to issue. Returns `Some((targetId, command))` to publish a command, or `None` to skip processing (e.g., waiting for more data, or a due time `~now` has not reached). Skipped items remain pending for the next sweep. `~now` is the current time in milliseconds, from Effect's `Clock`; a `process` written without it is given `~now as _` by the `@@reventless.automation` PPX.
 
+**`openUntil`**, **`module Rows`**, **`rowsWhere`** and **`processRows`** let an item stay open over a time and send a command per row of a view. See [Working through a view's rows](#working-through-a-views-rows).
+
 ## Usage Pattern
 
 ### Complete Example: Ship Order Automation
@@ -562,6 +564,131 @@ many -> default: one
 many -> perEntity: per entity
 ```
 
+## Working through a view's rows
+
+Some rules read *while X lasts, do Y to every Z that is so*: while a sale lasts, each
+listed product in its category gets the sale's price. The Zs are rows of a view, which
+no event names together. An automation can work through them: an item stays open until
+a time, and each sweep hands it the view's rows that match it.
+
+```rescript
+@@reventless.automation
+
+// … the mapping from SaleAnnounced makes one item per sale …
+
+// The item is open until the sale ends, then completed.
+let openUntil = (item: MarkDownCategoryForSale.todoItem) => Some(
+  Reventless.DateTime.millis(item.ends),
+)
+
+// The view worked through, and which of its rows an item matches.
+module Rows = Products
+let rowsWhere = [
+  ("categoryId", (item: MarkDownCategoryForSale.todoItem) => item.categoryId->CategoryId.toString),
+]
+
+// A command per row to act on: (target id, command).
+let processRows = (_id, item: MarkDownCategoryForSale.todoItem, rows: array<Rows.state>, ~now) =>
+  now < Reventless.DateTime.millis(item.starts)
+    ? []
+    : rows
+      ->Array.filter(row => row.shelfStatus == Products.Listed)
+      ->Array.map(row => (
+        row.productId->CatalogSpec.ProductId.toString,
+        ApplySalePrice({productId: row.productId, saleId: item.saleId}),
+      ))
+```
+
+In plain words:
+
+- **`openUntil`** gives the time, in milliseconds, until which an item stays open. An
+  open item is offered at every sweep, also after its commands are answered, and is
+  completed at the first sweep at or after its time. `None` keeps the item as before:
+  done once its command is answered. The PPX adds `let openUntil = _ => None` to an
+  automation written without it.
+- **`module Rows`** names a view of the same plugin. **`rowsWhere`** lists fields of that
+  view, each with the value an item's rows must hold there. Every field must be an
+  `@index` of the view, so each read is an index lookup; a field the view does not index
+  fails the plugin's build, naming the field and the view. Anything else about a row is
+  checked in `processRows`.
+- **`processRows`** replaces `process`. It is given the item, the matching rows and the
+  time, and answers with a command per row it wants acted on. An automation gives
+  `process` or `processRows`, not both; the PPX refuses both, and gives `process` a stub
+  when only `processRows` is written.
+
+**Each target once.** The item keeps the targets whose command was accepted or refused,
+and a sweep sends only to targets not among them. A refusal is an answer: a product
+that was withdrawn a moment ago refuses, and is not asked again. A command that failed
+to send is sent again at the next sweep, up to `maxRetries` for that target; after that
+the target is given up and the item's `lastError` says why. When the item closes, the
+targets it kept go with it.
+
+**A view's lag is not a wrong change.** The view only says where to look. Each command's
+decision reads its own events when it decides, and records nothing for a row the view
+had wrong. A row the view has not caught yet is reached at the next sweep.
+
+**How often.** An open item is swept when the automation sweeps: after each batch of
+events it hears, and on the plugin's heartbeat (every 5 minutes unless `plugin.json`
+sets `heartbeatInterval`). An automation that must act sooner declares a schedule
+([A declared schedule](#a-declared-schedule)) and maps the `Clock` with a `collect`
+that makes no item: each tick is a batch, so it ends in a sweep. The sale is swept
+every minute:
+
+```rescript
+// MarkDownCategoryForSale.res
+let schedule = Some(Reventless.Schedule.Every(Minutes(1)))
+
+// MarkDownCategoryForSale_Automation.res
+module FromClock = Mapping.Make(
+  Reventless.Clock,
+  MarkDownCategoryForSale,
+  {
+    let collect = (_tick, ~sourceId as _, _ctx) => []
+    let resolve = _ => None
+  },
+)
+
+let mappings: array<module(Mapping)> = [module(FromCatalogDcb), module(FromClock)]
+```
+
+Unlike a shorter `heartbeatInterval`, which sweeps every automation of the plugin that
+often, the schedule speeds up this automation alone. A scenario runs the sweep a tick
+causes with `whenTick(events, ~at, ~rows)`.
+
+**Testing.** A scenario gives the view's rows at a sweep; it does not run the view:
+
+```rescript
+let products = rows => rowsOf(Products.stateSchema, rows)
+
+test("a product listed during the sale is reached at the next sweep, and only it", () =>
+  givenEvents([sale])
+  ->whenSweep(~now=at(starts), ~rows=products([product(p1, shoes, Listed)]))
+  ->andThenSweep(
+    ~now=at(starts) +. day,
+    ~rows=products([product(p1, shoes, Listed), product(p2, shoes, Listed)]),
+  )
+  ->thenCommands([("p2", ApplySalePrice({productId: p2, saleId: s1}))])
+)
+```
+
+`rowsOf` turns typed rows into the rows a sweep is given; `andThenSweep` runs a second
+sweep and expects only what it sends. The whole set is in the online shop's catalog
+(`MarkDownCategoryForSale_GWT.res`).
+
+**Where it runs.** Locally any view of the plugin can be worked through. On AWS the view
+must be a StateView kept in DynamoDB; the automation's function is granted a query on
+that table's indexes, and a ReadModel named in `module Rows` is refused at deploy.
+
+### Rows or a whole read
+
+A decision can also see every event of a kind, by reading it whole
+([`@readWhole`](../dcb-usage.md#a-slice-reading-a-small-kind-of-event-whole-readwhole)).
+That suits a short list no command names, like delivery options and their fees: it stays
+small, and the decision needs all of it. When the kind grows with everything the app
+records, as products or orders do, or when the rule must reach ones that appear while it
+lasts, work through a view's rows instead: each read is one index lookup, and each
+command's decision reads only its own events.
+
 ## TODO List Storage
 
 The TODO list is stored in a QueryDb for observability. Each row:
@@ -577,8 +704,22 @@ type todoRow = {
   completedAt?: string,
   retryCount: int,
   maxRetries?: int,
+  lastError?: string,
+  source?: Message.flowSource,
+  openUntil?: float,
+  answered?: array<string>,
+  inFlight?: array<sentTo>, // {target, sentAt?, tries}
 }
 ```
+
+`lastError` says why the last attempt failed, and `source` names the event that
+created the row, so the commands sent for it continue its flow. The last three belong
+to an item that stays open
+([Working through a view's rows](#working-through-a-views-rows)): `openUntil` is
+when it closes, in milliseconds since 1970; `answered` lists the targets whose
+command was accepted or refused; `inFlight` lists the targets sent a command that
+has not answered yet, with how often it was sent. A row without them is an ordinary
+item.
 
 `Failed` and `Abandoned` are opposite instructions to whoever is reading. A
 `Failed` row will be tried again on the next sweep; an `Abandoned` one has spent

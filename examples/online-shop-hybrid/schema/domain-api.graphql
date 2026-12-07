@@ -202,6 +202,136 @@ enum Catalog_ImportProductAuditStatus {
   Success
 }
 
+type Catalog_MarkDownCategoryForSaleSchedule implements Node {
+  _change: RowChange
+  id: ID!
+  key: String!
+  setAt: String!
+  setBy: String!
+  time: String
+}
+
+type Catalog_MarkDownCategoryForSaleScheduleConnection {
+  edges: [Catalog_MarkDownCategoryForSaleScheduleEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Catalog_MarkDownCategoryForSaleScheduleEdge {
+  cursor: String!
+  node: Catalog_MarkDownCategoryForSaleSchedule!
+}
+
+input Catalog_MarkDownCategoryForSaleScheduleFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+input Catalog_MarkDownCategoryForSaleScheduleOrderBy {
+  direction: SortOrder!
+  field: Catalog_MarkDownCategoryForSaleScheduleOrderField!
+}
+
+enum Catalog_MarkDownCategoryForSaleScheduleOrderField {
+  key
+  setAt
+  setBy
+  time
+}
+
+type Catalog_MarkDownCategoryForSaleScheduleRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+type Catalog_MarkDownCategoryForSaleTodo implements Node {
+  _change: RowChange
+  answered: [String!]
+  completedAt: String
+  createdAt: String!
+  id: ID!
+  inFlight: [Catalog_MarkDownCategoryForSaleTodoInFlight!]
+  item: Catalog_MarkDownCategoryForSaleTodoItem!
+  lastError: String
+  maxRetries: Int
+  openUntil: Float
+  processedAt: String
+  retryCount: Int!
+  source: Catalog_MarkDownCategoryForSaleTodoSource
+  status: Catalog_MarkDownCategoryForSaleTodoStatus!
+}
+
+type Catalog_MarkDownCategoryForSaleTodoConnection {
+  edges: [Catalog_MarkDownCategoryForSaleTodoEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Catalog_MarkDownCategoryForSaleTodoEdge {
+  cursor: String!
+  node: Catalog_MarkDownCategoryForSaleTodo!
+}
+
+input Catalog_MarkDownCategoryForSaleTodoFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+type Catalog_MarkDownCategoryForSaleTodoInFlight {
+  sentAt: String
+  target: String!
+  tries: Int!
+}
+
+type Catalog_MarkDownCategoryForSaleTodoItem {
+  categoryId: ID!
+  ends: String!
+  saleId: ID!
+  starts: String!
+}
+
+input Catalog_MarkDownCategoryForSaleTodoOrderBy {
+  direction: SortOrder!
+  field: Catalog_MarkDownCategoryForSaleTodoOrderField!
+}
+
+enum Catalog_MarkDownCategoryForSaleTodoOrderField {
+  completedAt
+  createdAt
+  lastError
+  maxRetries
+  openUntil
+  processedAt
+  retryCount
+  status
+}
+
+type Catalog_MarkDownCategoryForSaleTodoRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+type Catalog_MarkDownCategoryForSaleTodoSource {
+  correlationId: ID!
+  msgId: ID!
+  traceparent: String
+  user: String
+}
+
+enum Catalog_MarkDownCategoryForSaleTodoStatus {
+  Abandoned
+  Completed
+  Failed
+  Pending
+  Processing
+}
+
 type Catalog_Product implements Node {
   _change: RowChange
   categoryId: ID!
@@ -485,6 +615,8 @@ input MoneyInput {
 type Mutation {
   Catalog_AddCategory(categoryId: ID!, name: String!): CommandResult!
   Catalog_AddProduct(categoryId: ID!, description: String!, name: String!, price: MoneyInput!, productId: ID!): CommandResult!
+  Catalog_AnnounceSale(categoryId: ID!, ends: String!, percentOff: Float!, saleId: ID!, starts: String!): CommandResult!
+  Catalog_ApplySalePrice(productId: ID!, saleId: ID!): CommandResult!
   Catalog_ArchiveCategory(categoryId: ID!): CommandResult!
   Catalog_ArchiveProduct(productId: ID!): CommandResult!
   Catalog_AttachProductImage(altText: String, productId: ID!, productImage: String!): CommandResult!
@@ -622,12 +754,15 @@ enum Ordering_AnnounceRecipientContactTodoStatus {
 
 type Ordering_AutoShipOrderTodo implements Node {
   _change: RowChange
+  answered: [String!]
   completedAt: String
   createdAt: String!
   id: ID!
+  inFlight: [Ordering_AutoShipOrderTodoInFlight!]
   item: Ordering_AutoShipOrderTodoItem!
   lastError: String
   maxRetries: Int
+  openUntil: Float
   processedAt: String
   retryCount: Int!
   source: Ordering_AutoShipOrderTodoSource
@@ -650,6 +785,12 @@ input Ordering_AutoShipOrderTodoFilter {
   searchPrefix: String
 }
 
+type Ordering_AutoShipOrderTodoInFlight {
+  sentAt: String
+  target: String!
+  tries: Int!
+}
+
 type Ordering_AutoShipOrderTodoItem {
   orderId: ID!
 }
@@ -664,6 +805,7 @@ enum Ordering_AutoShipOrderTodoOrderField {
   createdAt
   lastError
   maxRetries
+  openUntil
   processedAt
   retryCount
   status
@@ -737,12 +879,15 @@ type Ordering_AvailableProductRef {
 
 type Ordering_CancelUnshippedOrderTodo implements Node {
   _change: RowChange
+  answered: [String!]
   completedAt: String
   createdAt: String!
   id: ID!
+  inFlight: [Ordering_CancelUnshippedOrderTodoInFlight!]
   item: Ordering_CancelUnshippedOrderTodoItem!
   lastError: String
   maxRetries: Int
+  openUntil: Float
   processedAt: String
   retryCount: Int!
   source: Ordering_CancelUnshippedOrderTodoSource
@@ -765,6 +910,12 @@ input Ordering_CancelUnshippedOrderTodoFilter {
   searchPrefix: String
 }
 
+type Ordering_CancelUnshippedOrderTodoInFlight {
+  sentAt: String
+  target: String!
+  tries: Int!
+}
+
 type Ordering_CancelUnshippedOrderTodoItem {
   dueAt: Float!
   orderId: ID!
@@ -780,6 +931,7 @@ enum Ordering_CancelUnshippedOrderTodoOrderField {
   createdAt
   lastError
   maxRetries
+  openUntil
   processedAt
   retryCount
   status
@@ -1017,12 +1169,15 @@ type Ordering_MarketingDigestScheduleRef {
 
 type Ordering_MarketingDigestTodo implements Node {
   _change: RowChange
+  answered: [String!]
   completedAt: String
   createdAt: String!
   id: ID!
+  inFlight: [Ordering_MarketingDigestTodoInFlight!]
   item: Ordering_MarketingDigestTodoItem!
   lastError: String
   maxRetries: Int
+  openUntil: Float
   processedAt: String
   retryCount: Int!
   source: Ordering_MarketingDigestTodoSource
@@ -1045,6 +1200,12 @@ input Ordering_MarketingDigestTodoFilter {
   searchPrefix: String
 }
 
+type Ordering_MarketingDigestTodoInFlight {
+  sentAt: String
+  target: String!
+  tries: Int!
+}
+
 type Ordering_MarketingDigestTodoItem {
   recipientId: ID!
 }
@@ -1059,6 +1220,7 @@ enum Ordering_MarketingDigestTodoOrderField {
   createdAt
   lastError
   maxRetries
+  openUntil
   processedAt
   retryCount
   status
@@ -1163,12 +1325,15 @@ type Ordering_NotificationDeliveryRef {
 
 type Ordering_NotificationIntakeTodo implements Node {
   _change: RowChange
+  answered: [String!]
   completedAt: String
   createdAt: String!
   id: ID!
+  inFlight: [Ordering_NotificationIntakeTodoInFlight!]
   item: Ordering_NotificationIntakeTodoItem!
   lastError: String
   maxRetries: Int
+  openUntil: Float
   processedAt: String
   retryCount: Int!
   source: Ordering_NotificationIntakeTodoSource
@@ -1191,6 +1356,12 @@ input Ordering_NotificationIntakeTodoFilter {
   searchPrefix: String
 }
 
+type Ordering_NotificationIntakeTodoInFlight {
+  sentAt: String
+  target: String!
+  tries: Int!
+}
+
 type Ordering_NotificationIntakeTodoItem {
   orderId: ID!
   recipientId: ID!
@@ -1207,6 +1378,7 @@ enum Ordering_NotificationIntakeTodoOrderField {
   createdAt
   lastError
   maxRetries
+  openUntil
   processedAt
   retryCount
   status
@@ -1851,6 +2023,14 @@ type Query {
   Catalog_ImportProductAudits(after: String, before: String, filter: Catalog_ImportProductAuditFilter, first: Int, includeRetired: Boolean, last: Int): Catalog_ImportProductAuditConnection!
   Catalog_ImportProductAuditsByIds(ids: [String!]!, includeRetired: Boolean): [Catalog_ImportProductAudit!]!
   Catalog_ImportProductAuditsRefs(ids: [ID!]!): [Catalog_ImportProductAuditRef!]!
+  Catalog_MarkDownCategoryForSaleSchedule(id: ID!, includeRetired: Boolean): Catalog_MarkDownCategoryForSaleSchedule
+  Catalog_MarkDownCategoryForSaleSchedules(after: String, before: String, filter: Catalog_MarkDownCategoryForSaleScheduleFilter, first: Int, includeRetired: Boolean, last: Int): Catalog_MarkDownCategoryForSaleScheduleConnection!
+  Catalog_MarkDownCategoryForSaleSchedulesByIds(ids: [String!]!, includeRetired: Boolean): [Catalog_MarkDownCategoryForSaleSchedule!]!
+  Catalog_MarkDownCategoryForSaleSchedulesRefs(ids: [ID!]!): [Catalog_MarkDownCategoryForSaleScheduleRef!]!
+  Catalog_MarkDownCategoryForSaleTodo(id: ID!, includeRetired: Boolean): Catalog_MarkDownCategoryForSaleTodo
+  Catalog_MarkDownCategoryForSaleTodos(after: String, before: String, filter: Catalog_MarkDownCategoryForSaleTodoFilter, first: Int, includeRetired: Boolean, last: Int): Catalog_MarkDownCategoryForSaleTodoConnection!
+  Catalog_MarkDownCategoryForSaleTodosByIds(ids: [String!]!, includeRetired: Boolean): [Catalog_MarkDownCategoryForSaleTodo!]!
+  Catalog_MarkDownCategoryForSaleTodosRefs(ids: [ID!]!): [Catalog_MarkDownCategoryForSaleTodoRef!]!
   Catalog_Product(id: ID!, includeRetired: Boolean): Catalog_Product
   Catalog_ProductByCategoryId(after: String, before: String, categoryId: String!, first: Int, includeRetired: Boolean, last: Int): Catalog_ProductConnection!
   Catalog_ProductDemand(id: ID!, includeRetired: Boolean): Catalog_ProductDemand
@@ -2500,6 +2680,8 @@ type Subscription {
   onCatalogEventLog_eventAppended: CatalogEventLogEvent
   onCatalog_AddCategory(id: ID): CommandResult
   onCatalog_AddProduct(id: ID): CommandResult
+  onCatalog_AnnounceSale(id: ID): CommandResult
+  onCatalog_ApplySalePrice(id: ID): CommandResult
   onCatalog_ArchiveCategory(id: ID): CommandResult
   onCatalog_ArchiveProduct(id: ID): CommandResult
   onCatalog_AttachProductImage(id: ID): CommandResult

@@ -120,6 +120,24 @@ module Make = (
       module(Its: ReventlessInfra.InboundTranslationSlice.T),
     ) => registerComp(Its.Spec.name))
     tasks->Array.forEach((module(T: ReventlessInfra.Task.T)) => registerComp(T.Spec.name))
+
+    // An automation that works through a view reads it by index: the view must be one
+    // of this plugin's, and index every field the rows are matched on.
+    let views: dict<array<Reventless.ReadModel.indexConfig>> = Dict.make()
+    readModels->Array.forEach((
+      module(R: ReventlessInfra.ReadModel.T with type api = api and type role = role),
+    ) => views->Dict.set(R.Spec.name, R.Spec.config.indexes))
+    stateViewSlices->Array.forEach((module(Sv: ReventlessInfra.StateViewSlice.T)) =>
+      views->Dict.set(Sv.Spec.name, Sv.Spec.config.indexes)
+    )
+    automationSlices->Array.forEach((module(As: ReventlessInfra.AutomationSlice.T)) =>
+      AutomationSlice_Rows.of_(As.Automation.worksThrough)->Option.forEach(worksThrough =>
+        switch AutomationSlice_Rows.check(~slice=As.Spec.name, worksThrough, ~views) {
+        | Ok() => ()
+        | Error(message) => JsError.throwWithMessage(message)
+        }
+      )
+    )
     // Extensions deliberately not registered: their Spec.name is the filename stem
     // (e.g. "Products") and would collide with same-named SVS/ReadModels in other
     // plugins. Extension log comps already use the fully-qualified EP form

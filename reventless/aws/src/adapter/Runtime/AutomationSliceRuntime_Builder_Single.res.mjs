@@ -25,9 +25,11 @@ import * as DcbCommandFunctions$ReventlessAws from "./DcbCommandFunctions.res.mj
 import * as CommandTopicRegistry$ReventlessAws from "../CommandTopic/CommandTopicRegistry.res.mjs";
 import * as Stash_DynamoDb_Grant$ReventlessAws from "../Stash/Stash_DynamoDb_Grant.res.mjs";
 import * as Util_LambdaEnvBudget$ReventlessAws from "../../util/Util_LambdaEnvBudget.res.mjs";
+import * as AutomationSlice_Rows$ReventlessCore from "@reventlessdev/reventless-core/src/components/AutomationSlice/AutomationSlice_Rows.res.mjs";
 import * as PluginRuntime_Builder$ReventlessAws from "../../plugin/runtime/PluginRuntime_Builder.res.mjs";
 import * as RuntimeEnvironment_Lambda$ReventlessAws from "./RuntimeEnvironment_Lambda.res.mjs";
 import * as EventCollectorChannel_DynamoDbStream$ReventlessAws from "../EventCollector/EventCollectorChannel_DynamoDbStream.res.mjs";
+import * as StateViewSliceRuntime_Builder_Single$ReventlessAws from "./StateViewSliceRuntime_Builder_Single.res.mjs";
 import * as ScheduledPublisher_EventBridgeScheduler_Runtime$ReventlessAws from "../ScheduledPublisher/ScheduledPublisher_EventBridgeScheduler_Runtime.res.mjs";
 
 let log = Logger$ReventlessCore.fromEnv();
@@ -59,7 +61,7 @@ function getDcbQueueUrl() {
   return dcbQueueUrlRef.contents;
 }
 
-function registerAutomationSlice(name, specModulePath, bodyModulePath, callbackTypeOpt, queryDbTableName, queryDbResourcesOpt, context, sourceTopicsOpt, consumesDcbLogOpt, commandTargetName, schedule, schedulesResourcesOpt, capabilityNeedsOpt) {
+function registerAutomationSlice(name, specModulePath, bodyModulePath, callbackTypeOpt, queryDbTableName, queryDbResourcesOpt, context, sourceTopicsOpt, consumesDcbLogOpt, commandTargetName, schedule, schedulesResourcesOpt, capabilityNeedsOpt, rows) {
   let callbackType = callbackTypeOpt !== undefined ? callbackTypeOpt : "automation";
   let queryDbResources = queryDbResourcesOpt !== undefined ? queryDbResourcesOpt : [];
   let sourceTopics = sourceTopicsOpt !== undefined ? sourceTopicsOpt : ({});
@@ -78,8 +80,53 @@ function registerAutomationSlice(name, specModulePath, bodyModulePath, callbackT
     commandTargetName: commandTargetName,
     schedule: schedule,
     schedulesResources: schedulesResources,
-    capabilityNeeds: capabilityNeeds
+    capabilityNeeds: capabilityNeeds,
+    rows: rows
   };
+}
+
+function rowsViewOf(slice, param) {
+  let view = param.view;
+  let sv = StateViewSliceRuntime_Builder_Single$ReventlessAws.sliceInfos[view];
+  if (sv !== undefined && sv.queryDbResources.length !== 0) {
+    let indexes = {};
+    param.fields.forEach(field => {
+      let index = AutomationSlice_Rows$ReventlessCore.indexFor(sv.indexes, field);
+      if (index !== undefined) {
+        indexes[field] = index.index;
+        return;
+      } else {
+        return Stdlib_JsError.throwWithMessage(`AutomationSlice "` + slice + `" matches the rows of "` + view + `" on ` + field + `, which "` + view + `" does not index.`);
+      }
+    });
+    return {
+      table: sv.queryDbTableName,
+      viewResources: sv.queryDbResources,
+      indexes: indexes
+    };
+  }
+  return Stdlib_JsError.throwWithMessage(`AutomationSlice "` + slice + `" works through the rows of "` + view + `". On AWS an automation reads the rows of a StateView kept in DynamoDB, and "` + view + `" is none.`);
+}
+
+function makeRowsGrant(runtime, opts) {
+  let tables = Stdlib_Array.filterMap(Object.entries(bundledInfos), param => {
+    let name = param[0];
+    return Stdlib_Option.map(param[1].rows, w => rowsViewOf(name, w).table);
+  });
+  if (tables.length === 0) {
+    return;
+  }
+  let customOpts = Util_Pulumi$ReventlessCore.ComponentResourceOptions.toCustomResourceOptions(opts);
+  let policyJson = Pulumi.all(tables).apply(tables => PolicyDocument$PulumiAws.toJsonString(PolicyDocument$PulumiAws.make(undefined, "AllAutomationSlicesRows", [{
+      Sid: "AllowQueryViewIndexes",
+      Effect: "Allow",
+      Action: "dynamodb:Query",
+      Resource: tables.map(table => `arn:aws:dynamodb:*:*:table/` + table + `/index/*`)
+    }])));
+  new (Aws.iam.RolePolicy)("AllAutomationSlicesRows", {
+    policy: policyJson,
+    role: runtime.parts.lambdaRole.id
+  }, customOpts);
 }
 
 let storedSpecs = [];
@@ -457,6 +504,12 @@ function finishWithDcbEventLog(schedulerRoleArn, dcbEventLog) {
         info.schedulesResources.forEach(r => {
           allQueryDbResources.push(r);
         });
+        let rowsView = Stdlib_Option.map(info.rows, w => rowsViewOf(name, w));
+        Stdlib_Option.forEach(rowsView, v => {
+          v.viewResources.forEach(r => {
+            allQueryDbResources.push(r);
+          });
+        });
         let target = Stdlib_Option.flatMap(info.commandTargetName, CommandTopicRegistry$ReventlessAws.get);
         if (target !== undefined) {
           allQueryDbResources.push(target.resource);
@@ -485,19 +538,24 @@ function finishWithDcbEventLog(schedulerRoleArn, dcbEventLog) {
         let hasOwnUrns = !info.consumesDcbLog || Object.keys(info.sourceTopics).length !== 0;
         let resource = info.schedulesResources[0];
         let schedulesTableName = resource !== undefined ? resource.name : Pulumi.output("");
+        let rowsTable = Stdlib_Option.mapOr(rowsView, Pulumi.output(""), v => v.table);
+        let rowsIndexes = Stdlib_Option.mapOr(rowsView, "{}", v => JSON.stringify(Stdlib_Dict.mapValues(v.indexes, prim => prim)));
         let handlerJson = Pulumi.all([
           info.queryDbTableName,
           match[0],
           sourceUrnsFor(info),
-          schedulesTableName
+          schedulesTableName,
+          rowsTable
         ]).apply(param => {
+          let rowsTable = param[4];
           let schedulesTable = param[3];
           let urnsFragment = hasOwnUrns ? `,"u":` + JSON.stringify(param[2].map(prim => prim)) : "";
           let queueFragment = target !== undefined ? `,"k":"` + param[1] + `","f":` + (
               commandQueueIsFifo ? "true" : "false"
             ) : "";
           let schedulesFragment = schedulesTable === "" ? "" : `,"s":"` + schedulesTable + `"`;
-          return `{"n":` + nameJson + `,"q":"` + param[0] + `"` + urnsFragment + queueFragment + schedulesFragment + `}`;
+          let rowsFragment = rowsTable === "" ? "" : `,"r":{"t":"` + rowsTable + `","i":` + rowsIndexes + `}`;
+          return `{"n":` + nameJson + `,"q":"` + param[0] + `"` + urnsFragment + queueFragment + schedulesFragment + rowsFragment + `}`;
         });
         handlerOutputs.push(handlerJson);
       });
@@ -550,6 +608,7 @@ function finishWithDcbEventLog(schedulerRoleArn, dcbEventLog) {
       makeIdentityProviderGrant(runtime, opts);
       AutomationMailCap$ReventlessAws.make(runtime, opts);
       makeStashGrant(runtime, opts);
+      makeRowsGrant(runtime, opts);
       if (anyDcbFallback.contents) {
         DcbCommandFunctions$ReventlessAws.addInvoker("AllAutomationSlices", runtime.parts.lambdaRole.id);
       }
@@ -577,6 +636,8 @@ export {
   setDcbQueueUrl,
   getDcbQueueUrl,
   registerAutomationSlice,
+  rowsViewOf,
+  makeRowsGrant,
   storedSpecs,
   grandParent,
   forEventCollector,

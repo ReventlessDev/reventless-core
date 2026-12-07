@@ -1976,6 +1976,60 @@ let process = (id, item: NowAware.todoItem, ~now) =>
 let onExhausted = (id, _item, ~lastError) => lastError->Option.map(_ => (id, NowDo({nowId: id})))
 EOF
 
+# An automation that works through a view's rows: `module Rows`, `rowsWhere` and
+# `processRows` become `worksThrough`, and `process` a stub that sends nothing.
+cat > "$PLUGIN/src/Automation/SaleRows.res" <<'EOF'
+@@reventless.spec
+
+@schema
+type todoItem = { saleId: string, categoryId: string, ends: float }
+@schema
+type command = PriceBasket({saleId: string, basketId: string})
+
+let maxRetries = 1
+let targetName = "Basket"
+EOF
+
+cat > "$PLUGIN/src/Automation/SaleRows_Automation.res" <<'EOF'
+@@reventless.automation
+
+module SaleRowsDcbSource = {
+  let name = "SaleRowsDcbEventLog"
+  @schema
+  type event = | SaleAnnounced({saleId: string, categoryId: string, ends: float})
+}
+
+module FromDcb = Mapping.Make(
+  SaleRowsDcbSource,
+  SaleRows,
+  {
+    open SaleRowsDcbSource
+    let collect = (event, ~sourceId as _, _ctx) => switch event {
+      | SaleAnnounced({saleId, categoryId, ends}) =>
+        [(saleId, ({saleId, categoryId, ends}: SaleRows.todoItem))]
+    }
+    let resolve = _event => None
+  },
+)
+
+let mappings: array<module(Mapping)> = [module(FromDcb)]
+
+module Rows = {
+  let name = "OpenBaskets"
+  @schema
+  type state = { basketId: string, categoryId: string }
+}
+
+let openUntil = (item: SaleRows.todoItem) => Some(item.ends)
+
+let rowsWhere = [("categoryId", (item: SaleRows.todoItem) => item.categoryId)]
+
+let processRows = (_id, item: SaleRows.todoItem, rows: array<Rows.state>) =>
+  rows->Array.map(r => (r.basketId, PriceBasket({saleId: item.saleId, basketId: r.basketId})))
+
+let onExhausted = (_id, _item) => None
+EOF
+
 # ─── Fixture: @@reventless.extension — Extension/<Name>_Extension.res ─
 
 mkdir -p "$DCB/src/Extension"
@@ -2947,6 +3001,14 @@ assert_js_contains "$JS" '^let schedule;' "automation spec: schedule = None inje
 assert_js_contains "$JS" 'DcbTag' "merged automation: inner DCB Source got dcbTags"
 JS="$PLUGIN/src/Automation/MergedAutomation_Automation.res.mjs"
 assert_js_contains "$JS" 'reschedule' "merged automation: a mapping without reschedule is given one"
+assert_js_contains "$JS" 'function openUntil' "merged automation: openUntil given when it declares none"
+assert_js_contains "$JS" '^let worksThrough;' "merged automation: worksThrough = None when it works through no view"
+JS="$PLUGIN/src/Automation/SaleRows_Automation.res.mjs"
+assert_js_contains "$JS" 'view: ' "rows automation: worksThrough names the view of module Rows"
+assert_js_contains "$JS" 'rowSchema: ' "rows automation: worksThrough carries the row schema of module Rows"
+assert_js_contains "$JS" 'rowsWhere: rowsWhere' "rows automation: worksThrough carries rowsWhere"
+assert_js_contains "$JS" 'function processRows(_id, item, rows, param)' "rows automation: processRows given a ~now it does not take"
+assert_js_contains "$JS" 'function process(' "rows automation: process is a stub"
 pass "merged automation: file compiles with one Mapping.Make + let mappings + process (Mappings.Make wrapper auto-injected)"
 
 echo ""
@@ -3297,6 +3359,34 @@ else
   fi
 fi
 rm -f "$ERROR/src/Aggregate/OldAuth.res"
+
+echo ""
+echo "=== Test: PPX error — an automation giving process and processRows ==="
+
+mkdir -p "$ERROR/src/Automation"
+cat > "$ERROR/src/Automation/Both_Automation.res" <<'RES'
+@@reventless.automation
+
+module Rows = {
+  let name = "Baskets"
+  @schema
+  type state = { basketId: string }
+}
+let rowsWhere = []
+let process = (id, _item) => Some((id, ()))
+let processRows = (_id, _item, rows: array<Rows.state>) => rows->Array.map(r => (r.basketId, ()))
+RES
+
+if OUTPUT=$(cd "$ERROR" && npx rescript build 2>&1); then
+  fail "process and processRows" "expected compilation to fail but it succeeded"
+else
+  if echo "$OUTPUT" | grep -q "or \`processRows\`, not both"; then
+    pass "process and processRows → refused, naming both"
+  else
+    fail "process and processRows" "unexpected error output: $OUTPUT"
+  fi
+fi
+rm -f "$ERROR/src/Automation/Both_Automation.res"
 
 echo ""
 echo "=== Test: PPX error — @indexSubId without matching @index ==="

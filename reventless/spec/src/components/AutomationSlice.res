@@ -169,6 +169,34 @@ module type Mapping = {
 }
 
 /**
+A view of the same plugin an automation works through: while an item is open, each
+sweep reads the view's rows that match the item and hands them to `processRows`.
+
+`rowsWhere` pairs a field the view indexes (`@index`) with the value its rows must
+hold for an item; a row matches when it holds every pair. The fields are fixed, so the
+plugin's build refuses one the view does not index. Anything else is filtered in
+`processRows`.
+
+`processRows` answers with a command per row it wants acted on, by target id. The
+runtime sends each target its command once per item: a target that answered (accepted
+or refused) is not sent to again.
+
+The `@@reventless.automation` PPX builds it from `module Rows = <View>`, `rowsWhere` and
+`processRows` in the slice's body.
+*/
+module type WorksThrough = {
+  type item
+  type command
+  /** The view's row. */
+  type row
+  /** The view's name. */
+  let view: string
+  let rowSchema: S.t<row>
+  let rowsWhere: array<(string, item => string)>
+  let processRows: (string, item, array<row>, ~now: float) => array<(string, command)>
+}
+
+/**
 The Automation — the source-agnostic processing function.
 
 Plan 04 moved `collect` and `resolve` to per-source `Mapping` modules (where
@@ -193,7 +221,8 @@ module type Automation = {
 
   `~now` is the current time in milliseconds since 1970 (UTC), from Effect's
   `Clock`, so a test can fix it. The `@@reventless.automation` PPX adds `~now as _`
-  to a `process` written without it.
+  to a `process` written without it. An automation that works through a view's rows
+  writes `processRows` instead, and the PPX gives `process` a stub that sends nothing.
   */
   let process: (string, Spec.todoItem, ~now: float) => option<(string, Spec.command)>
 
@@ -221,6 +250,24 @@ module type Automation = {
     Spec.todoItem,
     ~lastError: option<string>,
   ) => option<(string, Spec.command)>
+
+  /**
+  Until when an item stays open, in milliseconds since 1970 (UTC), or `None` for an
+  item done once its command is answered. An open item is offered at every sweep,
+  each target is sent its command once, and the item is completed at the first sweep
+  at or after its time. The `@@reventless.automation` PPX adds `let openUntil = _ =>
+  None` to an automation written without it.
+  */
+  let openUntil: Spec.todoItem => option<float>
+
+  /**
+  The view the automation works through, or `None` for one whose commands come from
+  `process`. The `@@reventless.automation` PPX builds it from `module Rows`,
+  `rowsWhere` and `processRows`, and gives `None` to an automation without them.
+  */
+  let worksThrough: option<
+    module(WorksThrough with type item = Spec.todoItem and type command = Spec.command),
+  >
 
   /** File URL of this Automation module (`import.meta.url`). */
   let moduleUrl: string

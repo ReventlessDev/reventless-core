@@ -173,7 +173,9 @@ let automationSliceDefSchema = Sury.$schema(s => ({
   producedCommandTypes: s.m(Sury.array(Sury.string)),
   targetName: s.m(Sury.string),
   chapter: s.m(Sury.$option(Sury.string)),
-  schedule: s.m(Sury.$option(Sury.string))
+  schedule: s.m(Sury.$option(Sury.string)),
+  worksThrough: s.m(Sury.$option(Sury.string)),
+  rowsWhere: s.m(Sury.$option(Sury.array(Sury.string)))
 }));
 
 let outboundTranslationSliceDefSchema = Sury.$schema(s => ({

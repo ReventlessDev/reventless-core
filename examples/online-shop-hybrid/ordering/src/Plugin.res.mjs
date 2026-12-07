@@ -331,6 +331,8 @@ function Make(Platform) {
   })({
     process: AutoShipOrder_Automation$OrderingPlugin.process,
     onExhausted: AutoShipOrder_Automation$OrderingPlugin.onExhausted,
+    openUntil: AutoShipOrder_Automation$OrderingPlugin.openUntil,
+    worksThrough: undefined,
     moduleUrl: AutoShipOrder_Automation$OrderingPlugin.moduleUrl,
     mappings: AutoShipOrder_Automation$OrderingPlugin.mappings
   });
@@ -345,6 +347,8 @@ function Make(Platform) {
   })({
     process: CancelUnshippedOrder_Automation$OrderingPlugin.process,
     onExhausted: CancelUnshippedOrder_Automation$OrderingPlugin.onExhausted,
+    openUntil: CancelUnshippedOrder_Automation$OrderingPlugin.openUntil,
+    worksThrough: undefined,
     moduleUrl: CancelUnshippedOrder_Automation$OrderingPlugin.moduleUrl,
     mappings: CancelUnshippedOrder_Automation$OrderingPlugin.mappings
   });
@@ -359,6 +363,8 @@ function Make(Platform) {
   })({
     process: MarketingDigest_Automation$OrderingPlugin.process,
     onExhausted: MarketingDigest_Automation$OrderingPlugin.onExhausted,
+    openUntil: MarketingDigest_Automation$OrderingPlugin.openUntil,
+    worksThrough: undefined,
     moduleUrl: MarketingDigest_Automation$OrderingPlugin.moduleUrl,
     mappings: MarketingDigest_Automation$OrderingPlugin.mappings
   });
@@ -373,6 +379,8 @@ function Make(Platform) {
   })({
     process: NotificationIntake_Automation$OrderingPlugin.process,
     onExhausted: NotificationIntake_Automation$OrderingPlugin.onExhausted,
+    openUntil: NotificationIntake_Automation$OrderingPlugin.openUntil,
+    worksThrough: undefined,
     moduleUrl: NotificationIntake_Automation$OrderingPlugin.moduleUrl,
     mappings: NotificationIntake_Automation$OrderingPlugin.mappings
   });

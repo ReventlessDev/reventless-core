@@ -313,6 +313,10 @@ type automationSliceDef = {
   /** The declared `schedule`, as the JSON of `Schedule.timeSchema`; `None` for an
       automation started by events only, and in a structure from before the field. */
   schedule?: string,
+  /** The view whose rows the automation works through; `None` for one that does not. */
+  worksThrough?: string,
+  /** The fields of `worksThrough` an item's rows are matched on. */
+  rowsWhere?: array<string>,
 }
 
 @schema

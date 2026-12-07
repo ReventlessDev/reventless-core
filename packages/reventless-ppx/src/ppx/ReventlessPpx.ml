@@ -1094,6 +1094,8 @@ let transform (str : structure) : structure =
          let body = if kind = Automation then NowInjection.inject body else body in
          (* A mapping without [reschedule] sets no schedule. *)
          let body = if kind = Automation then RescheduleInjection.inject body else body in
+         (* [openUntil], and the view an automation works through, or [None]. *)
+         let body = if kind = Automation then RowsInjection.inject ~loc body else body in
          (* @@reventless.automation: in the merged AutomationSlice file shape
             (process + per-source Mapping.Make + let mappings), inject the
             AutomationSlice.Mappings.Make wrapper and scan inner DCB Source

@@ -10,7 +10,7 @@
 open Ppxlib
 
 (* Each function an automation declares, and the label it is given when missing. *)
-let injected = [ ("process", "now"); ("onExhausted", "lastError") ]
+let injected = [ ("process", "now"); ("processRows", "now"); ("onExhausted", "lastError") ]
 
 let arity_attr = "res.arity"
 

@@ -18,6 +18,20 @@ let dcbSliceSchemas: array<Reventless.DcbTag.sliceSchemas> = [
     moduleUrl: AddProduct.moduleUrl,
   },
   {
+    name: AnnounceSale.name,
+    commandSchema: AnnounceSale.commandSchema->S.castToUnknown,
+    consumedEventSchema: AnnounceSale.consumedEventSchema->S.castToUnknown,
+    eventSchema: AnnounceSale.eventSchema->S.castToUnknown,
+    moduleUrl: AnnounceSale.moduleUrl,
+  },
+  {
+    name: ApplySalePrice.name,
+    commandSchema: ApplySalePrice.commandSchema->S.castToUnknown,
+    consumedEventSchema: ApplySalePrice.consumedEventSchema->S.castToUnknown,
+    eventSchema: ApplySalePrice.eventSchema->S.castToUnknown,
+    moduleUrl: ApplySalePrice.moduleUrl,
+  },
+  {
     name: ArchiveCategory.name,
     commandSchema: ArchiveCategory.commandSchema->S.castToUnknown,
     consumedEventSchema: ArchiveCategory.consumedEventSchema->S.castToUnknown,
@@ -107,6 +121,11 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
   // StateChangeSlices
   module AddCategorySlice = Platform.StateChangeSlice.Make(AddCategory, AddCategory_Decision)
   module AddProductSlice = Platform.StateChangeSlice.Make(AddProduct, AddProduct_Decision)
+  module AnnounceSaleSlice = Platform.StateChangeSlice.Make(AnnounceSale, AnnounceSale_Decision)
+  module ApplySalePriceSlice = Platform.StateChangeSlice.Make(
+    ApplySalePrice,
+    ApplySalePrice_Decision,
+  )
   module ArchiveCategorySlice = Platform.StateChangeSlice.Make(
     ArchiveCategory,
     ArchiveCategory_Decision,
@@ -164,6 +183,12 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
   )
   module ProductsStreamSlice = Platform.StateViewSliceStream.Make(Products, Products_Projection)
 
+  // AutomationSlices
+  module MarkDownCategoryForSaleSlice = Platform.AutomationSlice.Make(
+    MarkDownCategoryForSale,
+    MarkDownCategoryForSale_Automation,
+  )
+
   // InboundTranslationSlices
   module ImportProductSlice = Platform.InboundTranslationSlice.Make(
     ImportProduct,
@@ -189,6 +214,8 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     ~stateChangeSlices=[
       module(AddCategorySlice),
       module(AddProductSlice),
+      module(AnnounceSaleSlice),
+      module(ApplySalePriceSlice),
       module(ArchiveCategorySlice),
       module(ArchiveProductSlice),
       module(CategoryImagesSlice),
@@ -202,12 +229,15 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       module(UnarchiveCategorySlice),
       module(UnarchiveProductSlice),
     ],
+    ~automationSlices=[module(MarkDownCategoryForSaleSlice)],
     ~inboundTranslationSlices=[module(ImportProductSlice)],
     ~extensions=[module(Orders_Extension)],
     ~extensionPoints=[module(Products_ExtensionPointMapping)],
     ~componentChapters=Dict.fromArray([
       ("AddCategory", "Category"),
       ("AddProduct", "Product"),
+      ("AnnounceSale", "Sale"),
+      ("ApplySalePrice", "Product"),
       ("ArchiveCategory", "Category"),
       ("ArchiveProduct", "Product"),
       ("Categories", "Category"),
@@ -217,6 +247,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ("ChangeProductPrice", "Product"),
       ("DiscontinueProduct", "Product"),
       ("ImportProduct", "Product"),
+      ("MarkDownCategoryForSale", "Sale"),
       ("ProductDemand", "ProductDemand"),
       ("ProductImages", "Product"),
       ("Products", "Product"),
@@ -226,7 +257,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ("UnarchiveProduct", "Product"),
     ]),
     ~lifecycleModel=LifecycleModel.model,
-    ~identities=[CategoryId.key],
+    ~identities=[CategoryId.key, SaleId.key],
   )
 
   let make = () =>
@@ -239,6 +270,8 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ~stateChangeSlices=[
         module(AddCategorySlice),
         module(AddProductSlice),
+        module(AnnounceSaleSlice),
+        module(ApplySalePriceSlice),
         module(ArchiveCategorySlice),
         module(ArchiveProductSlice),
         module(CategoryImagesSlice),
@@ -257,6 +290,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
         module(ProductDemandStreamSlice),
         module(ProductsStreamSlice),
       ],
+      ~automationSlices=[module(MarkDownCategoryForSaleSlice)],
       ~inboundTranslationSlices=[module(ImportProductSlice)],
       ~pluginStructure,
       ~uiFragments=?uiBundleUrl->Option.map(url =>

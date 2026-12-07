@@ -286,6 +286,8 @@ function Make(Platform) {
   })({
     process: AutoShipOrder_Automation$OrderingPlugin.process,
     onExhausted: AutoShipOrder_Automation$OrderingPlugin.onExhausted,
+    openUntil: AutoShipOrder_Automation$OrderingPlugin.openUntil,
+    worksThrough: undefined,
     moduleUrl: AutoShipOrder_Automation$OrderingPlugin.moduleUrl,
     mappings: AutoShipOrder_Automation$OrderingPlugin.mappings
   });

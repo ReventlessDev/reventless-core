@@ -8,7 +8,7 @@ open JestGlobals
 //
 // Observed bodies behind these rows: docs/plans/appsync-group-authorization-unenforced.md §8.
 
-open ReventlessCore.Auth_RefusalVocabulary
+open Auth_RefusalVocabulary
 
 describe("Auth_RefusalVocabulary — the table", () => {
   testSync("names both adapters", () => {

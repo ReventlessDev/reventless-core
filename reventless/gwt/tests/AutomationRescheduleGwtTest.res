@@ -80,6 +80,8 @@ module MarketingDigest_Automation = {
     item.recipientId,
     MarketingDigest.RequestNotification({recipientId: item.recipientId, reference: id}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: MarketingDigest.todoItem, ~lastError as _) => None
 }
 
@@ -216,6 +218,8 @@ module Reminder_Automation = {
     item.orderId,
     Reminder.RemindOrder({orderId: item.orderId}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: Reminder.todoItem, ~lastError as _) => None
 }
 

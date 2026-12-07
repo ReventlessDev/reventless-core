@@ -22,6 +22,13 @@ let model: array<Reventless.Plugin.derivedEdge> = [
     targets: ["Listed"],
   },
   {
+    component: "AnnounceSale",
+    command: "AnnounceSale",
+    level: Reventless.Plugin.Collection,
+    allowedStates: [],
+    targets: [],
+  },
+  {
     component: "ArchiveCategory",
     command: "ArchiveCategory",
     level: Reventless.Plugin.Instance,

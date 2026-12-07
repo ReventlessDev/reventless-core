@@ -129,6 +129,8 @@ module AutoFulfillAutomation: AutomationSlice.Automation with module Spec := Aut
     id,
     AutoFulfillSpec.MarkFulfilled({orderId: item.orderId, productId: item.productId}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (_id, _item: AutoFulfillSpec.todoItem, ~lastError as _) => None
   let moduleUrl: string = %raw(`import.meta.url`)
   module M = AutomationSlice.Mappings.Make(AutoFulfillSpec)

@@ -8,6 +8,7 @@ import * as Component$ReventlessCore from "@reventlessdev/reventless-core/src/co
 import * as TestRunner$ReventlessLocal from "../test/TestRunner.res.mjs";
 import * as EffectLogger$ReventlessCore from "@reventlessdev/reventless-core/src/util/EffectLogger.res.mjs";
 import * as LocalCapabilities$ReventlessLocal from "../adapter/LocalCapabilities.res.mjs";
+import * as LocalAutomationRows$ReventlessLocal from "./LocalAutomationRows.res.mjs";
 import * as LocalQueryDbStorage$ReventlessLocal from "../adapter/QueryDb/LocalQueryDbStorage.res.mjs";
 import * as LocalAutomationSweep$ReventlessLocal from "./LocalAutomationSweep.res.mjs";
 import * as AutomationSlice_Builder$ReventlessCore from "@reventlessdev/reventless-core/src/components/AutomationSlice/AutomationSlice_Builder.res.mjs";
@@ -28,6 +29,7 @@ function Make(Bus) {
     api: api,
     apiRole: apiRole
   };
+  let $$let = LocalAutomationRows$ReventlessLocal.Make(Bus);
   let CoreMaker = AutomationSlice_Builder$ReventlessCore.Make({
     make: LocalRuntimeEnvironment$ReventlessLocal.make,
     groupBySource: LocalRuntimeEnvironment$ReventlessLocal.groupBySource,
@@ -45,6 +47,8 @@ function Make(Bus) {
     platformFor: LocalAutomationSchedules$ReventlessLocal.platformFor
   })({
     capabilities: LocalCapabilities$ReventlessLocal.capabilities
+  })({
+    readerFor: $$let.readerFor
   });
   let Make$1 = Spec => (Automation => {
     let Inner = CoreMaker.Make(Spec)(Automation);

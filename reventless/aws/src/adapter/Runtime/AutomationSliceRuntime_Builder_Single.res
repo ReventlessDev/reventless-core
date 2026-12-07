@@ -57,6 +57,8 @@ type sliceInfo = {
   // The capabilities the slice's spec declares. Read by grants that must not be
   // handed to every slice on the shared Lambda for one slice's sake.
   capabilityNeeds: array<Reventless.CapabilityNeed.t>,
+  // The view whose rows the automation works through, and the fields it matches on.
+  rows?: ReventlessCore.AutomationSlice_Rows.worksThrough,
 }
 
 let bundledInfos: dict<sliceInfo> = Dict.make()
@@ -107,6 +109,7 @@ let registerAutomationSlice = (
   ~schedule=?,
   ~schedulesResources=[],
   ~capabilityNeeds=[],
+  ~rows=?,
 ) =>
   bundledInfos->Dict.set(
     name,
@@ -123,8 +126,80 @@ let registerAutomationSlice = (
       ?schedule,
       schedulesResources,
       capabilityNeeds,
+      ?rows,
     },
   )
+
+/** The view an automation reads rows of, as the Lambda is told it: its table, its
+    resources to grant, and the index each matched field is read by. On AWS that is a
+    StateView kept in DynamoDB; the plugin's build has checked it indexes each field. */
+type rowsView = {
+  table: Pulumi.Output.t<string>,
+  viewResources: array<ReventlessInfra.Adapter.resource>,
+  indexes: dict<string>,
+}
+
+let rowsViewOf = (~slice, {view, fields}: ReventlessCore.AutomationSlice_Rows.worksThrough) =>
+  switch StateViewSliceRuntime_Builder_Single.sliceInfos->Dict.get(view) {
+  | Some(sv) if sv.queryDbResources->Array.length > 0 =>
+    let indexes = Dict.make()
+    fields->Array.forEach(field =>
+      switch ReventlessCore.AutomationSlice_Rows.indexFor(sv.indexes, field) {
+      | Some(index) => indexes->Dict.set(field, index.index)
+      | None =>
+        JsError.throwWithMessage(
+          `AutomationSlice "${slice}" matches the rows of "${view}" on ${field}, which "${view}" does not index.`,
+        )
+      }
+    )
+    {table: sv.queryDbTableName, viewResources: sv.queryDbResources, indexes}
+  | _ =>
+    JsError.throwWithMessage(
+      `AutomationSlice "${slice}" works through the rows of "${view}". On AWS an automation reads the rows of a StateView kept in DynamoDB, and "${view}" is none.`,
+    )
+  }
+
+// `dynamodb:Query` on the indexes of each view an automation reads rows of: the
+// table grant the channel gives covers the table, not its indexes.
+let makeRowsGrant = (~runtime: ReventlessCore.Runtime.environment<runtimeParts>, ~opts) => {
+  let tables =
+    bundledInfos
+    ->Dict.toArray
+    ->Array.filterMap(((name, info)) =>
+      info.rows->Option.map(w => rowsViewOf(~slice=name, w).table)
+    )
+  if tables->Array.length > 0 {
+    let customOpts =
+      opts->ReventlessCore.Util.Pulumi.ComponentResourceOptions.toCustomResourceOptions
+    let policyJson =
+      tables
+      ->Pulumi.Output.all
+      ->Pulumi.Output.apply(tables => {
+        open PulumiAws.PolicyDocument
+        PulumiAws.PolicyDocument.make(
+          ~id="AllAutomationSlicesRows",
+          ~statements=[
+            {
+              sid: "AllowQueryViewIndexes",
+              effect: Allow,
+              actions: Action("dynamodb:Query"),
+              resources: Resources(
+                tables->Array.map(table => `arn:aws:dynamodb:*:*:table/${table}/index/*`),
+              ),
+            },
+          ],
+        )->PulumiAws.PolicyDocument.toJsonString
+      })
+    let _ = PulumiAws.IAM.RolePolicy.make(
+      ~name="AllAutomationSlicesRows",
+      ~args={
+        policy: policyJson->Pulumi.Output.asInput,
+        role: runtime.parts.lambdaRole.id->Pulumi.Output.asInput,
+      },
+      ~opts=customOpts,
+    )
+  }
+}
 
 type storedSpec = {
   componentName: string,
@@ -831,6 +906,10 @@ let finishWithDcbEventLog = (
         bundledInfos->Dict.forEachWithKey((info, name) => {
           info.queryDbResources->Array.forEach(r => allQueryDbResources->Array.push(r)->ignore)
           info.schedulesResources->Array.forEach(r => allQueryDbResources->Array.push(r)->ignore)
+          let rowsView = info.rows->Option.map(w => rowsViewOf(~slice=name, w))
+          rowsView->Option.forEach(v =>
+            v.viewResources->Array.forEach(r => allQueryDbResources->Array.push(r)->ignore)
+          )
           // The queue this slice publishes its command to. An Aggregate registers
           // its CommandTopic while plugin construction is still synchronous —
           // before DCB construction registers the slices targeting it — so a
@@ -886,12 +965,18 @@ let finishWithDcbEventLog = (
           | Some(resource) => resource.name
           | None => Pulumi.Output.make("")
           }
-          let handlerJson = Pulumi.Output.all4((
+          let rowsTable = rowsView->Option.mapOr(Pulumi.Output.make(""), v => v.table)
+          let rowsIndexes =
+            rowsView->Option.mapOr("{}", v =>
+              v.indexes->Dict.mapValues(JSON.Encode.string)->JSON.Encode.object->JSON.stringify
+            )
+          let handlerJson = Pulumi.Output.all5((
             info.queryDbTableName,
             commandQueueUrl,
             sourceUrnsFor(info),
             schedulesTableName,
-          ))->Pulumi.Output.apply(((tableName, queueUrl, urns, schedulesTable)) => {
+            rowsTable,
+          ))->Pulumi.Output.apply(((tableName, queueUrl, urns, schedulesTable, rowsTable)) => {
             let urnsFragment = hasOwnUrns
               ? `,"u":${urns->Array.map(JSON.Encode.string)->JSON.Encode.array->JSON.stringify}`
               : ""
@@ -900,7 +985,8 @@ let finishWithDcbEventLog = (
             | None => ""
             }
             let schedulesFragment = schedulesTable == "" ? "" : `,"s":"${schedulesTable}"`
-            `{"n":${nameJson},"q":"${tableName}"${urnsFragment}${queueFragment}${schedulesFragment}}`
+            let rowsFragment = rowsTable == "" ? "" : `,"r":{"t":"${rowsTable}","i":${rowsIndexes}}`
+            `{"n":${nameJson},"q":"${tableName}"${urnsFragment}${queueFragment}${schedulesFragment}${rowsFragment}}`
           })
           let _ = handlerOutputs->Array.push(handlerJson)
         })
@@ -996,6 +1082,7 @@ let finishWithDcbEventLog = (
         makeIdentityProviderGrant(~runtime, ~opts)
         AutomationMailCap.make(~runtime, ~opts)
         makeStashGrant(~runtime, ~opts)
+        makeRowsGrant(~runtime, ~opts)
         if anyDcbFallback.contents {
           DcbCommandFunctions.addInvoker(
             ~name="AllAutomationSlices",

@@ -39,6 +39,8 @@ type sliceInfo = {
   projectionModulePath: string,
   queryDbTableName: Pulumi.Output.t<string>,
   queryDbResources: array<ReventlessInfra.Adapter.resource>,
+  // The view's indexes, for an automation that reads its rows by one.
+  indexes: array<Reventless.ReadModel.indexConfig>,
 }
 
 let sliceInfos: dict<sliceInfo> = Dict.make()
@@ -70,10 +72,11 @@ let registerStateViewSlice = (
   ~projectionModulePath,
   ~queryDbTableName,
   ~queryDbResources=[],
+  ~indexes=[],
 ) =>
   sliceInfos->Dict.set(
     name,
-    {specModulePath, projectionModulePath, queryDbTableName, queryDbResources},
+    {specModulePath, projectionModulePath, queryDbTableName, queryDbResources, indexes},
   )
 
 type storedSpec = {

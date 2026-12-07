@@ -44,6 +44,16 @@ function strOf(obj, key) {
   return Stdlib_Option.flatMap(obj[key], Stdlib_JSON.Decode.string);
 }
 
+function decodeIndexes(json) {
+  return Stdlib_Option.map(Stdlib_JSON.Decode.object(json), d => Object.fromEntries(Stdlib_Array.filterMap(Object.entries(d), param => {
+    let k = param[0];
+    return Stdlib_Option.map(Stdlib_JSON.Decode.string(param[1]), i => [
+      k,
+      i
+    ]);
+  })));
+}
+
 function decodeContext(json) {
   return Stdlib_Option.map(Stdlib_JSON.Decode.object(json), c => ({
     environment: Stdlib_Option.getOr(strOf(c, "environment"), "unknown"),
@@ -64,7 +74,9 @@ function decodeEntry(json) {
     sourceUrn: Stdlib_Option.getOr(strOf(h, "sourceUrn"), ""),
     context: Stdlib_Option.flatMap(h["context"], decodeContext),
     schedulesTableName: strOf(h, "schedulesTableName"),
-    commandFunction: strOf(h, "commandFunction")
+    commandFunction: strOf(h, "commandFunction"),
+    rowsTable: strOf(h, "rowsTable"),
+    rowsIndexes: Stdlib_Option.flatMap(h["rowsIndexes"], decodeIndexes)
   }));
 }
 
@@ -82,7 +94,48 @@ function decodeCompactEntry(modules, sharedQueueUrl, sharedIsFifo, sharedUrns, s
     sourceUrn: Stdlib_Option.getOr(urns[0], ""),
     context: Stdlib_Option.flatMap(m["context"], decodeContext),
     schedulesTableName: strOf(h, "s"),
-    commandFunction: "k" in h ? undefined : sharedCommandFunction
+    commandFunction: "k" in h ? undefined : sharedCommandFunction,
+    rowsTable: Stdlib_Option.flatMap(Stdlib_Option.flatMap(h["r"], Stdlib_JSON.Decode.object), r => strOf(r, "t")),
+    rowsIndexes: Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(h["r"], Stdlib_JSON.Decode.object), r => r["i"]), decodeIndexes)
+  };
+}
+
+function makeReadRows(table, indexes) {
+  return async (view, where) => {
+    let collect = stream => Effect.runPromise(Effect$1.map(Stream$1.runCollect(stream), items => items.map(js => JSON.parse(JSON.stringify(js)))));
+    let match = where[0];
+    if (match !== undefined) {
+      let field = match[0];
+      let index = indexes[field];
+      let indexName = index !== undefined ? index : Stdlib_JsError.throwWithMessage(`no index of ` + view + ` is known for ` + field);
+      let names = where.map((param, i) => [
+        `#f` + i.toString(),
+        param[0]
+      ]);
+      let values = where.map((param, i) => [
+        `:v` + i.toString(),
+        param[1]
+      ]);
+      let conditions = where.map((param, i) => `#f` + i.toString() + ` = :v` + i.toString());
+      let params_ExpressionAttributeNames = Object.fromEntries(names);
+      let params_ExpressionAttributeValues = JSON.parse(JSON.stringify(Object.fromEntries(values)));
+      let params_FilterExpression = conditions.length > 1 ? conditions.slice(1).join(" AND ") : undefined;
+      let params_IndexName = indexName;
+      let params_KeyConditionExpression = conditions[0];
+      let params = {
+        TableName: table,
+        ExpressionAttributeNames: params_ExpressionAttributeNames,
+        ExpressionAttributeValues: params_ExpressionAttributeValues,
+        FilterExpression: params_FilterExpression,
+        IndexName: params_IndexName,
+        KeyConditionExpression: params_KeyConditionExpression
+      };
+      return await collect(Util_DynamoDb_Runtime$ReventlessAws.queryStream(params));
+    }
+    let params$1 = {
+      TableName: table
+    };
+    return await collect(Util_DynamoDb_Runtime$ReventlessAws.scanStream(params$1));
   };
 }
 
@@ -412,7 +465,7 @@ async function followSchedules(step, callback) {
   }
 }
 
-function makeAutomationJsonEventsHandler(context, callback, publishJsons, publishJsonsAndWait, syncTodoItems, loadTodoItems, schedulesOpt) {
+function makeAutomationJsonEventsHandler(context, callback, publishJsons, publishJsonsAndWait, syncTodoItems, loadTodoItems, schedulesOpt, readRows) {
   let schedules = schedulesOpt !== undefined ? schedulesOpt : () => {};
   return stream => Effect$1.flatMap(Stream$1.runCollect(stream), jsons => Effect$1.promise(async () => {
     await loadTodoItems();
@@ -420,7 +473,7 @@ function makeAutomationJsonEventsHandler(context, callback, publishJsons, publis
     await callback.phase1(jsons, context, capabilities());
     await syncTodoItems();
     await followSchedules(schedules(), callback);
-    await callback.phase2(publishJsons, publishJsonsAndWait);
+    await callback.phase2(publishJsons, publishJsonsAndWait, readRows);
     return await syncTodoItems();
   }));
 }
@@ -463,6 +516,9 @@ function makeAutomationRegisteredHandler(entry, sliceName, callback, schedule) {
   let syncTodoItems = makeSyncTodoItems(entry.queryDbTableName, callback.todoItems, AutomationSlice_Callback$ReventlessCore.todoRowSchema, synced);
   let loadTodoItems = makeLoadTodoItems(entry.queryDbTableName, callback.todoItems, AutomationSlice_Callback$ReventlessCore.todoRowSchema, comp, synced);
   let context = Stdlib_Option.getOr(entry.context, defaultContext(sliceName));
+  let match = entry.rowsTable;
+  let match$1 = entry.rowsIndexes;
+  let readRows = match !== undefined ? makeReadRows(match, Stdlib_Option.getOr(match$1, {})) : undefined;
   let step = {
     contents: undefined
   };
@@ -489,12 +545,12 @@ function makeAutomationRegisteredHandler(entry, sliceName, callback, schedule) {
   };
   return {
     registered: {
-      handler: StreamRoutedEntryPoint_Ops$ReventlessAws.toStreamHandler(makeAutomationJsonEventsHandler(context, callback, publishJsons, publishJsonsAndWait, syncTodoItems, loadTodoItems, schedules)),
+      handler: StreamRoutedEntryPoint_Ops$ReventlessAws.toStreamHandler(makeAutomationJsonEventsHandler(context, callback, publishJsons, publishJsonsAndWait, syncTodoItems, loadTodoItems, schedules, readRows)),
       comp: comp
     },
     sweep: async () => {
       await loadTodoItems();
-      await callback.phase2(publishJsons, publishJsonsAndWait);
+      await callback.phase2(publishJsons, publishJsonsAndWait, readRows);
       return await syncTodoItems();
     },
     comp: comp,
@@ -508,7 +564,7 @@ function makeAutomationRegisteredHandler(entry, sliceName, callback, schedule) {
       if (match !== undefined) {
         await match.sync();
       }
-      await callback.phase2(publishJsons, publishJsonsAndWait);
+      await callback.phase2(publishJsons, publishJsonsAndWait, readRows);
       return await syncTodoItems();
     },
     reconcile: async () => {
@@ -590,9 +646,11 @@ async function reconcileSchedules(slices) {
 
 export {
   strOf,
+  decodeIndexes,
   decodeContext,
   decodeEntry,
   decodeCompactEntry,
+  makeReadRows,
   parseHandlerConfigWithModules,
   parseHandlerConfig,
   warnMissingBodyModule,

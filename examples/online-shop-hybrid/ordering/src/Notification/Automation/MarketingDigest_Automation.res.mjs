@@ -195,7 +195,13 @@ function onExhausted(_id, _item, param) {
   
 }
 
+function openUntil(param) {
+  
+}
+
 let Spec;
+
+let worksThrough;
 
 let moduleUrl = "@reventlessdev/online-shop-hybrid-ordering/src/Notification/Automation/MarketingDigest_Automation.res.mjs";
 
@@ -209,6 +215,8 @@ export {
   mappings,
   process,
   onExhausted,
+  openUntil,
+  worksThrough,
   moduleUrl,
 }
 /* M Not a pure module */

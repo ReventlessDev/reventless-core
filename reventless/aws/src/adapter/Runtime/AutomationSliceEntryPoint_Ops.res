@@ -37,10 +37,24 @@ type handlerEntry = {
   /** The plugin's DCB command Lambda, invoked to hear each command's outcome. Only
       for a slice sending to the DCB topic, and only where the deploy found it. */
   commandFunction?: string,
+  /** The table of the view the automation works through, and the index each field
+      it matches rows on is read by. */
+  rowsTable?: string,
+  rowsIndexes?: dict<string>,
 }
 
 let strOf = (obj: dict<JSON.t>, key: string): option<string> =>
   obj->Dict.get(key)->Option.flatMap(JSON.Decode.string)
+
+let decodeIndexes = (json: JSON.t): option<dict<string>> =>
+  json
+  ->JSON.Decode.object
+  ->Option.map(d =>
+    d
+    ->Dict.toArray
+    ->Array.filterMap(((k, v)) => v->JSON.Decode.string->Option.map(i => (k, i)))
+    ->Dict.fromArray
+  )
 
 let decodeContext = (json: JSON.t): option<Reventless.AutomationSlice.context> =>
   json
@@ -66,6 +80,8 @@ let decodeEntry = (json: JSON.t): option<handlerEntry> =>
     context: ?(h->Dict.get("context")->Option.flatMap(decodeContext)),
     schedulesTableName: ?(h->strOf("schedulesTableName")),
     commandFunction: ?(h->strOf("commandFunction")),
+    rowsTable: ?(h->strOf("rowsTable")),
+    rowsIndexes: ?(h->Dict.get("rowsIndexes")->Option.flatMap(decodeIndexes)),
   })
 
 // A compact entry names its slice and carries only what the deploy resolved;
@@ -107,8 +123,66 @@ let decodeCompactEntry = (
     schedulesTableName: ?(h->strOf("s")),
     // A slice with its own queue (an Aggregate target) is not sent through it.
     commandFunction: ?(h->Dict.has("k") ? None : sharedCommandFunction),
+    rowsTable: ?(
+      h->Dict.get("r")->Option.flatMap(JSON.Decode.object)->Option.flatMap(r => r->strOf("t"))
+    ),
+    rowsIndexes: ?(
+      h
+      ->Dict.get("r")
+      ->Option.flatMap(JSON.Decode.object)
+      ->Option.flatMap(r => r->Dict.get("i"))
+      ->Option.flatMap(decodeIndexes)
+    ),
   }
 }
+
+@val @scope("JSON") external parseAny: string => 'a = "parse"
+
+/** Reads the rows of the view an automation works through: a query on the index of the
+    first field, the other fields compared on what it returns. */
+let makeReadRows = (
+  ~table,
+  ~indexes: dict<string>,
+): ReventlessCore.AutomationSlice_Callback.readRows =>
+  async (~view, ~where) => {
+    let collect = stream =>
+      stream
+      ->Stream.runCollect
+      ->Effect.map(items => items->Array.map(js => js->JSON.stringify->JSON.parseOrThrow))
+      ->Effect.runPromise
+    switch where->Array.get(0) {
+    | None =>
+      let params: AwsSdk.DynamoDb.DocumentClient.ScanCommand.input = {tableName: table}
+      await Util_DynamoDb_Runtime.scanStream(params)->collect
+    | Some((field, _)) =>
+      let indexName = switch indexes->Dict.get(field) {
+      | Some(index) => index
+      | None => JsError.throwWithMessage(`no index of ${view} is known for ${field}`)
+      }
+      let names = where->Array.mapWithIndex(((f, _), i) => (`#f${i->Int.toString}`, f))
+      let values =
+        where->Array.mapWithIndex(((_, v), i) => (`:v${i->Int.toString}`, JSON.Encode.string(v)))
+      let conditions =
+        where->Array.mapWithIndex((_, i) => `#f${i->Int.toString} = :v${i->Int.toString}`)
+      let params: AwsSdk.DynamoDb.DocumentClient.QueryCommand.input = {
+        tableName: table,
+        indexName,
+        keyConditionExpression: conditions->Array.getUnsafe(0),
+        filterExpression: ?(
+          conditions->Array.length > 1
+            ? Some(conditions->Array.slice(~start=1)->Array.join(" AND "))
+            : None
+        ),
+        expressionAttributeNames: names->Dict.fromArray,
+        expressionAttributeValues: values
+        ->Dict.fromArray
+        ->JSON.Encode.object
+        ->JSON.stringify
+        ->parseAny,
+      }
+      await Util_DynamoDb_Runtime.queryStream(params)->collect
+    }
+  }
 
 /** `modulesJson` is the archive-side slice registry (`""` when there is none);
     an entry carrying its own `specModule` is a full-key config and needs it. */
@@ -613,6 +687,7 @@ let makeAutomationJsonEventsHandler = (
   ~syncTodoItems: unit => promise<unit>,
   ~loadTodoItems: unit => promise<unit>,
   ~schedules: unit => option<schedulesStep>=() => None,
+  ~readRows: option<ReventlessCore.AutomationSlice_Callback.readRows>=?,
 ): ReventlessCore.EventCollector.jsonEventsHandler =>
   stream =>
     stream
@@ -624,7 +699,7 @@ let makeAutomationJsonEventsHandler = (
         await callback.phase1(jsons, context, ~capabilities=capabilities())
         await syncTodoItems()
         await followSchedules(schedules(), callback)
-        await callback.phase2(publishJsons, ~publishJsonsAndWait?)
+        await callback.phase2(publishJsons, ~publishJsonsAndWait?, ~readRows?)
         await syncTodoItems()
       })
     )
@@ -745,6 +820,11 @@ let makeAutomationRegisteredHandler = (
     ~synced,
   )
   let context = entry.context->Option.getOr(defaultContext(sliceName))
+  let readRows = switch (entry.rowsTable, entry.rowsIndexes) {
+  | (Some(table), indexes) =>
+    Some(makeReadRows(~table, ~indexes=indexes->Option.getOr(Dict.make())))
+  | (None, _) => None
+  }
   // Built on first use: the platform reads the environment, which a test sets late.
   let step = ref(None)
   let schedules = () =>
@@ -768,13 +848,14 @@ let makeAutomationRegisteredHandler = (
           ~syncTodoItems,
           ~loadTodoItems,
           ~schedules,
+          ~readRows?,
         ),
       ),
       comp,
     },
     sweep: async () => {
       await loadTodoItems()
-      await callback.phase2(publishJsons, ~publishJsonsAndWait?)
+      await callback.phase2(publishJsons, ~publishJsonsAndWait?, ~readRows?)
       await syncTodoItems()
     },
     comp,
@@ -795,7 +876,7 @@ let makeAutomationRegisteredHandler = (
         | Some({sync}) => await sync()
         | None => ()
         }
-        await callback.phase2(publishJsons, ~publishJsonsAndWait?)
+        await callback.phase2(publishJsons, ~publishJsonsAndWait?, ~readRows?)
         await syncTodoItems()
       },
     ),

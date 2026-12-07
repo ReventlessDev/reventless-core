@@ -25,6 +25,16 @@ type todoStatus =
       instructions to whoever is reading: wait, or intervene. */
   | Abandoned
 
+/** A target sent an open item's command and not yet answered. */
+@schema
+type sentTo = {
+  target: string,
+  /** When the command was sent; absent when sending failed, so the next sweep sends again. */
+  sentAt?: string,
+  /** How often it was sent, against the Spec's `maxRetries`. */
+  tries: int,
+}
+
 @schema
 type todoRow = {
   item: JSON.t,
@@ -43,7 +53,17 @@ type todoRow = {
   /** The event that created the row, so the commands sent for it continue its
       flow. Absent on rows written before it existed, and on rows a tick created. */
   source?: Message.flowSource,
+  /** Until when the item stays open, in milliseconds since 1970, as `openUntil` gave it. */
+  openUntil?: float,
+  /** An open item's targets that answered its command, accepted or refused: not sent to again. */
+  answered?: array<string>,
+  /** An open item's targets sent its command and not yet answered. */
+  inFlight?: array<sentTo>,
 }
+
+/** Reads the rows of a view whose fields hold the given values: what an automation
+    that works through a view is handed at each sweep. A failed read rejects. */
+type readRows = (~view: string, ~where: array<(string, string)>) => promise<array<JSON.t>>
 
 /** The item schema seen through the `JSON.t` the row actually stores.
 
@@ -76,6 +96,9 @@ let todoRowSchemaFor = (itemSchema: S.t<'item>): S.t<todoRow> =>
     maxRetries: ?s.matches(S.option(S.int)),
     lastError: ?s.matches(S.option(S.string)),
     source: ?s.matches(S.option(Message.flowSourceSchema)),
+    openUntil: ?s.matches(S.option(S.float)),
+    answered: ?s.matches(S.option(S.array(S.string))),
+    inFlight: ?s.matches(S.option(S.array(sentToSchema))),
   })
 
 /**
@@ -99,10 +122,14 @@ type phase1 = (
 
     With `~publishJsonsAndWait`, each command's outcome is read where the target
     answers inline: a refusal is recorded on the row instead of waiting out the
-    processing timeout. An outcome of `Pending` leaves the row to that timeout. */
+    processing timeout. An outcome of `Pending` leaves the row to that timeout.
+
+    With `~readRows`, an automation that works through a view is handed its rows;
+    without it such an automation's items stay open and nothing is sent for them. */
 type phase2 = (
   ReventlessInfra.CommandTopic.publishJsons,
   ~publishJsonsAndWait: CommandTopic_Helpers.publishJsonsAndWait=?,
+  ~readRows: readRows=?,
 ) => promise<unit>
 
 /** The whole protocol as a value, for a driver that holds a built callback and
@@ -395,6 +422,7 @@ module Make = (
             retryCount: 0,
             maxRetries: Spec.maxRetries,
             ?source,
+            openUntil: ?Automation.openUntil(item),
           }
           todoItems->Dict.set(id, row)
         }
@@ -498,9 +526,199 @@ module Make = (
     scheduleChanges := []
   }
 
+  // An item that stays open until a time, or one of an automation that works through a
+  // view, keeps a ledger of its targets instead of one command's status.
+  module type Rows = Reventless.AutomationSlice.WorksThrough
+    with type item = Spec.todoItem
+    and type command = Spec.command
+  /** An open row's targets in flight, by target id. */
+  let inFlightOf = (row: todoRow): dict<sentTo> =>
+    row.inFlight->Option.getOr([])->Array.map(s => (s.target, s))->Dict.fromArray
+
+  let isOpenItem = (row: todoRow) =>
+    row.openUntil->Option.isSome || Automation.worksThrough->Option.isSome
+
+  // The open rows a sweep is working on, so two sweeps at once never send for one.
+  let sweeping: dict<bool> = Dict.make()
+
+  let messageOf = exn =>
+    exn->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("unknown")
+
+  let closed = (row: todoRow): todoRow => {
+    ...row,
+    status: Completed,
+    completedAt: now(),
+    answered: ?None,
+    inFlight: ?None,
+  }
+
+  /** The commands an open item wants sent, by target, or why none can be said. */
+  let wanted = async (~key, ~item, ~now, ~readRows: option<readRows>): result<
+    array<(string, Spec.command)>,
+    string,
+  > =>
+    switch Automation.worksThrough {
+    | None => Ok(Automation.process(key, item, ~now)->Option.mapOr([], c => [c]))
+    | Some(module(W: Rows)) =>
+      switch readRows {
+      | None => Error(`this platform reads no rows of ${W.view}`)
+      | Some(read) =>
+        let where = W.rowsWhere->Array.map(((field, value)) => (field, value(item)))
+        switch await read(~view=W.view, ~where) {
+        | rows =>
+          let decoded = rows->Array.filterMap(json =>
+            switch json->Reventless.Util_Sury.fromJson(W.rowSchema) {
+            | row => Some(row)
+            | exception exn =>
+              EffectLogger.logError(
+                ~comp=`AutomationSlice(${Spec.name})`,
+                `a row of ${W.view} could not be decoded and is left out: ${messageOf(exn)}`,
+              )->Effect.runSync
+              None
+            }
+          )
+          Ok(W.processRows(key, item, decoded, ~now))
+        | exception exn => Error(`the rows of ${W.view} could not be read: ${messageOf(exn)}`)
+        }
+      }
+    }
+
+  /** One open row at a sweep: closed when its time is over, else its commands to the
+      targets not answered yet, each with the target it goes to. */
+  let sweepOpenRow = async (~id, ~row: todoRow, ~readRows, ~currentTime): array<(
+    Reventless.Message.commandJson,
+    string,
+  )> => {
+    let comp = `AutomationSlice(${Spec.name})`
+    let ids = row.source->Option.map(EffectLogger.idsOfSource)
+    switch row.openUntil {
+    | Some(until) if currentTime >= until =>
+      todoItems->Dict.set(id, closed(row))
+      []
+    | _ =>
+      switch await openRow(~id, row) {
+      | Gone(field) =>
+        EffectLogger.logInfo(
+          ~comp,
+          ~ids?,
+          `${id}: its ${field} was erased; nothing to do`,
+        )->Effect.runSync
+        todoItems->Dict.set(id, closed(row))
+        []
+      | Unopened(errMsg) =>
+        EffectLogger.logError(~comp, ~ids?, `failed to decode todoItem: ${errMsg}`)->Effect.runSync
+        []
+      | Open({key, item}) =>
+        switch await wanted(~key, ~item, ~now=currentTime, ~readRows) {
+        | Error(why) =>
+          EffectLogger.logWarn(
+            ~comp,
+            ~ids?,
+            `${id}: ${why}; it stays open and the next sweep tries again`,
+          )->Effect.runSync
+          []
+        | Ok(wanted) =>
+          let answered = row.answered->Option.getOr([])->Array.copy
+          let inFlight = inFlightOf(row)
+          let lastError = ref(row.lastError)
+          let awaiting = (sent: option<sentTo>) =>
+            switch sent->Option.flatMap(s => s.sentAt) {
+            | Some(at) => currentTime -. Date.fromString(at)->Date.getTime < processingTimeoutMs
+            | None => false
+            }
+          let seen: dict<bool> = Dict.make()
+          let sends = []
+          wanted->Array.forEach(((target, command)) =>
+            if !(seen->Dict.has(target)) && !(answered->Array.includes(target)) {
+              seen->Dict.set(target, true)
+              let prior = inFlight->Dict.get(target)
+              let tries = prior->Option.mapOr(0, s => s.tries)
+              if awaiting(prior) {
+                ()
+              } else if tries >= Spec.maxRetries {
+                let why = `${target} was sent its command ${tries->Int.toString} times without an answer, and is not sent again`
+                answered->Array.push(target)
+                inFlight->Dict.delete(target)
+                lastError := Some(why)
+                EffectLogger.logError(~comp, ~ids?, `${id}: ${why}`)->Effect.runSync
+              } else {
+                switch command->Reventless.Util_Sury.toJson(Spec.commandSchema) {
+                | commandJson =>
+                  inFlight->Dict.set(target, {target, sentAt: now(), tries: tries + 1})
+                  sends->Array.push((
+                    {Reventless.Message.id: target, meta: makeMeta(row), commandJson},
+                    target,
+                  ))
+                | exception exn =>
+                  let why = `the command for ${target} could not be encoded: ${messageOf(exn)}`
+                  inFlight->Dict.set(target, {target, tries: tries + 1})
+                  lastError := Some(why)
+                  EffectLogger.logError(~comp, ~ids?, `${id}: ${why}`)->Effect.runSync
+                }
+              }
+            }
+          )
+          // A target no longer wanted is waited on only while its command may still be answered.
+          inFlight
+          ->Dict.keysToArray
+          ->Array.forEach(target =>
+            if !(seen->Dict.has(target)) && !awaiting(inFlight->Dict.get(target)) {
+              inFlight->Dict.delete(target)
+            }
+          )
+          let updated = {
+            ...row,
+            answered,
+            inFlight: inFlight->Dict.valuesToArray,
+            lastError: ?lastError.contents,
+          }
+          // An item with no time is done once nothing is left to send or wait for.
+          let done =
+            row.openUntil->Option.isNone &&
+            sends->Array.length == 0 &&
+            inFlight->Dict.keysToArray->Array.length == 0
+          todoItems->Dict.set(id, done ? closed(updated) : updated)
+          sends
+        }
+      }
+    }
+  }
+
+  /** An open row's target answered: accepted, or refused with `refusal`. */
+  let answeredBy = (~id, ~target, ~refusal=?) =>
+    switch todoItems->Dict.get(id) {
+    | Some(row) if row.status == Pending =>
+      let inFlight = inFlightOf(row)
+      inFlight->Dict.delete(target)
+      let answered = row.answered->Option.getOr([])
+      todoItems->Dict.set(
+        id,
+        {
+          ...row,
+          inFlight: inFlight->Dict.valuesToArray,
+          answered: answered->Array.includes(target) ? answered : answered->Array.concat([target]),
+          lastError: ?(refusal->Option.orElse(row.lastError)),
+        },
+      )
+    | _ => ()
+    }
+
+  /** Sending failed: each of these targets is due again at the next sweep. */
+  let unsent = (~id, ~target) =>
+    switch todoItems->Dict.get(id) {
+    | Some(row) =>
+      let inFlight = inFlightOf(row)
+      inFlight
+      ->Dict.get(target)
+      ->Option.forEach(s => inFlight->Dict.set(target, {target, tries: s.tries}))
+      todoItems->Dict.set(id, {...row, inFlight: inFlight->Dict.valuesToArray})
+    | None => ()
+    }
+
   let phase2 = async (
     publishJsons: ReventlessInfra.CommandTopic.publishJsons,
     ~publishJsonsAndWait: option<CommandTopic_Helpers.publishJsonsAndWait>=?,
+    ~readRows: option<readRows>=?,
   ) => {
     let publishJsons = CommandSent.announcing(~comp=`AutomationSlice(${Spec.name})`, publishJsons)
     let publishJsonsAndWait =
@@ -544,7 +762,8 @@ module Make = (
       todoItems
       ->Dict.toArray
       ->Array.filter(((_, row)) =>
-        row.status == Pending || (row.status == Failed && row.retryCount < Spec.maxRetries)
+        (row.status == Pending && !isOpenItem(row)) ||
+          (row.status == Failed && row.retryCount < Spec.maxRetries)
       )
 
     let commands = []
@@ -601,9 +820,51 @@ module Make = (
       }
     }
 
+    // Open items: each sends to the targets it has no answer from yet.
+    let openOfMsgId: dict<(string, string)> = Dict.make()
+    let openIds =
+      todoItems
+      ->Dict.toArray
+      ->Array.filter(((id, row)) =>
+        row.status == Pending && isOpenItem(row) && !(sweeping->Dict.has(id))
+      )
+      ->Array.map(((id, _)) => id)
+    openIds->Array.forEach(id => sweeping->Dict.set(id, true))
+    for i in 0 to openIds->Array.length - 1 {
+      let id = openIds->Array.getUnsafe(i)
+      switch todoItems->Dict.get(id) {
+      | Some(row) =>
+        let sends = try await sweepOpenRow(~id, ~row, ~readRows, ~currentTime) catch {
+        | exn =>
+          EffectLogger.logError(
+            ~comp=`AutomationSlice(${Spec.name})`,
+            `${id}: the open item could not be swept: ${messageOf(exn)}`,
+          )->Effect.runSync
+          []
+        }
+        sends->Array.forEach(((msg, target)) => {
+          openOfMsgId->Dict.set(msg.meta.msgId, (id, target))
+          commands->Array.push(msg)
+        })
+      | None => ()
+      }
+    }
+
     // A row `resolve` already completed while the target ran is left as it is.
     let recordOutcome = (outcome: CommandTopic_Helpers.commandOutcome) =>
       switch outcome {
+      | Accepted({msgId}) =>
+        openOfMsgId->Dict.get(msgId)->Option.forEach(((id, target)) => answeredBy(~id, ~target))
+      | Rejected({msgId, errorCode, errorDetail}) if openOfMsgId->Dict.has(msgId) =>
+        openOfMsgId
+        ->Dict.get(msgId)
+        ->Option.forEach(((id, target)) =>
+          answeredBy(
+            ~id,
+            ~target,
+            ~refusal=`${target}: ${CommandTopic_Helpers.describeRefusal(~errorCode, ~errorDetail)}`,
+          )
+        )
       | Rejected({msgId, errorCode, errorDetail, cause}) =>
         switch rowOfMsgId
         ->Dict.get(msgId)
@@ -617,7 +878,7 @@ module Make = (
           }
         | _ => ()
         }
-      | Accepted(_) | Pending(_) => ()
+      | Pending(_) => ()
       }
 
     if commands->Array.length > 0 {
@@ -644,8 +905,10 @@ module Make = (
           | _ => ()
           }
         })
+        openOfMsgId->Dict.valuesToArray->Array.forEach(((id, target)) => unsent(~id, ~target))
       }
     }
+    openIds->Array.forEach(id => sweeping->Dict.delete(id))
 
     // Announced after the batch, so a publish failure above has already had its
     // say on which rows ran out of budget. A failure here cannot mark anything for

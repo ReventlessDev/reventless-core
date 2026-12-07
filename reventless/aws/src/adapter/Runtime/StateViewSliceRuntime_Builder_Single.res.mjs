@@ -58,13 +58,15 @@ function stateTopicNameFor(name) {
   }
 }
 
-function registerStateViewSlice(name, specModulePath, projectionModulePath, queryDbTableName, queryDbResourcesOpt) {
+function registerStateViewSlice(name, specModulePath, projectionModulePath, queryDbTableName, queryDbResourcesOpt, indexesOpt) {
   let queryDbResources = queryDbResourcesOpt !== undefined ? queryDbResourcesOpt : [];
+  let indexes = indexesOpt !== undefined ? indexesOpt : [];
   sliceInfos[name] = {
     specModulePath: specModulePath,
     projectionModulePath: projectionModulePath,
     queryDbTableName: queryDbTableName,
-    queryDbResources: queryDbResources
+    queryDbResources: queryDbResources,
+    indexes: indexes
   };
 }
 

@@ -85,6 +85,8 @@ module ShipPaid_Automation = {
     id,
     ShipPaid.Ship({orderId: id}),
   ))
+  let openUntil = _ => None
+  let worksThrough = None
   let onExhausted = (id, _item: ShipPaid.todoItem, ~lastError as _) => Some((
     id,
     ShipPaid.GiveUp({orderId: id}),

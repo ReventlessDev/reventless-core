@@ -38,6 +38,7 @@ import * as ExtensionMapping$ReventlessInfra from "@reventlessdev/reventless-inf
 import * as ExtensionPoint$ReventlessInterop from "@reventlessdev/reventless-interop/src/components/ExtensionPoint.res.mjs";
 import * as Heartbeat_Builder$ReventlessCore from "../../components/Heartbeat/Heartbeat_Builder.res.mjs";
 import * as ResourceAttribution$ReventlessCore from "../../ResourceAttribution.res.mjs";
+import * as AutomationSlice_Rows$ReventlessCore from "../../components/AutomationSlice/AutomationSlice_Rows.res.mjs";
 import * as Plugin_EventQuerySchema$ReventlessCore from "./Plugin_EventQuerySchema.res.mjs";
 import * as PluginExtensionPointSpec$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/PluginExtensionPointSpec.res.mjs";
 import * as Plugin_SubscriptionSchema$ReventlessCore from "./Plugin_SubscriptionSchema.res.mjs";
@@ -143,6 +144,21 @@ function Make(Spec) {
         outboundTranslationSlices.forEach(Ots => Logger$ReventlessCore.registerComponentPlugin(Ots.Spec.name, extra$1));
         inboundTranslationSlices.forEach(Its => Logger$ReventlessCore.registerComponentPlugin(Its.Spec.name, extra$1));
         tasks.forEach(T => Logger$ReventlessCore.registerComponentPlugin(T.Spec.name, extra$1));
+        let views = {};
+        readModels.forEach(R => {
+          views[R.Spec.name] = R.Spec.config.indexes;
+        });
+        stateViewSlices.forEach(Sv => {
+          views[Sv.Spec.name] = Sv.Spec.config.indexes;
+        });
+        automationSlices.forEach(As => Stdlib_Option.forEach(AutomationSlice_Rows$ReventlessCore.of_(As.Automation.worksThrough), worksThrough => {
+          let message = AutomationSlice_Rows$ReventlessCore.check(As.Spec.name, worksThrough, views);
+          if (message.TAG === "Ok") {
+            return;
+          } else {
+            return Stdlib_JsError.throwWithMessage(message._0);
+          }
+        }));
         let s = Spec.hooks.scheduler.contents;
         let scheduler = s !== undefined ? s : Stdlib_JsError.throwWithMessage("Plugin_Builder: scheduler not set — call makePlatform/deployPlugin first");
         let schedulerRoleUrn = Spec.hooks.schedulerRoleUrn.contents;

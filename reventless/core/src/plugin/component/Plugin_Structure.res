@@ -2009,6 +2009,7 @@ let make = (
         )
         ->Belt.Set.String.fromArray
         ->Belt.Set.String.toArray
+      let worksThrough = AutomationSlice_Rows.of_(AS.Automation.worksThrough)
 
       (
         {
@@ -2022,6 +2023,8 @@ let make = (
               time->Reventless.Util_Sury.toJson(Reventless.Schedule.timeSchema)->JSON.stringify
             )
           ),
+          worksThrough: ?(worksThrough->Option.map(w => w.view)),
+          rowsWhere: ?(worksThrough->Option.map(w => w.fields)),
         }: Reventless.Plugin.automationSliceDef
       )
     })

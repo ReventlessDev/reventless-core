@@ -82,6 +82,7 @@
 .structure.automationSlices[].consumedEventTypes[]: string
 .structure.automationSlices[].name: string
 .structure.automationSlices[].producedCommandTypes[]: string
+.structure.automationSlices[].rowsWhere[]: string
 .structure.automationSlices[].targetName: string
 .structure.extensionPoints[].acceptedCommands[].name: string
 .structure.extensionPoints[].acceptedCommands[].toCommandTypes[]: string
@@ -144,6 +145,10 @@
 # `store`/`component`/`field`.
 .structure.requiredCapabilities[].capability: string
 .structure.requiredCapabilities[].component: string
+# `rowsWhere` (an automation's) is itself optional and is NEW, so no persisted payload
+# carries the array: a stored structure heals to `None` and this line is never reached.
+# Required inside it because each entry is a field of the view the automation works
+# through; a fabricated `""` would name no field.
 # `traitDeclarations` is itself optional and is NEW, so no persisted payload
 # carries the array: a stored structure heals to `None` and these four are never
 # reached. Required inside it for the same reason the two above are — a graft
