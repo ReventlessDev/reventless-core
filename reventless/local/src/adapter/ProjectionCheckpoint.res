@@ -379,6 +379,7 @@ let readModelOf = (collector: string): option<string> => {
     base->String.endsWith("ReadModel")
       ? base->String.slice(~start=0, ~end=String.length(base) - String.length("ReadModel"))
       : base
+  // A collector of a system (`Flexibility__SessionsEventColl`) feeds the read model of its key.
   [base, bare]->Array.find(n => Plugin_Helpers.stateSchemaRegistry->Dict.get(n)->Option.isSome)
 }
 

@@ -11,6 +11,7 @@ import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.js";
 import * as Deferred from "effect/Deferred";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as LocalEventTap$ReventlessLocal from "./LocalEventTap.res.mjs";
 import * as LocalEventLogRead$ReventlessLocal from "./LocalEventLogRead.res.mjs";
 
@@ -233,23 +234,23 @@ function Impl(C) {
   let registerQueryDb = (name, ops) => {
     queryDbRegistry.contents[name] = ops;
   };
-  let getQueryDb = name => queryDbRegistry.contents[name];
+  let getQueryDb = name => ReadModelKey$ReventlessCore.find(queryDbRegistry.contents, undefined, name);
   let registerQueryDbScan = (name, scan) => {
     queryDbScanRegistry.contents[name] = scan;
   };
-  let getQueryDbScan = name => queryDbScanRegistry.contents[name];
+  let getQueryDbScan = name => ReadModelKey$ReventlessCore.find(queryDbScanRegistry.contents, undefined, name);
   let registerQueryDbStream = (name, streamFn) => {
     queryDbStreamRegistry.contents[name] = streamFn;
   };
-  let getQueryDbStream = name => queryDbStreamRegistry.contents[name];
+  let getQueryDbStream = name => ReadModelKey$ReventlessCore.find(queryDbStreamRegistry.contents, undefined, name);
   let registerQueryDbIndexLookup = (name, lookup) => {
     queryDbIndexLookupRegistry.contents[name] = lookup;
   };
-  let getQueryDbIndexLookup = name => queryDbIndexLookupRegistry.contents[name];
+  let getQueryDbIndexLookup = name => ReadModelKey$ReventlessCore.find(queryDbIndexLookupRegistry.contents, undefined, name);
   let registerQueryDbListPage = (name, listPage) => {
     queryDbListPageRegistry.contents[name] = listPage;
   };
-  let getQueryDbListPage = name => queryDbListPageRegistry.contents[name];
+  let getQueryDbListPage = name => ReadModelKey$ReventlessCore.find(queryDbListPageRegistry.contents, undefined, name);
   let registerEventLogReplay = (name, replay) => {
     eventLogReplayRegistry.contents[name] = replay;
   };
@@ -272,7 +273,15 @@ function Impl(C) {
     allStateChangeListeners.contents.push(callback);
   };
   let publishStateChange = (name, descriptor) => {
-    Stdlib_Option.getOr(stateChangeListeners.contents[name], []).forEach(cb => cb(descriptor));
+    let bare = ReadModelKey$ReventlessCore.nameOf(name);
+    (
+      bare === name ? [name] : [
+          name,
+          bare
+        ]
+    ).forEach(n => {
+      Stdlib_Option.getOr(stateChangeListeners.contents[n], []).forEach(cb => cb(descriptor));
+    });
     allStateChangeListeners.contents.forEach(cb => cb(name, descriptor));
   };
   let eventCollectorHandlers = {
@@ -509,23 +518,23 @@ function Make($star) {
   let registerQueryDb = (name, ops) => {
     queryDbRegistry.contents[name] = ops;
   };
-  let getQueryDb = name => queryDbRegistry.contents[name];
+  let getQueryDb = name => ReadModelKey$ReventlessCore.find(queryDbRegistry.contents, undefined, name);
   let registerQueryDbScan = (name, scan) => {
     queryDbScanRegistry.contents[name] = scan;
   };
-  let getQueryDbScan = name => queryDbScanRegistry.contents[name];
+  let getQueryDbScan = name => ReadModelKey$ReventlessCore.find(queryDbScanRegistry.contents, undefined, name);
   let registerQueryDbStream = (name, streamFn) => {
     queryDbStreamRegistry.contents[name] = streamFn;
   };
-  let getQueryDbStream = name => queryDbStreamRegistry.contents[name];
+  let getQueryDbStream = name => ReadModelKey$ReventlessCore.find(queryDbStreamRegistry.contents, undefined, name);
   let registerQueryDbIndexLookup = (name, lookup) => {
     queryDbIndexLookupRegistry.contents[name] = lookup;
   };
-  let getQueryDbIndexLookup = name => queryDbIndexLookupRegistry.contents[name];
+  let getQueryDbIndexLookup = name => ReadModelKey$ReventlessCore.find(queryDbIndexLookupRegistry.contents, undefined, name);
   let registerQueryDbListPage = (name, listPage) => {
     queryDbListPageRegistry.contents[name] = listPage;
   };
-  let getQueryDbListPage = name => queryDbListPageRegistry.contents[name];
+  let getQueryDbListPage = name => ReadModelKey$ReventlessCore.find(queryDbListPageRegistry.contents, undefined, name);
   let registerEventLogReplay = (name, replay) => {
     eventLogReplayRegistry.contents[name] = replay;
   };
@@ -548,7 +557,15 @@ function Make($star) {
     allStateChangeListeners.contents.push(callback);
   };
   let publishStateChange = (name, descriptor) => {
-    Stdlib_Option.getOr(stateChangeListeners.contents[name], []).forEach(cb => cb(descriptor));
+    let bare = ReadModelKey$ReventlessCore.nameOf(name);
+    (
+      bare === name ? [name] : [
+          name,
+          bare
+        ]
+    ).forEach(n => {
+      Stdlib_Option.getOr(stateChangeListeners.contents[n], []).forEach(cb => cb(descriptor));
+    });
     allStateChangeListeners.contents.forEach(cb => cb(name, descriptor));
   };
   let eventCollectorHandlers = {
@@ -785,23 +802,23 @@ function MakeSilent($star) {
   let registerQueryDb = (name, ops) => {
     queryDbRegistry.contents[name] = ops;
   };
-  let getQueryDb = name => queryDbRegistry.contents[name];
+  let getQueryDb = name => ReadModelKey$ReventlessCore.find(queryDbRegistry.contents, undefined, name);
   let registerQueryDbScan = (name, scan) => {
     queryDbScanRegistry.contents[name] = scan;
   };
-  let getQueryDbScan = name => queryDbScanRegistry.contents[name];
+  let getQueryDbScan = name => ReadModelKey$ReventlessCore.find(queryDbScanRegistry.contents, undefined, name);
   let registerQueryDbStream = (name, streamFn) => {
     queryDbStreamRegistry.contents[name] = streamFn;
   };
-  let getQueryDbStream = name => queryDbStreamRegistry.contents[name];
+  let getQueryDbStream = name => ReadModelKey$ReventlessCore.find(queryDbStreamRegistry.contents, undefined, name);
   let registerQueryDbIndexLookup = (name, lookup) => {
     queryDbIndexLookupRegistry.contents[name] = lookup;
   };
-  let getQueryDbIndexLookup = name => queryDbIndexLookupRegistry.contents[name];
+  let getQueryDbIndexLookup = name => ReadModelKey$ReventlessCore.find(queryDbIndexLookupRegistry.contents, undefined, name);
   let registerQueryDbListPage = (name, listPage) => {
     queryDbListPageRegistry.contents[name] = listPage;
   };
-  let getQueryDbListPage = name => queryDbListPageRegistry.contents[name];
+  let getQueryDbListPage = name => ReadModelKey$ReventlessCore.find(queryDbListPageRegistry.contents, undefined, name);
   let registerEventLogReplay = (name, replay) => {
     eventLogReplayRegistry.contents[name] = replay;
   };
@@ -824,7 +841,15 @@ function MakeSilent($star) {
     allStateChangeListeners.contents.push(callback);
   };
   let publishStateChange = (name, descriptor) => {
-    Stdlib_Option.getOr(stateChangeListeners.contents[name], []).forEach(cb => cb(descriptor));
+    let bare = ReadModelKey$ReventlessCore.nameOf(name);
+    (
+      bare === name ? [name] : [
+          name,
+          bare
+        ]
+    ).forEach(n => {
+      Stdlib_Option.getOr(stateChangeListeners.contents[n], []).forEach(cb => cb(descriptor));
+    });
     allStateChangeListeners.contents.forEach(cb => cb(name, descriptor));
   };
   let eventCollectorHandlers = {
@@ -1059,23 +1084,23 @@ function MakeBounded(C) {
   let registerQueryDb = (name, ops) => {
     queryDbRegistry.contents[name] = ops;
   };
-  let getQueryDb = name => queryDbRegistry.contents[name];
+  let getQueryDb = name => ReadModelKey$ReventlessCore.find(queryDbRegistry.contents, undefined, name);
   let registerQueryDbScan = (name, scan) => {
     queryDbScanRegistry.contents[name] = scan;
   };
-  let getQueryDbScan = name => queryDbScanRegistry.contents[name];
+  let getQueryDbScan = name => ReadModelKey$ReventlessCore.find(queryDbScanRegistry.contents, undefined, name);
   let registerQueryDbStream = (name, streamFn) => {
     queryDbStreamRegistry.contents[name] = streamFn;
   };
-  let getQueryDbStream = name => queryDbStreamRegistry.contents[name];
+  let getQueryDbStream = name => ReadModelKey$ReventlessCore.find(queryDbStreamRegistry.contents, undefined, name);
   let registerQueryDbIndexLookup = (name, lookup) => {
     queryDbIndexLookupRegistry.contents[name] = lookup;
   };
-  let getQueryDbIndexLookup = name => queryDbIndexLookupRegistry.contents[name];
+  let getQueryDbIndexLookup = name => ReadModelKey$ReventlessCore.find(queryDbIndexLookupRegistry.contents, undefined, name);
   let registerQueryDbListPage = (name, listPage) => {
     queryDbListPageRegistry.contents[name] = listPage;
   };
-  let getQueryDbListPage = name => queryDbListPageRegistry.contents[name];
+  let getQueryDbListPage = name => ReadModelKey$ReventlessCore.find(queryDbListPageRegistry.contents, undefined, name);
   let registerEventLogReplay = (name, replay) => {
     eventLogReplayRegistry.contents[name] = replay;
   };
@@ -1098,7 +1123,15 @@ function MakeBounded(C) {
     allStateChangeListeners.contents.push(callback);
   };
   let publishStateChange = (name, descriptor) => {
-    Stdlib_Option.getOr(stateChangeListeners.contents[name], []).forEach(cb => cb(descriptor));
+    let bare = ReadModelKey$ReventlessCore.nameOf(name);
+    (
+      bare === name ? [name] : [
+          name,
+          bare
+        ]
+    ).forEach(n => {
+      Stdlib_Option.getOr(stateChangeListeners.contents[n], []).forEach(cb => cb(descriptor));
+    });
     allStateChangeListeners.contents.forEach(cb => cb(name, descriptor));
   };
   let eventCollectorHandlers = {

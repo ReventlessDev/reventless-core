@@ -9,6 +9,7 @@ import * as Backend$ReventlessLocal from "../adapter/Backend.res.mjs";
 import * as PluginSpec$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/lifecycle/PluginSpec.res.mjs";
 import * as Seed_Prompt$ReventlessSeed from "@reventlessdev/reventless-seed/src/Seed_Prompt.res.mjs";
 import * as UiFragments$ReventlessCore from "@reventlessdev/reventless-core/src/admin/UiFragmentRegistry/StateView/UiFragments.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as ComponentType$ReventlessCore from "@reventlessdev/reventless-core/src/ComponentType.res.mjs";
 import * as SqliteDriver$ReventlessLocal from "../adapter/SqliteDriver.res.mjs";
 import * as LocalSeedTarget$ReventlessLocal from "../LocalSeedTarget.res.mjs";
@@ -225,6 +226,14 @@ function clearTable(db, table) {
   }
 }
 
+function tablesOf(p) {
+  let system = p.plugin.split("@")[0];
+  return p.queryables.flatMap(q => [
+    qdbTableName(q),
+    qdbTableName(ReadModelKey$ReventlessCore.of_(system, q))
+  ]);
+}
+
 function build(db, root, scope) {
   let plugins = readPlugins(db, root);
   let platformQdb = platformQueryables.map(qdbTableName);
@@ -246,7 +255,7 @@ function build(db, root, scope) {
   }
   let claimsQdb = table => {
     if (typeof scope === "object") {
-      return selectedPlugins.some(p => p.queryables.some(q => qdbTableName(q) === table));
+      return selectedPlugins.some(p => tablesOf(p).includes(table));
     }
     switch (scope) {
       case "Domain" :
@@ -371,7 +380,7 @@ function build(db, root, scope) {
   if (typeof scope !== "object") {
     unattributed = [];
   } else {
-    let claimedByAnyPlugin = plugins.flatMap(p => p.queryables.map(qdbTableName));
+    let claimedByAnyPlugin = plugins.flatMap(tablesOf);
     unattributed = qdbTables(db).filter(t => {
       if (platformQdb.includes(t)) {
         return false;
@@ -538,6 +547,7 @@ export {
   total,
   deleteWhere,
   clearTable,
+  tablesOf,
   build,
   describe,
   execute,

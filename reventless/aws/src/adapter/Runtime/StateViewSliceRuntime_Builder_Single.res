@@ -59,7 +59,7 @@ let setEventsApiConfig = (cfg: eventsApiConfig) => eventsApiConfig := Some(cfg)
 let stateTopicNameFor = (name: string): string =>
   QueryDbBackend.postgresStreamRegistry->Set.has(name) && eventsApiConfig.contents->Option.isSome
     ? ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry
-      ->Dict.get(name)
+      ->ReventlessCore.ReadModelKey.find(name)
       ->Option.map(qn => qn.listFieldName)
       ->Option.getOr(name)
     : ""

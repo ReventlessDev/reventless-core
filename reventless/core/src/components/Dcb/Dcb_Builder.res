@@ -809,19 +809,21 @@ module Make = (
           }
         | None => qn
         }
-        Plugin_Helpers.queryFieldNamesRegistry->Dict.set(V.Spec.name, qn)
-        Plugin_Helpers.stateSchemaRegistry->Dict.set(
-          V.Spec.name,
-          V.Spec.stateSchema->S.castToUnknown,
-        )
+        // Kept by its system and name: two systems may each have a view of one name.
+        let key = ReadModelKey.of_(~plugin=Some(name), V.Spec.name)
+        Plugin_Helpers.queryFieldNamesRegistry->Dict.set(key, qn)
+        Plugin_Helpers.stateSchemaRegistry->Dict.set(key, V.Spec.stateSchema->S.castToUnknown)
       })
 
       automationSlices->Array.forEach((module(A: AutomationSlice.T)) => {
         let qn = Api_Naming.queryFieldNamesForSliceQueryDb(~plugin=name, ~queryDbName=A.queryDbName)
-        Plugin_Helpers.queryFieldNamesRegistry->Dict.set(A.queryDbName, qn)
+        Plugin_Helpers.queryFieldNamesRegistry->Dict.set(
+          ReadModelKey.of_(~plugin=Some(name), A.queryDbName),
+          qn,
+        )
         A.schedulesDbName->Option.forEach(queryDbName =>
           Plugin_Helpers.queryFieldNamesRegistry->Dict.set(
-            queryDbName,
+            ReadModelKey.of_(~plugin=Some(name), queryDbName),
             Api_Naming.queryFieldNamesForSliceQueryDb(~plugin=name, ~queryDbName),
           )
         )
@@ -829,7 +831,10 @@ module Make = (
 
       outboundTranslationSlices->Array.forEach((module(O: OutboundTranslationSlice.T)) => {
         let qn = Api_Naming.queryFieldNamesForSliceQueryDb(~plugin=name, ~queryDbName=O.queryDbName)
-        Plugin_Helpers.queryFieldNamesRegistry->Dict.set(O.queryDbName, qn)
+        Plugin_Helpers.queryFieldNamesRegistry->Dict.set(
+          ReadModelKey.of_(~plugin=Some(name), O.queryDbName),
+          qn,
+        )
       })
 
       inboundTranslationSlices->Array.forEach((module(I: InboundTranslationSlice.T)) =>
@@ -838,7 +843,10 @@ module Make = (
             ~plugin=name,
             ~queryDbName=I.queryDbName,
           )
-          Plugin_Helpers.queryFieldNamesRegistry->Dict.set(I.queryDbName, qn)
+          Plugin_Helpers.queryFieldNamesRegistry->Dict.set(
+            ReadModelKey.of_(~plugin=Some(name), I.queryDbName),
+            qn,
+          )
         }
       )
 

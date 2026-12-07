@@ -24,6 +24,7 @@ import * as Api_Naming$ReventlessCore from "../../components/Api/Api_Naming.res.
 import * as Interstack$ReventlessCore from "../../util/Interstack.res.mjs";
 import * as PackageVersion$Reventless from "@reventlessdev/reventless-spec/src/PackageVersion.res.mjs";
 import * as Dcb_Builder$ReventlessCore from "../../components/Dcb/Dcb_Builder.res.mjs";
+import * as ReadModelKey$ReventlessCore from "../../components/QueryDb/ReadModelKey.res.mjs";
 import * as SchemaWalker$ReventlessCore from "./SchemaWalker.res.mjs";
 import * as ComponentType$ReventlessCore from "../../ComponentType.res.mjs";
 import * as ExportMeta$ReventlessInterop from "@reventlessdev/reventless-interop/src/ExportMeta.res.mjs";
@@ -235,8 +236,9 @@ function Make(Spec) {
           } else {
             qn$1 = newrecord;
           }
-          Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[R.Spec.name] = qn$1;
-          Plugin_Helpers$ReventlessCore.stateSchemaRegistry[R.Spec.name] = R.Spec.stateSchema;
+          let key = ReadModelKey$ReventlessCore.of_(extra$1, R.Spec.name);
+          Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[key] = qn$1;
+          Plugin_Helpers$ReventlessCore.stateSchemaRegistry[key] = R.Spec.stateSchema;
         });
         let baseFragment = FragmentProvider.generateFragment(mutationEntries, queryEntries);
         let subResult = Plugin_SubscriptionSchema$ReventlessCore.generate(mutationEntries, eventLogEntries);

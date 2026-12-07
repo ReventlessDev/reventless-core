@@ -15,6 +15,7 @@ import * as PolicyDocument$PulumiAws from "@reventlessdev/rescript-pulumi-aws/sr
 import * as Util_Bundle$ReventlessAws from "../../util/Util_Bundle.res.mjs";
 import * as PgConnection$ReventlessAws from "../Postgres/PgConnection.res.mjs";
 import * as Util_Pulumi$ReventlessCore from "@reventlessdev/reventless-core/src/util/Util_Pulumi.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as QueryDbBackend$ReventlessAws from "../QueryDb/QueryDbBackend.res.mjs";
 import * as Plugin_Helpers$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_Helpers.res.mjs";
 import * as PgProjectionFeed$ReventlessAws from "../Postgres/PgProjectionFeed.res.mjs";
@@ -51,7 +52,7 @@ function setEventsApiConfig(cfg) {
 
 function stateTopicNameFor(name) {
   if (QueryDbBackend$ReventlessAws.postgresStreamRegistry.has(name) && Stdlib_Option.isSome(eventsApiConfig.contents)) {
-    return Stdlib_Option.getOr(Stdlib_Option.map(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[name], qn => qn.listFieldName), name);
+    return Stdlib_Option.getOr(Stdlib_Option.map(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry, undefined, name), qn => qn.listFieldName), name);
   } else {
     return "";
   }

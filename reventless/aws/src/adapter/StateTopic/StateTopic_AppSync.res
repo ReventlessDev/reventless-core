@@ -192,17 +192,17 @@ let make = (
     // Resolved here, where the read model's name is known and its spec is
     // registered in this process. The relay Lambda has neither.
     ~retiredField=?ReventlessCore.Plugin_Helpers.stateSchemaRegistry
-    ->Dict.get(readModelName)
+    ->ReventlessCore.ReadModelKey.find(readModelName)
     ->Option.flatMap(Reventless.StateAnnotations.getSpec)
     ->Option.flatMap(spec => spec.retired)
     ->Option.map(r => r.field),
     ~retiredValues=?ReventlessCore.Plugin_Helpers.stateSchemaRegistry
-    ->Dict.get(readModelName)
+    ->ReventlessCore.ReadModelKey.find(readModelName)
     ->Option.flatMap(Reventless.StateAnnotations.getSpec)
     ->Option.flatMap(spec => spec.retired)
     ->Option.flatMap(r => r.values),
     ~reading=?ReventlessCore.Plugin_Helpers.stateSchemaRegistry
-    ->Dict.get(readModelName)
+    ->ReventlessCore.ReadModelKey.find(readModelName)
     ->Option.flatMap(Reventless.Lifecycle.Trail.reading),
     ~eventsApi,
     ~opts,

@@ -453,19 +453,24 @@ module Impl = (C: BusConfig): T => {
     }
   }
 
+  // A read model is registered by its key, its system and name (`ReadModelKey`); asked for by
+  // that key, or by its name alone where only one system has a read model of it.
   let registerQueryDb = (name, ops) => queryDbRegistry.contents->Dict.set(name, ops)
-  let getQueryDb = name => queryDbRegistry.contents->Dict.get(name)
+  let getQueryDb = name => queryDbRegistry.contents->ReventlessCore.ReadModelKey.find(name)
   let registerQueryDbScan = (name, scan) => queryDbScanRegistry.contents->Dict.set(name, scan)
-  let getQueryDbScan = name => queryDbScanRegistry.contents->Dict.get(name)
+  let getQueryDbScan = name => queryDbScanRegistry.contents->ReventlessCore.ReadModelKey.find(name)
   let registerQueryDbStream = (name, streamFn) =>
     queryDbStreamRegistry.contents->Dict.set(name, streamFn)
-  let getQueryDbStream = name => queryDbStreamRegistry.contents->Dict.get(name)
+  let getQueryDbStream = name =>
+    queryDbStreamRegistry.contents->ReventlessCore.ReadModelKey.find(name)
   let registerQueryDbIndexLookup = (name, lookup) =>
     queryDbIndexLookupRegistry.contents->Dict.set(name, lookup)
-  let getQueryDbIndexLookup = name => queryDbIndexLookupRegistry.contents->Dict.get(name)
+  let getQueryDbIndexLookup = name =>
+    queryDbIndexLookupRegistry.contents->ReventlessCore.ReadModelKey.find(name)
   let registerQueryDbListPage = (name, listPage) =>
     queryDbListPageRegistry.contents->Dict.set(name, listPage)
-  let getQueryDbListPage = name => queryDbListPageRegistry.contents->Dict.get(name)
+  let getQueryDbListPage = name =>
+    queryDbListPageRegistry.contents->ReventlessCore.ReadModelKey.find(name)
 
   let registerEventLogReplay = (name, replay) =>
     eventLogReplayRegistry.contents->Dict.set(name, replay)
@@ -487,10 +492,14 @@ module Impl = (C: BusConfig): T => {
     allStateChangeListeners.contents->Array.push(callback)
 
   let publishStateChange = (~name, ~descriptor) => {
-    stateChangeListeners.contents
-    ->Dict.get(name)
-    ->Option.getOr([])
-    ->Array.forEach(cb => cb(descriptor))
+    // Published under the read model's key; a listener of its name alone hears it too.
+    let bare = ReventlessCore.ReadModelKey.nameOf(name)
+    (bare == name ? [name] : [name, bare])->Array.forEach(n =>
+      stateChangeListeners.contents
+      ->Dict.get(n)
+      ->Option.getOr([])
+      ->Array.forEach(cb => cb(descriptor))
+    )
     allStateChangeListeners.contents->Array.forEach(cb => cb(~name, ~descriptor))
   }
 

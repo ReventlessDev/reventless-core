@@ -200,7 +200,7 @@ let finish = () =>
                 ? {
                     let topic =
                       ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry
-                      ->Dict.get(spec.componentName)
+                      ->ReventlessCore.ReadModelKey.find(spec.componentName)
                       ->Option.map(qn => qn.listFieldName)
                       ->Option.getOr(spec.componentName)
                     `,"stateTopicName":${topic->JSON.Encode.string->JSON.stringify}`

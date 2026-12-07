@@ -1054,7 +1054,7 @@ module MakeWithConfig = (
               // would land descriptors on a channel no client listens to.
               let topicName =
                 ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry
-                ->Dict.get(readModelName)
+                ->ReventlessCore.ReadModelKey.find(readModelName)
                 ->Option.map(qn => qn.listFieldName)
                 ->Option.getOr(readModelName)
               StateTopic_AppSync.make(

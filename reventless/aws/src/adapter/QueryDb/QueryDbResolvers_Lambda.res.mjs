@@ -4,6 +4,7 @@ import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_String from "@rescript/runtime/lib/es6/Stdlib_String.js";
 import * as ReadModel$Reventless from "@reventlessdev/reventless-spec/src/components/ReadModel.res.mjs";
 import * as Util_AppSync$ReventlessAws from "../../util/Util_AppSync.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as Plugin_Helpers$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_Helpers.res.mjs";
 import * as AppSync_Resolver_Functions$PulumiAws from "@reventlessdev/rescript-pulumi-aws/src/AppSync/AppSync_Resolver_Functions.res.mjs";
 import * as QueryDbResolvers_Trail$ReventlessAws from "./QueryDbResolvers_Trail.res.mjs";
@@ -65,7 +66,7 @@ export function response(ctx) {
 
 function make(name, api, param, dataSourceName, indexes, subIdField, idResolverConfigs, idsResolverConfigs, param$1, opts) {
   let name$1 = Stdlib_String.capitalize(name);
-  let registryEntry = Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[name$1];
+  let registryEntry = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry, undefined, name$1);
   let fieldNameForSingle = registryEntry !== undefined ? registryEntry.singleFieldName : AppSync_Resolver_Functions$PulumiAws.uncapitalize(name$1);
   let includeIdParam = registryEntry !== undefined ? registryEntry.includeIdParam : true;
   let fieldNameForAll = registryEntry !== undefined ? registryEntry.listFieldName : name$1 + "s";
@@ -151,7 +152,7 @@ function make(name, api, param, dataSourceName, indexes, subIdField, idResolverC
       let extra = `\n      sourceIdsField: '` + match.idsField + `',`;
       return AppSync_Resolver_Retrying$ReventlessAws.makeUnitJsResolver(name$1 + Stdlib_String.capitalize(resolvedField), api, dataSourceName, parentTypeName, resolvedField, invokeFieldTemplate(name$1, "resolveMany", targetKey, extra), opts);
     });
-    let entered = Stdlib_Option.mapOr(QueryDbResolvers_Trail$ReventlessAws.enteredResolver(name$1, api, dataSourceName, parentTypeName, Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name$1], opts), [], r => [r]);
+    let entered = Stdlib_Option.mapOr(QueryDbResolvers_Trail$ReventlessAws.enteredResolver(name$1, api, dataSourceName, parentTypeName, ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, undefined, name$1), opts), [], r => [r]);
     return [
       byId,
       all

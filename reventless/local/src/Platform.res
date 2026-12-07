@@ -317,13 +317,20 @@ module MakeWithConfig = (
   // mutable ref for admin extension points (set by makePlatform/deployPlugin
   // after Admin.construct returns, before plugins are built).
   let hooks: ReventlessCore.Plugin_Helpers.platformHooks = {
-    visitorRequestCountsHook: (~plugin as _, ~needed, ~opts) =>
+    visitorRequestCountsHook: (~plugin, ~needed, ~opts) =>
       if needed {
         let outputs =
           VisitorRequestCounts.make(~api=(), ~apiRole=(), ~opts)->ReventlessCore.Component.outputs
+        // Kept by the plugin's key, as its storage is: the recorder writes into the last
+        // plugin's that needs one.
         LocalAnonymousLimit.recorder :=
           LocalVisitorRequestCount.make(~ops=() =>
-            Bus.getQueryDb(ReventlessCore.VisitorRequestCount_Builder.name)
+            Bus.getQueryDb(
+              ReventlessCore.ReadModelKey.of_(
+                ~plugin=Some(plugin),
+                ReventlessCore.VisitorRequestCount_Builder.name,
+              ),
+            )
           )
         Some(outputs)
       } else {

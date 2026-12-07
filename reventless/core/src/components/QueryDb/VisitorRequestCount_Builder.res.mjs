@@ -6,6 +6,7 @@ import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js
 import * as ReadModel$Reventless from "@reventlessdev/reventless-spec/src/components/ReadModel.res.mjs";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Api_Naming$ReventlessCore from "../Api/Api_Naming.res.mjs";
+import * as ReadModelKey$ReventlessCore from "./ReadModelKey.res.mjs";
 import * as VisitorRequestCount_UrlMjs from "./VisitorRequestCount_Url.mjs";
 import * as Plugin_Helpers$ReventlessCore from "../../plugin/component/Plugin_Helpers.res.mjs";
 import * as QueryDb_Builder$ReventlessCore from "./QueryDb_Builder.res.mjs";
@@ -23,7 +24,7 @@ function hasVisitorFields(mutationEntries, queryEntries) {
 
 function queryEntry(plugin) {
   let qn = Api_Naming$ReventlessCore.queryFieldNamesForSliceQueryDb(plugin, VisitorRequestCount$Reventless.queryDbName, undefined);
-  Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[VisitorRequestCount$Reventless.queryDbName] = qn;
+  Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[ReadModelKey$ReventlessCore.of_(plugin, VisitorRequestCount$Reventless.queryDbName)] = qn;
   return {
     singleFieldName: qn.singleFieldName,
     listFieldName: qn.listFieldName,

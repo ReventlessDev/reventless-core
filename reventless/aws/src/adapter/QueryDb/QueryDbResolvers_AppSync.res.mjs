@@ -12,6 +12,7 @@ import * as Adapter$ReventlessCore from "@reventlessdev/reventless-core/src/adap
 import * as RowChange$ReventlessCore from "@reventlessdev/reventless-core/src/RowChange.res.mjs";
 import * as AppSync_Function$PulumiAws from "@reventlessdev/rescript-pulumi-aws/src/AppSync/AppSync_Function.res.mjs";
 import * as Util_AppSync$ReventlessAws from "../../util/Util_AppSync.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as StateAnnotations$Reventless from "@reventlessdev/reventless-spec/src/components/StateAnnotations.res.mjs";
 import * as Util_DynamoDb$ReventlessAws from "../../util/Util_DynamoDb.res.mjs";
 import * as Util_QueryDb$ReventlessCore from "@reventlessdev/reventless-core/src/util/Util_QueryDb.res.mjs";
@@ -72,7 +73,7 @@ function internalRowRequiredAttr(name) {
 
 function make(name, api, apiRole, dataSourceName, indexes, subIdField, idResolverConfigs, idsResolverConfigs, param, opts) {
   let name$1 = Stdlib_String.capitalize(name);
-  let registryEntry = Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[name$1];
+  let registryEntry = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry, undefined, name$1);
   let fieldNameForSingle = registryEntry !== undefined ? registryEntry.singleFieldName : AppSync_Resolver_Functions$PulumiAws.uncapitalize(name$1);
   let includeIdParam = registryEntry !== undefined ? registryEntry.includeIdParam : true;
   let connectionSpec = registryEntry !== undefined ? registryEntry.connectionSpec : true;
@@ -95,7 +96,7 @@ function make(name, api, apiRole, dataSourceName, indexes, subIdField, idResolve
   };
   let fieldNameForAll = registryEntry !== undefined ? registryEntry.listFieldName : name$1 + "s";
   let resourcesMaker = allQueryDbs => {
-    let stateSchemaOpt = Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name$1];
+    let stateSchemaOpt = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, undefined, name$1);
     let ownerField = stateSchemaOpt !== undefined ? Owner$Reventless.fieldNames(stateSchemaOpt)[0] : undefined;
     let elevatedGroups = OwnerScope$Reventless.elevatedGroups();
     let retiredSpec = Stdlib_Option.flatMap(Stdlib_Option.flatMap(stateSchemaOpt, StateAnnotations$Reventless.getSpec), spec => spec.retired);
@@ -185,7 +186,7 @@ function make(name, api, apiRole, dataSourceName, indexes, subIdField, idResolve
     }
     let parentTypeName = registryEntry !== undefined ? registryEntry.returnTypeName : name$1;
     let targetScope = targetName => {
-      let schema = Plugin_Helpers$ReventlessCore.stateSchemaRegistry[targetName];
+      let schema = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, undefined, targetName);
       let retired = Stdlib_Option.flatMap(Stdlib_Option.flatMap(schema, StateAnnotations$Reventless.getSpec), spec => spec.retired);
       return [
         Stdlib_Option.flatMap(schema, s => Owner$Reventless.fieldNames(s)[0]),

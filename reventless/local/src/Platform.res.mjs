@@ -39,6 +39,7 @@ import * as TestRunner$ReventlessLocal from "./test/TestRunner.res.mjs";
 import * as UiFragments$ReventlessCore from "@reventlessdev/reventless-core/src/admin/UiFragmentRegistry/StateView/UiFragments.res.mjs";
 import * as CommandTopic$ReventlessCore from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic.res.mjs";
 import * as EffectLogger$ReventlessCore from "@reventlessdev/reventless-core/src/util/EffectLogger.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as ShellConfig$ReventlessLocal from "./ShellConfig.res.mjs";
 import * as AccountStore$ReventlessLocal from "./adapter/Auth/AccountStore.res.mjs";
 import * as BackendState$ReventlessLocal from "./adapter/BackendState.res.mjs";
@@ -497,12 +498,12 @@ function MakeWithConfig(Config) {
     params.eventLogEntries.forEach(entry => LocalEventLogRead$ReventlessLocal.notePlugin(entry.busKey, params.pluginName));
     EventHistoryResolvers.register(resolveTargetGraphQL(), params);
   };
-  let hooks_visitorRequestCountsHook = (param, needed, opts) => {
+  let hooks_visitorRequestCountsHook = (plugin, needed, opts) => {
     if (!needed) {
       return;
     }
     let outputs = Component$ReventlessCore.outputs(VisitorRequestCounts.make(undefined, undefined, opts));
-    LocalAnonymousLimit$ReventlessLocal.recorder.contents = LocalVisitorRequestCount$ReventlessLocal.make(() => Bus.getQueryDb(VisitorRequestCount_Builder$ReventlessCore.name));
+    LocalAnonymousLimit$ReventlessLocal.recorder.contents = LocalVisitorRequestCount$ReventlessLocal.make(() => Bus.getQueryDb(ReadModelKey$ReventlessCore.of_(plugin, VisitorRequestCount_Builder$ReventlessCore.name)));
     return outputs;
   };
   let hooks_adminExtensionPoints = {
@@ -2391,12 +2392,12 @@ function Make($star) {
     params.eventLogEntries.forEach(entry => LocalEventLogRead$ReventlessLocal.notePlugin(entry.busKey, params.pluginName));
     EventHistoryResolvers.register(resolveTargetGraphQL(), params);
   };
-  let hooks_visitorRequestCountsHook = (param, needed, opts) => {
+  let hooks_visitorRequestCountsHook = (plugin, needed, opts) => {
     if (!needed) {
       return;
     }
     let outputs = Component$ReventlessCore.outputs(VisitorRequestCounts.make(undefined, undefined, opts));
-    LocalAnonymousLimit$ReventlessLocal.recorder.contents = LocalVisitorRequestCount$ReventlessLocal.make(() => Bus.getQueryDb(VisitorRequestCount_Builder$ReventlessCore.name));
+    LocalAnonymousLimit$ReventlessLocal.recorder.contents = LocalVisitorRequestCount$ReventlessLocal.make(() => Bus.getQueryDb(ReadModelKey$ReventlessCore.of_(plugin, VisitorRequestCount_Builder$ReventlessCore.name)));
     return outputs;
   };
   let hooks_adminExtensionPoints = {

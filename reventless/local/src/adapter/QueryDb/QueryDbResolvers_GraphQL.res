@@ -89,6 +89,18 @@ module Make = (Bus: LocalBus.T) => {
     let server = serverRef.contents
     let relay = relayRef.contents
 
+    // The system being built now keeps this read model under its own key
+    // (`ReadModelKey`): two systems may each have a read model of this name. A
+    // name that no system keeps by key (a platform store, a test's bare make)
+    // is still found by the name alone.
+    let plugin = ReventlessCore.ResourceAttribution.current.contents.plugin
+    let at = (get, n) =>
+      switch get(ReventlessCore.ReadModelKey.of_(~plugin, n)) {
+      | Some(x) => Some(x)
+      | None => get(n)
+      }
+    let registered = (registry, n) => registry->ReventlessCore.ReadModelKey.find(~plugin?, n)
+
     // Register the Relay node resolver callback once per QueryDb (domain only).
     // Scans all QueryDb instances to resolve node(id: ID!) queries.
     // `node` is the one door that speaks Relay global ids, on both sides: it needs
@@ -175,7 +187,7 @@ module Make = (Bus: LocalBus.T) => {
     // that missed here would leave the view unscoped rather than erroring.
     let ownerFieldOf = () =>
       Plugin_Helpers.stateSchemaRegistry
-      ->Dict.get(name)
+      ->registered(name)
       ->Option.flatMap(s => Reventless.Owner.fieldNames(s)->Array.get(0))
 
     // An owner-scoped view with no elevated groups configured scopes EVERYONE,
@@ -204,7 +216,7 @@ module Make = (Bus: LocalBus.T) => {
     // Read per request for the same reason too.
     let retiredSpecOf = () =>
       Plugin_Helpers.stateSchemaRegistry
-      ->Dict.get(name)
+      ->registered(name)
       ->Option.flatMap(Reventless.StateAnnotations.getSpec)
       ->Option.flatMap(spec => spec.retired)
 
@@ -213,7 +225,7 @@ module Make = (Bus: LocalBus.T) => {
     // reason the two above are.
     let imageSourceOf = () =>
       Plugin_Helpers.stateSchemaRegistry
-      ->Dict.get(name)
+      ->registered(name)
       ->Option.flatMap(Reventless.RowImage.sourceFrom)
 
     // `includeRetired` is the caller asking; `decideRetired` decides whether the
@@ -247,7 +259,7 @@ module Make = (Bus: LocalBus.T) => {
 
     // Resolve query field names: check registry first, fall back to safe defaults.
     // Fallbacks use simple GraphQL built-in types to avoid referencing non-existent custom types.
-    let registryEntry = Plugin_Helpers.queryFieldNamesRegistry->Dict.get(name)
+    let registryEntry = Plugin_Helpers.queryFieldNamesRegistry->registered(name)
     let singleQueryName = switch registryEntry {
     | Some({singleFieldName}) => singleFieldName
     | None => name->String.charAt(0)->String.toLowerCase ++ name->String.slice(~start=1)
@@ -280,7 +292,11 @@ module Make = (Bus: LocalBus.T) => {
     // Register this entity type in the Relay Node type registry (domain only).
     if includeIdParam {
       switch relay {
-      | Some(r) => r.registerNodeType(~typeName=returnTypeName, ~queryDbName=name)
+      | Some(r) =>
+        r.registerNodeType(
+          ~typeName=returnTypeName,
+          ~queryDbName=ReventlessCore.ReadModelKey.of_(~plugin, name),
+        )
       | None => ()
       }
     }
@@ -314,7 +330,7 @@ module Make = (Bus: LocalBus.T) => {
           ->Option.flatMap(d => d->Dict.get("id"))
           ->Option.flatMap(JSON.Decode.string)
           ->Option.getOr("")
-        switch Bus.getQueryDb(name) {
+        switch at(Bus.getQueryDb, name) {
         | Some(ops) =>
           let load = key =>
             ops.loadStream(key)
@@ -391,7 +407,7 @@ module Make = (Bus: LocalBus.T) => {
             ->Option.flatMap(JSON.Decode.array)
             ->Option.getOr([])
             ->Array.filterMap(JSON.Decode.string)
-          switch Bus.getQueryDb(name) {
+          switch at(Bus.getQueryDb, name) {
           | Some(ops) =>
             let load = key =>
               ops.loadStream(key)
@@ -505,7 +521,7 @@ module Make = (Bus: LocalBus.T) => {
                   : None,
               )
             }
-          switch Bus.getQueryDb(name) {
+          switch at(Bus.getQueryDb, name) {
           | Some(ops) =>
             let load = key =>
               ops.loadStream(key)
@@ -577,7 +593,7 @@ module Make = (Bus: LocalBus.T) => {
     // -- List query -------------------------------------------------------------
     // Look up the registered state schema (populated alongside queryFieldNamesRegistry)
     // so the resolver derives the same serverCapability the FragmentGenerator emitted.
-    let stateSchemaOpt = Plugin_Helpers.stateSchemaRegistry->Dict.get(name)
+    let stateSchemaOpt = Plugin_Helpers.stateSchemaRegistry->registered(name)
     let capability = switch stateSchemaOpt {
     | Some(s) =>
       GraphQL_FragmentGenerator.deriveServerCapability(
@@ -591,10 +607,10 @@ module Make = (Bus: LocalBus.T) => {
     // Materialise the whole read model (stream preferred, scan fallback). The
     // fallback path for list queries when no backend push-down is available.
     let fetchAllItems = async (): array<JSON.t> =>
-      switch Bus.getQueryDbStream(name) {
+      switch at(Bus.getQueryDbStream, name) {
       | Some(makeStream) => await makeStream()->Stream.runCollect->Effect.runPromise
       | None =>
-        switch Bus.getQueryDbScan(name) {
+        switch at(Bus.getQueryDbScan, name) {
         | Some(scanAll) => scanAll()
         | None => []
         }
@@ -664,7 +680,7 @@ module Make = (Bus: LocalBus.T) => {
             // because the fallback is what the tests most easily exercise.
             let decodeLocalId = id =>
               DomainGraphQL_Server.decodeGlobalId(id)->Option.map(((_, lid)) => lid)
-            switch Bus.getQueryDbListPage(name) {
+            switch at(Bus.getQueryDbListPage, name) {
             | Some(listPage) =>
               switch listPage(~argsDict, ~capability, ~labelField, ~ownerScope?, ~retiredScope?) {
               | Some(conn) => conn
@@ -789,7 +805,7 @@ module Make = (Bus: LocalBus.T) => {
           let before = argsDict->Dict.get("before")->Option.flatMap(JSON.Decode.string)
           let isBackward = last->Option.isSome
 
-          switch Bus.getQueryDb(name) {
+          switch at(Bus.getQueryDb, name) {
           | None => emptyConn
           | Some(ops) =>
             let loaded = await ops.loadStream(id)
@@ -1017,10 +1033,10 @@ module Make = (Bus: LocalBus.T) => {
           // Prefer the pushed-down equality lookup (SQLite rides the GSI index;
           // in-memory reuses its lazy snapshot). Fall back to scan+filter only
           // if no lookup is registered for this QueryDb.
-          switch Bus.getQueryDbIndexLookup(name) {
+          switch at(Bus.getQueryDbIndexLookup, name) {
           | Some(lookup) => indexConnection(~args, lookup(filterField, value)->scoped)
           | None =>
-            switch Bus.getQueryDbScan(name) {
+            switch at(Bus.getQueryDbScan, name) {
             | Some(scanAll) =>
               indexConnection(
                 ~args,
@@ -1054,7 +1070,7 @@ module Make = (Bus: LocalBus.T) => {
     // response. A nested field takes no `includeRetired` argument, so a retired
     // row never travels through one; `{list}Refs` is the door that names those.
     let targetAllows = (~ctx, ~target: string, item: JSON.t): bool => {
-      let schema = Plugin_Helpers.stateSchemaRegistry->Dict.get(target)
+      let schema = Plugin_Helpers.stateSchemaRegistry->registered(target)
       let cell = field => item->JSON.Decode.object->Option.flatMap(d => d->Dict.get(field))
       let identity = extractIdentity(ctx)
       let ownerOk = switch identity->Reventless.OwnerScope.decide(
@@ -1091,7 +1107,7 @@ module Make = (Bus: LocalBus.T) => {
       JSON.Encode.object(obj)
     }
     let loadFrom = async (~target: string, key: string): array<JSON.t> =>
-      switch Bus.getQueryDb(target) {
+      switch at(Bus.getQueryDb, target) {
       | Some(ops) =>
         await ops.loadStream(key)
         ->Stream.runCollect
@@ -1101,10 +1117,10 @@ module Make = (Bus: LocalBus.T) => {
       }
 
     let lookupByIndexIn = (~target: string, ~field: string, value: string): array<JSON.t> =>
-      switch Bus.getQueryDbIndexLookup(target) {
+      switch at(Bus.getQueryDbIndexLookup, target) {
       | Some(lookup) => lookup(field, value)
       | None =>
-        switch Bus.getQueryDbScan(target) {
+        switch at(Bus.getQueryDbScan, target) {
         | Some(scanAll) =>
           scanAll()->Array.filter(item =>
             item
@@ -1221,7 +1237,7 @@ module Make = (Bus: LocalBus.T) => {
     fieldResolvers->Dict.set(ReventlessCore.RowChange.key, changeResolver)
     // A trail's dates, read off the attributes the projection derives beside it.
     Plugin_Helpers.stateSchemaRegistry
-    ->Dict.get(name)
+    ->registered(name)
     ->Option.flatMap(s => SchemaType.trailEntered(~typeName=returnTypeName, s))
     ->Option.forEach(({field}) =>
       fieldResolvers->Dict.set(field, async (root, _args, _ctx) =>

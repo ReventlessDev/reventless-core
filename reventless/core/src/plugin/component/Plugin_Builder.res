@@ -349,8 +349,10 @@ module Make = (
         }
       | None => qn
       }
-      Plugin_Helpers.queryFieldNamesRegistry->Dict.set(R.Spec.name, qn)
-      Plugin_Helpers.stateSchemaRegistry->Dict.set(R.Spec.name, R.Spec.stateSchema->S.castToUnknown)
+      // Kept by its system and name: two systems may each have a read model of one name.
+      let key = ReadModelKey.of_(~plugin=Some(name), R.Spec.name)
+      Plugin_Helpers.queryFieldNamesRegistry->Dict.set(key, qn)
+      Plugin_Helpers.stateSchemaRegistry->Dict.set(key, R.Spec.stateSchema->S.castToUnknown)
     })
 
     let apiSchemaFragment = {

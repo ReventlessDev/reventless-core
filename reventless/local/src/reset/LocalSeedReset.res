@@ -310,6 +310,17 @@ let clearTable = (db, ~table) =>
     db->SqliteDriver.exec(`DELETE FROM ${table}`)
   }
 
+/** The tables a plugin's read models may be kept in: by its system and name (`ReadModelKey`),
+    and by the name alone, as a database written before that keeps them. The system is the
+    plugin's name, its id without the version (`Flexibility@1.0.0`). */
+let tablesOf = (p: pluginComponents): array<string> => {
+  let system = p.plugin->String.split("@")->Array.getUnsafe(0)
+  p.queryables->Array.flatMap(q => [
+    qdbTableName(q),
+    qdbTableName(ReventlessCore.ReadModelKey.of_(~plugin=Some(system), q)),
+  ])
+}
+
 let build = (db, ~root: string, ~scope: scope): plan => {
   let plugins = readPlugins(db, ~root)
 
@@ -330,8 +341,7 @@ let build = (db, ~root: string, ~scope: scope): plan => {
     | Platform => isPlatformQdb(table)
     | Everything => true
     | Domain => !isPlatformQdb(table)
-    | OnePlugin(_) =>
-      selectedPlugins->Array.some(p => p.queryables->Array.some(q => qdbTableName(q) == table))
+    | OnePlugin(_) => selectedPlugins->Array.some(p => tablesOf(p)->Array.includes(table))
     }
 
   let claimsLog = (log: string) =>
@@ -444,7 +454,7 @@ let build = (db, ~root: string, ~scope: scope): plan => {
   // structure mentions, which only a `domain` scope reaches.
   let unattributed = switch scope {
   | OnePlugin(_) =>
-    let claimedByAnyPlugin = plugins->Array.flatMap(p => p.queryables->Array.map(qdbTableName))
+    let claimedByAnyPlugin = plugins->Array.flatMap(tablesOf)
     qdbTables(db)->Array.filter(t => !isPlatformQdb(t) && !(claimedByAnyPlugin->Array.includes(t)))
   | Domain | Platform | Everything => []
   }

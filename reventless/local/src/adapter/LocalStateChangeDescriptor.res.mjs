@@ -4,15 +4,16 @@ import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Lifecycle$Reventless from "@reventlessdev/reventless-spec/src/types/Lifecycle.res.mjs";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as StateAnnotations$Reventless from "@reventlessdev/reventless-spec/src/components/StateAnnotations.res.mjs";
 import * as Plugin_Helpers$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_Helpers.res.mjs";
 
 function retiredSpecFor(name) {
-  return Stdlib_Option.flatMap(Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name], StateAnnotations$Reventless.getSpec), spec => spec.retired);
+  return Stdlib_Option.flatMap(Stdlib_Option.flatMap(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, undefined, name), StateAnnotations$Reventless.getSpec), spec => spec.retired);
 }
 
 function readingFor(name) {
-  return Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name], Lifecycle$Reventless.Trail.reading);
+  return Stdlib_Option.flatMap(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, undefined, name), Lifecycle$Reventless.Trail.reading);
 }
 
 function readShape(state, reading) {

@@ -176,9 +176,9 @@ let broadcastStateChange = (~name: string, ~descriptor: JSON.t): unit => {
     // listens to, so the socket stays Open but no view ever refreshes.
     let topicName =
       ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry
-      ->Dict.get(name)
+      ->ReventlessCore.ReadModelKey.find(name)
       ->Option.map(qn => qn.listFieldName)
-      ->Option.getOr(name)
+      ->Option.getOr(ReventlessCore.ReadModelKey.nameOf(name))
     let channel = `/default/${pathSegment(topicName)}/${pathSegment(entityKey)}`
     broadcast(~channel, ~event=descriptor->JSON.stringify)
   }

@@ -118,11 +118,15 @@ module MakeProjection = (Bus: LocalBus.T) => {
     channelParts,
     runtimeParts,
   > = (~name, ~channelSpecs, ~runtime, ~opts) => {
+    // Under its system's key, as its read model's rows are (`ReadModelKey`): two systems'
+    // collectors of one name keep catch-up points of their own. Taken now, while the system
+    // being built is known.
+    let key = ReventlessCore.ReadModelKey.current(name)
     let _reg =
       runtime.parts.handlerDeferred
       ->Deferred.await_
       ->Effect.flatMap(handler =>
-        Effect.sync(() => Bus.registerProjectionCatchupHandler(name, handler))
+        Effect.sync(() => Bus.registerProjectionCatchupHandler(key, handler))
       )
       ->Effect.runPromise
       ->ignore

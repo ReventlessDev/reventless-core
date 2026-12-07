@@ -101,7 +101,8 @@ let make: ReventlessCore.QueryDb_Adapter.resolversMaker<api, role> = (
 ) => {
   let dataSourceName = dataSourceName->Pulumi.Output.asInput
   let name = name->String.capitalize
-  let registryEntry = ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry->Dict.get(name)
+  let registryEntry =
+    ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry->ReventlessCore.ReadModelKey.find(name)
 
   let fieldNameForSingle = switch registryEntry {
   | Some({singleFieldName}) => singleFieldName
@@ -294,7 +295,9 @@ let make: ReventlessCore.QueryDb_Adapter.resolversMaker<api, role> = (
         ~api,
         ~dataSourceName,
         ~parentTypeName,
-        ~stateSchema=ReventlessCore.Plugin_Helpers.stateSchemaRegistry->Dict.get(name),
+        ~stateSchema=ReventlessCore.Plugin_Helpers.stateSchemaRegistry->ReventlessCore.ReadModelKey.find(
+          name,
+        ),
         ~opts,
       )->Option.mapOr([], r => [r])
 

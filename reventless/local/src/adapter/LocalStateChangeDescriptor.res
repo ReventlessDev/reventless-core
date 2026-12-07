@@ -38,7 +38,7 @@ let maxStateChars =
     the process. */
 let retiredSpecFor = (name: string): option<Reventless.StateAnnotations.retiredSpec> =>
   ReventlessCore.Plugin_Helpers.stateSchemaRegistry
-  ->Dict.get(name)
+  ->ReventlessCore.ReadModelKey.find(name)
   ->Option.flatMap(Reventless.StateAnnotations.getSpec)
   ->Option.flatMap(spec => spec.retired)
 
@@ -46,7 +46,7 @@ let retiredSpecFor = (name: string): option<Reventless.StateAnnotations.retiredS
     looked up by name for the reason `retiredSpecFor` is. */
 let readingFor = (name: string): option<Reventless.Lifecycle.Trail.reading> =>
   ReventlessCore.Plugin_Helpers.stateSchemaRegistry
-  ->Dict.get(name)
+  ->ReventlessCore.ReadModelKey.find(name)
   ->Option.flatMap(Reventless.Lifecycle.Trail.reading)
 
 /** The row as a GraphQL read returns it: a trail's derived attributes become its

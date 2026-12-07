@@ -13,15 +13,20 @@ module Make = (Bus: LocalBus.T) => {
     | QueryEngine.Bool(b) => b ? "true" : "false"
     }
 
-  let make: ReventlessCore.QueryDb_Adapter.queryEngineMaker = _allQueryDbs =>
+  let make: ReventlessCore.QueryDb_Adapter.queryEngineMaker = _allQueryDbs => {
+    // The system it is made for, taken now: it reads its own system's read model of a name
+    // first (`ReadModelKey`), else the one read model of that name any system keeps.
+    let plugin = ReventlessCore.ResourceAttribution.current.contents.plugin
+    let ofName = (get, name) =>
+      get(ReventlessCore.ReadModelKey.of_(~plugin, name))->Option.orElse(get(name))
     Pulumi.Output.make({
       QueryEngine.scan: async (~readModelName, ~filterConfigs as _, ~limit) =>
-        switch Bus.getQueryDbStream(readModelName) {
+        switch ofName(Bus.getQueryDbStream, readModelName) {
         | Some(makeStream) =>
           await makeStream()->Stream.take(limit)->Stream.runCollect->Effect.runPromise
         | None =>
           // Backward compat: fall back to array scan if no stream registered
-          switch Bus.getQueryDbScan(readModelName) {
+          switch ofName(Bus.getQueryDbScan, readModelName) {
           | Some(scanAll) => scanAll()
           | None => []
           }
@@ -39,7 +44,7 @@ module Make = (Bus: LocalBus.T) => {
         | Some(k) => k
         | None => id->valueToString
         }
-        switch Bus.getQueryDb(readModelName) {
+        switch ofName(Bus.getQueryDb, readModelName) {
         | Some(ops) =>
           let stream = ops.loadStream(keyStr)
           let bounded = switch limit {
@@ -54,4 +59,5 @@ module Make = (Bus: LocalBus.T) => {
         }
       },
     })
+  }
 }

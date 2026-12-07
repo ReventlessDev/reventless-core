@@ -2,7 +2,7 @@
 // rows the platform writes as it counts, read by the deployment's operators by id.
 // Each platform builds it with its own storage and resolvers and hands it to a
 // plugin with a door or view for visitors through `visitorRequestCountsHook`.
-// Locally every plugin's view shares the one name, so two such plugins share one.
+// Locally each plugin's view is kept by its system and name (`ReadModelKey`), as deployed.
 //
 // Who the operators are is read as the view is made, not as this module loads:
 // the root states them after its imports have run.
@@ -28,7 +28,7 @@ let hasVisitorFields = (
 /** The view's fields in the plugin's schema, for operators only. */
 let queryEntry = (~plugin: string): ReventlessInfra.Api.querySchemaEntry => {
   let qn = Api_Naming.queryFieldNamesForSliceQueryDb(~plugin, ~queryDbName=name)
-  Plugin_Helpers.queryFieldNamesRegistry->Dict.set(name, qn)
+  Plugin_Helpers.queryFieldNamesRegistry->Dict.set(ReadModelKey.of_(~plugin=Some(plugin), name), qn)
   {
     singleFieldName: qn.singleFieldName,
     listFieldName: qn.listFieldName,

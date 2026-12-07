@@ -76,7 +76,8 @@ let make: ReventlessCore.QueryDb_Adapter.resolversMaker<api, role> = (
 ) => {
   let dataSourceName = dataSourceName->Pulumi.Output.asInput
   let name = name->String.capitalize
-  let registryEntry = ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry->Dict.get(name)
+  let registryEntry =
+    ReventlessCore.Plugin_Helpers.queryFieldNamesRegistry->ReventlessCore.ReadModelKey.find(name)
 
   // In plugin mode, use plugin-prefixed field names from the registry.
   let fieldNameForSingle = switch registryEntry {
@@ -186,7 +187,8 @@ let make: ReventlessCore.QueryDb_Adapter.resolversMaker<api, role> = (
     // asked for. That is not a partial delivery — the row is reachable by
     // anyone who can name one, and the list gives no sign of it, because the
     // list is correct.
-    let stateSchemaOpt = ReventlessCore.Plugin_Helpers.stateSchemaRegistry->Dict.get(name)
+    let stateSchemaOpt =
+      ReventlessCore.Plugin_Helpers.stateSchemaRegistry->ReventlessCore.ReadModelKey.find(name)
     let ownerField = switch stateSchemaOpt {
     | Some(s) => Reventless.Owner.fieldNames(s)->Array.get(0)
     | None => None
@@ -590,7 +592,10 @@ let make: ReventlessCore.QueryDb_Adapter.resolversMaker<api, role> = (
     // registry this view reads its own from — populated for every queryable in
     // the plugin before any resolver is built.
     let targetScope = (targetName: string) => {
-      let schema = ReventlessCore.Plugin_Helpers.stateSchemaRegistry->Dict.get(targetName)
+      let schema =
+        ReventlessCore.Plugin_Helpers.stateSchemaRegistry->ReventlessCore.ReadModelKey.find(
+          targetName,
+        )
       let retired =
         schema
         ->Option.flatMap(Reventless.StateAnnotations.getSpec)

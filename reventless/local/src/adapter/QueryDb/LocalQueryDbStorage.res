@@ -11,20 +11,49 @@
 // the durable pg event log; the deploy-usable ReventlessPostgres.QueryDbStorage_Postgres
 // serves non-local compute layers. See docs/plans/done/postgres-storage-adapter.md §E.
 
-// The system that made each read model, by its name. One local platform keeps a read model's
-// rows, its bus registration and its catch-up point by its name alone, so two systems' read
-// models of one name would write into each other's rows; deployed, each system has its own
-// tables and they never meet. The platform refuses to start rather than mix them.
-let madeBy: dict<string> = Dict.make()
+// Each read model is kept by its system and its name (`ReadModelKey`): two systems may each
+// have one of a name (a view of *the sessions*, a step's to-do list), and one local platform runs
+// them all in one process. Its rows, bus registrations and catch-up point are under that key.
 
-/** Why a read model of this name cannot be made in `plugin`: another system made one. */
-let sharedNameProblem = (~name: string, ~plugin: option<string>): option<string> =>
-  switch (plugin, madeBy->Dict.get(name)) {
-  | (Some(p), Some(other)) if other != p =>
-    Some(
-      `${other} and ${p} each have a read model called ${name}. One local platform keeps a read model's rows by its name, so the two would overwrite each other's: rename one of them.`,
-    )
-  | _ => None
+/** The rows a database written before read models were kept by their system holds under the
+    name alone, moved to the key: the table, its catch-up points and its recorded shape. Only where
+    nothing is kept under the key yet. Before, a second system's read model of the name stopped the
+    platform, so the rows are this system's, unless that second one came in with the upgrade. */
+let moveFromName = (db: SqliteDriver.t, ~name: string, ~key: string) =>
+  if key != name {
+    let exists = table =>
+      db
+      ->SqliteDriver.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name = ?")
+      ->SqliteDriver.get([JSON.Encode.string(table)])
+      ->Option.isSome
+    let (from, to_) = (QueryDbStorage_Sqlite.tableName(name), QueryDbStorage_Sqlite.tableName(key))
+    if exists(from) && !exists(to_) {
+      db->SqliteDriver.exec(`ALTER TABLE ${from} RENAME TO ${to_}`)
+      // Its collector's catch-up points (`SessionsEventColl`, `dcb:SessionsReadModelEventColl`)
+      // and its shape, under the key's system too, so it is not projected again.
+      let prefix = String.slice(key, ~start=0, ~end=String.length(key) - String.length(name))
+      if exists("projection_checkpoint") {
+        [`${name}EventColl`, `${name}ReadModelEventColl`]->Array.forEach(collector =>
+          [("", collector), ("dcb:", collector)]->Array.forEach(((axis, c)) =>
+            db
+            ->SqliteDriver.prepare(
+              "UPDATE projection_checkpoint SET read_model = ? WHERE read_model = ?",
+            )
+            ->SqliteDriver.run([
+              JSON.Encode.string(axis ++ prefix ++ c),
+              JSON.Encode.string(axis ++ c),
+            ])
+            ->ignore
+          )
+        )
+      }
+      if exists("read_model_shape") {
+        db
+        ->SqliteDriver.prepare("UPDATE read_model_shape SET read_model = ? WHERE read_model = ?")
+        ->SqliteDriver.run([JSON.Encode.string(key), JSON.Encode.string(name)])
+        ->ignore
+      }
+    }
   }
 
 module Make = (Bus: LocalBus.T) => {
@@ -52,13 +81,18 @@ module Make = (Bus: LocalBus.T) => {
     ~owner,
     ~opts,
   ) => {
-    let plugin = ReventlessCore.ResourceAttribution.current.contents.plugin
-    sharedNameProblem(~name, ~plugin)->Option.forEach(JsError.throwWithMessage)
-    plugin->Option.forEach(p => madeBy->Dict.set(name, p))
+    let key = ReventlessCore.ReadModelKey.current(name)
     switch BackendState.getSqliteDb() {
     | Some(db) =>
-      QueryDbStorage_Sqlite.makeStorage(~db, ~bus=sqliteBusCallbacks, ~name, ~indexes, ~subIdField)
-    | None => Mem.make(~name, ~indexes, ~subIdField?, ~ttl?, ~api, ~apiRole, ~owner, ~opts)
+      moveFromName(db, ~name, ~key)
+      QueryDbStorage_Sqlite.makeStorage(
+        ~db,
+        ~bus=sqliteBusCallbacks,
+        ~name=key,
+        ~indexes,
+        ~subIdField,
+      )
+    | None => Mem.make(~name=key, ~indexes, ~subIdField?, ~ttl?, ~api, ~apiRole, ~owner, ~opts)
     }
   }
 }

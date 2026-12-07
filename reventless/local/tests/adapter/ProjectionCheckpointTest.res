@@ -516,17 +516,61 @@ describe("ProjectionCheckpoint.reshape", () => {
   })
 })
 
-// Two systems' read models of one name: one local platform would keep them as one.
-describe("LocalQueryDbStorage.sharedNameProblem", () => {
-  testSync("refuses a name another system made, and not the same system again", () => {
-    LocalQueryDbStorage.madeBy->Dict.set("SharedRM", "Charging")
+// A database written while read models were kept by their name alone: the first system that
+// makes the name takes its rows, catch-up points and shape, and the next one finds nothing to take.
+describe("LocalQueryDbStorage.moveFromName", () => {
+  let count = (db, table) =>
+    db
+    ->SqliteDriver.prepare(
+      "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name = ?",
+    )
+    ->SqliteDriver.get([JSON.Encode.string(table)])
+    ->Option.flatMap(r => r->Dict.get("n"))
+  let shapeOf = (db, readModel) =>
+    db
+    ->SqliteDriver.prepare("SELECT shape FROM read_model_shape WHERE read_model = ?")
+    ->SqliteDriver.get([JSON.Encode.string(readModel)])
+    ->Option.flatMap(r => r->Dict.get("shape"))
+
+  testSync("moves the table, both catch-up points and the shape to the key, once", () => {
+    let db = makeFreshDb()
+    db->SqliteDriver.exec(
+      "CREATE TABLE qdb_MovedRM (partition_key TEXT NOT NULL, sub_key TEXT NOT NULL DEFAULT '', item TEXT NOT NULL, expires_at INTEGER, PRIMARY KEY (partition_key, sub_key))",
+    )
+    ProjectionCheckpoint.setPosition(db, "MovedRMEventColl", 5)
+    ProjectionCheckpoint.setPosition(db, "dcb:MovedRMEventColl", 7)
+    ProjectionCheckpoint.ensureShapeSchema(db)
+    db->SqliteDriver.exec("INSERT INTO read_model_shape(read_model, shape) VALUES('MovedRM', 'S')")
+
+    LocalQueryDbStorage.moveFromName(db, ~name="MovedRM", ~key="Charging__MovedRM")
+    LocalQueryDbStorage.moveFromName(db, ~name="MovedRM", ~key="Flexibility__MovedRM")
     expect((
-      LocalQueryDbStorage.sharedNameProblem(~name="SharedRM", ~plugin=Some("Charging")),
-      LocalQueryDbStorage.sharedNameProblem(
-        ~name="SharedRM",
-        ~plugin=Some("Flexibility"),
-      )->Option.isSome,
-    ))->toEqual((None, true))
-    LocalQueryDbStorage.madeBy->Dict.delete("SharedRM")
+      count(db, "qdb_MovedRM"),
+      count(db, "qdb_Charging__MovedRM"),
+      count(db, "qdb_Flexibility__MovedRM"),
+      ProjectionCheckpoint.getPosition(db, "Charging__MovedRMEventColl"),
+      ProjectionCheckpoint.getPosition(db, "dcb:Charging__MovedRMEventColl"),
+      ProjectionCheckpoint.getPosition(db, "MovedRMEventColl"),
+      shapeOf(db, "Charging__MovedRM"),
+      shapeOf(db, "MovedRM"),
+    ))->toEqual((
+      Some(JSON.Number(0.)),
+      Some(JSON.Number(1.)),
+      Some(JSON.Number(0.)),
+      5,
+      7,
+      0,
+      Some(JSON.String("S")),
+      None,
+    ))
+  })
+
+  testSync("leaves a read model of no system where it is", () => {
+    let db = makeFreshDb()
+    db->SqliteDriver.exec(
+      "CREATE TABLE qdb_Plugins (partition_key TEXT NOT NULL, sub_key TEXT NOT NULL DEFAULT '', item TEXT NOT NULL, expires_at INTEGER, PRIMARY KEY (partition_key, sub_key))",
+    )
+    LocalQueryDbStorage.moveFromName(db, ~name="Plugins", ~key="Plugins")
+    expect(count(db, "qdb_Plugins"))->toEqual(Some(JSON.Number(1.)))
   })
 })

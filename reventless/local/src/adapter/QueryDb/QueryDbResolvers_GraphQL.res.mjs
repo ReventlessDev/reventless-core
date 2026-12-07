@@ -20,12 +20,14 @@ import * as Api_Ids$ReventlessCore from "@reventlessdev/reventless-core/src/comp
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
 import * as RowChange$ReventlessCore from "@reventlessdev/reventless-core/src/RowChange.res.mjs";
 import * as SchemaType$ReventlessCore from "@reventlessdev/reventless-core/src/components/Api/SchemaType.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as StateAnnotations$Reventless from "@reventlessdev/reventless-spec/src/components/StateAnnotations.res.mjs";
 import * as Plugin_Helpers$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_Helpers.res.mjs";
 import * as SortKey_Filter$ReventlessLocal from "./SortKey_Filter.res.mjs";
 import * as QueryDbListQuery$ReventlessCore from "@reventlessdev/reventless-core/src/components/Api/QueryDbListQuery.res.mjs";
 import * as QueryDb_Callback$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/QueryDb_Callback.res.mjs";
 import * as QueryDb_Ordering$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/QueryDb_Ordering.res.mjs";
+import * as ResourceAttribution$ReventlessCore from "@reventlessdev/reventless-core/src/ResourceAttribution.res.mjs";
 import * as GraphQL_CallerError$ReventlessLocal from "../GraphQL_CallerError.res.mjs";
 import * as LocalAnonymousLimit$ReventlessLocal from "../LocalAnonymousLimit.res.mjs";
 import * as DomainGraphQL_Server$ReventlessLocal from "../DomainGraphQL_Server.res.mjs";
@@ -67,6 +69,15 @@ function Make(Bus) {
   let make = (name, param, param$1, param$2, indexes, subIdField, idResolverConfigs, idsResolverConfigs, authorization, param$3) => {
     let server = serverRef.contents;
     let relay = relayRef.contents;
+    let plugin = ResourceAttribution$ReventlessCore.current.contents.plugin;
+    let at = (get, n) => {
+      let x = get(ReadModelKey$ReventlessCore.of_(plugin, n));
+      if (x !== undefined) {
+        return Primitive_option.some(Primitive_option.valFromOption(x));
+      } else {
+        return get(n);
+      }
+    };
     if (relay !== undefined) {
       relay.registerNodeResolverCallback(async (typeName, localId) => {
         let n = relay.nodeTypeRegistry.contents[typeName];
@@ -106,15 +117,15 @@ function Make(Bus) {
         return "Allow";
       }
     };
-    let ownerFieldOf = () => Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name], s => Owner$Reventless.fieldNames(s)[0]);
+    let ownerFieldOf = () => Stdlib_Option.flatMap(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, plugin, name), s => Owner$Reventless.fieldNames(s)[0]);
     OwnerScopeDiagnostics$ReventlessCore.warnIfNoElevatedGroups("QueryDbResolvers_GraphQL", name, ownerFieldOf());
     let ownerDecision = ctx => OwnerScope$Reventless.decide(extractIdentity(ctx), ownerFieldOf(), undefined);
-    let retiredSpecOf = () => Stdlib_Option.flatMap(Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name], StateAnnotations$Reventless.getSpec), spec => spec.retired);
-    let imageSourceOf = () => Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name], RowImage$Reventless.sourceFrom);
+    let retiredSpecOf = () => Stdlib_Option.flatMap(Stdlib_Option.flatMap(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, plugin, name), StateAnnotations$Reventless.getSpec), spec => spec.retired);
+    let imageSourceOf = () => Stdlib_Option.flatMap(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, plugin, name), RowImage$Reventless.sourceFrom);
     let askedForRetired = args => Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(args), d => d["includeRetired"]), Stdlib_JSON.Decode.bool), false);
     let retiredDecision = (ctx, args) => OwnerScope$Reventless.decideRetired(extractIdentity(ctx), Stdlib_Option.map(retiredSpecOf(), r => r.field), Stdlib_Option.flatMap(retiredSpecOf(), r => r.values), askedForRetired(args), undefined);
     let retiredAllows = (ctx, args, item) => OwnerScope$Reventless.retiredAdmits(retiredDecision(ctx, args), item);
-    let registryEntry = Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[name];
+    let registryEntry = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry, plugin, name);
     let singleQueryName = registryEntry !== undefined ? registryEntry.singleFieldName : name.charAt(0).toLowerCase() + name.slice(1);
     let listQueryName = registryEntry !== undefined ? registryEntry.listFieldName : name + "s";
     let returnTypeName = registryEntry !== undefined ? registryEntry.returnTypeName : "String";
@@ -122,7 +133,7 @@ function Make(Bus) {
     let includeIdParam = registryEntry !== undefined ? registryEntry.includeIdParam : true;
     let connectionSpec = registryEntry !== undefined ? registryEntry.connectionSpec : true;
     if (includeIdParam && relay !== undefined) {
-      relay.registerNodeType(returnTypeName, name);
+      relay.registerNodeType(returnTypeName, ReadModelKey$ReventlessCore.of_(plugin, name));
     }
     let byIdSdl = includeIdParam ? (
         subIdField !== undefined ? `  ` + singleQueryName + `(id: ID!, ` + subIdField + `: String, includeRetired: Boolean): ` + returnTypeName : `  ` + singleQueryName + `(id: ID!, includeRetired: Boolean): ` + returnTypeName
@@ -133,7 +144,7 @@ function Make(Bus) {
         return null;
       }
       let id = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(args), d => d["id"]), Stdlib_JSON.Decode.string), "");
-      let ops = Bus.getQueryDb(name);
+      let ops = at(Bus.getQueryDb, name);
       if (ops === undefined) {
         return null;
       }
@@ -171,7 +182,7 @@ function Make(Bus) {
           return [];
         }
         let ids = Stdlib_Array.filterMap(Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(args), d => d["ids"]), Stdlib_JSON.Decode.array), []), Stdlib_JSON.Decode.string);
-        let ops = Bus.getQueryDb(name);
+        let ops = at(Bus.getQueryDb, name);
         if (ops === undefined) {
           return [];
         }
@@ -252,7 +263,7 @@ function Make(Bus) {
             retired && Stdlib_Option.isSome(spec.values) ? Stdlib_Option.flatMap(cell, Stdlib_JSON.Decode.string) : undefined
           ];
         };
-        let ops = Bus.getQueryDb(name);
+        let ops = at(Bus.getQueryDb, name);
         if (ops === undefined) {
           return [];
         }
@@ -322,14 +333,14 @@ function Make(Bus) {
     } else {
       refsResolverEntry = undefined;
     }
-    let stateSchemaOpt = Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name];
+    let stateSchemaOpt = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, plugin, name);
     let capability = stateSchemaOpt !== undefined ? GraphQL_FragmentGenerator$ReventlessCore.deriveServerCapability(QueryDb_Ordering$ReventlessCore.forReadModel(name), name, stateSchemaOpt) : GraphQL_FragmentGenerator$ReventlessCore.emptyCapability;
     let fetchAllItems = async () => {
-      let makeStream = Bus.getQueryDbStream(name);
+      let makeStream = at(Bus.getQueryDbStream, name);
       if (makeStream !== undefined) {
         return await Effect.runPromise(Stream.runCollect(makeStream()));
       }
-      let scanAll = Bus.getQueryDbScan(name);
+      let scanAll = at(Bus.getQueryDbScan, name);
       if (scanAll !== undefined) {
         return scanAll();
       } else {
@@ -366,7 +377,7 @@ function Make(Bus) {
         let retiredScope = OwnerScope$Reventless.retiredScopeOf(retiredDecision(ctx, args));
         let argsDict = Stdlib_Option.getOr(Stdlib_JSON.Decode.object(args), {});
         let decodeLocalId = id => Stdlib_Option.map(DomainGraphQL_Server$ReventlessLocal.decodeGlobalId(id), param => param[1]);
-        let listPage = Bus.getQueryDbListPage(name);
+        let listPage = at(Bus.getQueryDbListPage, name);
         if (listPage !== undefined) {
           let conn = listPage(argsDict, capability, labelField, ownerScope, retiredScope);
           if (conn !== undefined) {
@@ -454,7 +465,7 @@ function Make(Bus) {
         let last = Stdlib_Option.map(Stdlib_Option.flatMap(argsDict["last"], Stdlib_JSON.Decode.float), prim => prim | 0);
         let before = Stdlib_Option.flatMap(argsDict["before"], Stdlib_JSON.Decode.string);
         let isBackward = Stdlib_Option.isSome(last);
-        let ops = Bus.getQueryDb(name);
+        let ops = at(Bus.getQueryDb, name);
         if (ops === undefined) {
           return emptyConn;
         }
@@ -609,11 +620,11 @@ function Make(Bus) {
             return false;
           }
         });
-        let lookup = Bus.getQueryDbIndexLookup(name);
+        let lookup = at(Bus.getQueryDbIndexLookup, name);
         if (lookup !== undefined) {
           return indexConnection(args, scoped(lookup(filterField, value)));
         }
-        let scanAll = Bus.getQueryDbScan(name);
+        let scanAll = at(Bus.getQueryDbScan, name);
         if (scanAll !== undefined) {
           return indexConnection(args, scoped(scanAll().filter(item => Stdlib_Option.getOr(Stdlib_Option.map(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(item), d => d[filterField]), Stdlib_JSON.Decode.string), v => v === value), false))));
         } else {
@@ -626,7 +637,7 @@ function Make(Bus) {
       ];
     });
     let targetAllows = (ctx, target, item) => {
-      let schema = Plugin_Helpers$ReventlessCore.stateSchemaRegistry[target];
+      let schema = ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, plugin, target);
       let cell = field => Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(item), d => d[field]);
       let identity = extractIdentity(ctx);
       let match = OwnerScope$Reventless.decide(identity, Stdlib_Option.flatMap(schema, s => Owner$Reventless.fieldNames(s)[0]), undefined);
@@ -652,7 +663,7 @@ function Make(Bus) {
       return obj;
     };
     let loadFrom = async (target, key) => {
-      let ops = Bus.getQueryDb(target);
+      let ops = at(Bus.getQueryDb, target);
       if (ops !== undefined) {
         return await Effect.runPromise(Effect$1.catch(Stream.runCollect(ops.loadStream(key)), param => Effect$1.succeed([])));
       } else {
@@ -660,11 +671,11 @@ function Make(Bus) {
       }
     };
     let lookupByIndexIn = (target, field, value) => {
-      let lookup = Bus.getQueryDbIndexLookup(target);
+      let lookup = at(Bus.getQueryDbIndexLookup, target);
       if (lookup !== undefined) {
         return lookup(field, value);
       }
-      let scanAll = Bus.getQueryDbScan(target);
+      let scanAll = at(Bus.getQueryDbScan, target);
       if (scanAll !== undefined) {
         return scanAll().filter(item => Stdlib_Option.mapOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(item), d => d[field]), Stdlib_JSON.Decode.string), false, v => v === value));
       } else {
@@ -746,7 +757,7 @@ function Make(Bus) {
       }
     };
     fieldResolvers[RowChange$ReventlessCore.key] = changeResolver;
-    Stdlib_Option.forEach(Stdlib_Option.flatMap(Plugin_Helpers$ReventlessCore.stateSchemaRegistry[name], s => SchemaType$ReventlessCore.trailEntered(returnTypeName, s)), param => {
+    Stdlib_Option.forEach(Stdlib_Option.flatMap(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.stateSchemaRegistry, plugin, name), s => SchemaType$ReventlessCore.trailEntered(returnTypeName, s)), param => {
       fieldResolvers[param.field] = async (root, _args, _ctx) => Stdlib_Option.mapOr(Stdlib_JSON.Decode.object(root), null, row => Lifecycle$Reventless.Trail.readEntered(row, undefined));
     });
     server.registerFieldResolvers(returnTypeName, fieldResolvers);

@@ -5,6 +5,7 @@ import * as Effect$1 from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Pulumi from "@pulumi/pulumi";
 import * as Deferred from "effect/Deferred";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 
 function Make(Bus) {
   let make = (param, eventTopics, param$1, param$2) => {
@@ -73,7 +74,8 @@ function MakeProjection(Bus) {
     connect: connect
   };
   let connect$1 = (name, channelSpecs, runtime, opts) => {
-    Effect.runPromise(Effect$1.flatMap(Deferred.await(runtime.parts.handlerDeferred), handler => Effect$1.sync(() => Bus.registerProjectionCatchupHandler(name, handler))));
+    let key = ReadModelKey$ReventlessCore.current(name);
+    Effect.runPromise(Effect$1.flatMap(Deferred.await(runtime.parts.handlerDeferred), handler => Effect$1.sync(() => Bus.registerProjectionCatchupHandler(key, handler))));
     return connect(name, channelSpecs, runtime, opts);
   };
   return {

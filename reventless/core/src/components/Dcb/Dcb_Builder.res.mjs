@@ -20,6 +20,7 @@ import * as Component$ReventlessCore from "../Component.res.mjs";
 import * as DcbValidation$Reventless from "@reventlessdev/reventless-spec/src/components/DcbValidation.res.mjs";
 import * as Api_Naming$ReventlessCore from "../Api/Api_Naming.res.mjs";
 import * as CommandTopic$ReventlessCore from "../CommandTopic/CommandTopic.res.mjs";
+import * as ReadModelKey$ReventlessCore from "../QueryDb/ReadModelKey.res.mjs";
 import * as DcbScopeInference$Reventless from "@reventlessdev/reventless-spec/src/components/DcbScopeInference.res.mjs";
 import * as RuntimeHints$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/RuntimeHints.res.mjs";
 import * as Plugin_Helpers$ReventlessCore from "../../plugin/component/Plugin_Helpers.res.mjs";
@@ -457,26 +458,27 @@ function Make(DcbEventLogStorage) {
         } else {
           qn$1 = newrecord;
         }
-        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[V.Spec.name] = qn$1;
-        Plugin_Helpers$ReventlessCore.stateSchemaRegistry[V.Spec.name] = V.Spec.stateSchema;
+        let key = ReadModelKey$ReventlessCore.of_(name, V.Spec.name);
+        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[key] = qn$1;
+        Plugin_Helpers$ReventlessCore.stateSchemaRegistry[key] = V.Spec.stateSchema;
       });
       automationSlices.forEach(A => {
         let qn = Api_Naming$ReventlessCore.queryFieldNamesForSliceQueryDb(name, A.queryDbName, undefined);
-        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[A.queryDbName] = qn;
+        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[ReadModelKey$ReventlessCore.of_(name, A.queryDbName)] = qn;
         Stdlib_Option.forEach(A.schedulesDbName, queryDbName => {
-          Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[queryDbName] = Api_Naming$ReventlessCore.queryFieldNamesForSliceQueryDb(name, queryDbName, undefined);
+          Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[ReadModelKey$ReventlessCore.of_(name, queryDbName)] = Api_Naming$ReventlessCore.queryFieldNamesForSliceQueryDb(name, queryDbName, undefined);
         });
       });
       outboundTranslationSlices.forEach(O => {
         let qn = Api_Naming$ReventlessCore.queryFieldNamesForSliceQueryDb(name, O.queryDbName, undefined);
-        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[O.queryDbName] = qn;
+        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[ReadModelKey$ReventlessCore.of_(name, O.queryDbName)] = qn;
       });
       inboundTranslationSlices.forEach(I => {
         if (!I.audited) {
           return;
         }
         let qn = Api_Naming$ReventlessCore.queryFieldNamesForSliceQueryDb(name, I.queryDbName, undefined);
-        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[I.queryDbName] = qn;
+        Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[ReadModelKey$ReventlessCore.of_(name, I.queryDbName)] = qn;
       });
       let stateViewSlicesOutputs = Object.fromEntries(stateViewSlices.map(StateViewSlice => {
         let sv = StateViewSlice.make(dcbEventLog, componentRuntime[StateViewSlice.Spec.name], opts);

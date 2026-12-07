@@ -41,6 +41,7 @@ import * as Plugin_Stack$ReventlessAws from "./plugin/stack/Plugin_Stack.res.mjs
 import * as UiFragments$ReventlessCore from "@reventlessdev/reventless-core/src/admin/UiFragmentRegistry/StateView/UiFragments.res.mjs";
 import * as Util_Pulumi$ReventlessCore from "@reventlessdev/reventless-core/src/util/Util_Pulumi.res.mjs";
 import * as AccountsManifest$Reventless from "@reventlessdev/reventless-spec/src/types/AccountsManifest.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as ShellEnvironment$Reventless from "@reventlessdev/reventless-spec/src/types/ShellEnvironment.res.mjs";
 import * as Platform_Casts$ReventlessAws from "./Platform_Casts.res.mjs";
 import * as Platform_I18n$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_I18n.res.mjs";
@@ -602,7 +603,7 @@ function MakeWithConfig(Config) {
       if (!QueryDbStorage_DynamoDbStream$ReventlessAws.streamRegistry.has(readModelName)) {
         return;
       }
-      let topicName = Stdlib_Option.getOr(Stdlib_Option.map(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[readModelName], qn => qn.listFieldName), readModelName);
+      let topicName = Stdlib_Option.getOr(Stdlib_Option.map(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry, undefined, readModelName), qn => qn.listFieldName), readModelName);
       StateTopic_AppSync$ReventlessAws.make(readModelName, topicName, allQueryDbs, eventsApi, customOpts);
     });
     params.eventLogEntries.forEach(entry => {
@@ -2280,7 +2281,7 @@ function Make($star) {
       if (!QueryDbStorage_DynamoDbStream$ReventlessAws.streamRegistry.has(readModelName)) {
         return;
       }
-      let topicName = Stdlib_Option.getOr(Stdlib_Option.map(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry[readModelName], qn => qn.listFieldName), readModelName);
+      let topicName = Stdlib_Option.getOr(Stdlib_Option.map(ReadModelKey$ReventlessCore.find(Plugin_Helpers$ReventlessCore.queryFieldNamesRegistry, undefined, readModelName), qn => qn.listFieldName), readModelName);
       StateTopic_AppSync$ReventlessAws.make(readModelName, topicName, allQueryDbs, eventsApi, customOpts);
     });
     params.eventLogEntries.forEach(entry => {
