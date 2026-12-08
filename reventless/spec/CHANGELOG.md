@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.230 (2026-12-08)
+
+### Bug Fixes
+
+* **spec:** an id an event holds only in a list is no partition key ([6b98d26](https://github.com/ReventlessDev/reventless-core/commit/6b98d26d728349d7db0cba219c3e0b2cfd613a98))
+
+
 # 3.0.0-alpha.229 (2026-12-07)
 
 ### Features
