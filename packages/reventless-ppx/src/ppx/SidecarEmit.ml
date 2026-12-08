@@ -381,7 +381,7 @@ let named_binding (vb : value_binding) :
 
 let config_keys =
   [ "targetName"; "maxRetries"; "heartbeatInterval"; "externalSystem"; "sourceNames";
-    "capabilityNeeds"; "traits"; "schedule" ]
+    "capabilityNeeds"; "traits"; "schedule"; "endpoint" ]
 
 (* A string literal as ReScript writes it. The ReScript parser keeps a "…"
    string's escapes as written (delimiter "*j"), so quoting it again restores the
@@ -436,7 +436,10 @@ let config_entries ?src (str : structure) : Yojson.Safe.t list =
             | Some (name, _, e) when List.mem name config_keys ->
               Option.map
                 (fun v -> `Assoc [ ("key", `String name); ("value", `String v) ])
-                (if name = "schedule" then schedule_value ?src e else config_value ?src e)
+                (* A time and an endpoint are constructors and records, which [config_value]
+                   does not render: their source text is recorded. *)
+                (if name = "schedule" || name = "endpoint" then schedule_value ?src e
+                 else config_value ?src e)
             | _ -> None)
           vbs
       | _ -> [])
@@ -638,11 +641,66 @@ let wiring_fragment_json ?src ~spec_name ~fname (body : structure) : Yojson.Safe
                | None -> false) ) ]
     | None -> `Assoc [ ("module", `String name); ("target", `Null); ("source", `Null) ]
   in
+  let binding name =
+    List.find_map
+      (fun (item : structure_item) ->
+        match item.pstr_desc with
+        | Pstr_value (_, vbs) ->
+          List.find_map
+            (fun vb ->
+              match named_binding vb with Some (n, _, e) when n = name -> Some e | _ -> None)
+            vbs
+        | _ -> None)
+      body
+  in
+  (* What a function answers, past its parameters: [(_id, _item) => None] answers [None]. *)
+  let rec answer (e : expression) =
+    match e.pexp_desc with
+    | Pexp_fun (_, _, _, inner) | Pexp_constraint (inner, _) | Pexp_newtype (_, inner) -> answer inner
+    | Pexp_construct ({ txt = Lident "Function$"; _ }, Some inner) -> answer inner
+    | _ -> e
+  in
+  (* [onExhausted]: [silent] where it answers [None] whatever it is given, [sends] where it
+     may answer a command; absent where the automation has none. *)
+  let on_exhausted =
+    match binding "onExhausted" with
+    | Some e -> (
+      match (answer e).pexp_desc with
+      | Pexp_construct ({ txt = Lident "None"; _ }, None) -> `String "silent"
+      | _ -> `String "sends")
+    | None -> `Null
+  in
+  (* The view it works through ([module Rows = <View>]) and the fields its rows are found
+     by ([rowsWhere]'s names), as written. *)
+  let works_through =
+    match List.assoc_opt "Rows" modules with
+    | Some me -> (
+      let fields =
+        match binding "rowsWhere" with
+        | Some { pexp_desc = Pexp_array els; _ } ->
+          List.filter_map
+            (fun (el : expression) ->
+              match el.pexp_desc with
+              | Pexp_tuple ({ pexp_desc = Pexp_constant (Pconst_string (f, _, _)); _ } :: _) ->
+                Some (`String f)
+              | _ -> None)
+            els
+        | _ -> []
+      in
+      match module_path me with
+      | Some view -> `Assoc [ ("view", `String view); ("rowsWhere", `List fields) ]
+      | None -> `Null)
+    | None -> `Null
+  in
   `Assoc
     [ ("specName", `String spec_name);
       ("stem", `String (filename_stem fname));
       ("file", `String (repo_relative fname));
-      ("mappings", `List (List.map mapping_json mapping_names)) ]
+      ("mappings", `List (List.map mapping_json mapping_names));
+      (* An item stays open until a time the automation gives ([openUntil]). *)
+      ("openUntil", `Bool (Util.has_let_binding "openUntil" body));
+      ("onExhausted", on_exhausted);
+      ("worksThrough", works_through) ]
 
 let wiring_sidecar_path (fname : string) : string =
   if Filename.check_suffix fname ".res" then

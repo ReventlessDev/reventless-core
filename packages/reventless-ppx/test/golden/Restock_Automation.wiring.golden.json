@@ -92,5 +92,8 @@
       },
       "reschedules": true
     }
-  ]
+  ],
+  "openUntil": false,
+  "onExhausted": "silent",
+  "worksThrough": null
 }

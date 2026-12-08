@@ -5178,6 +5178,59 @@ let process = (id, item: Restock.todoItem) => Some((id, Restock({shelfId: item.s
 
 let onExhausted = (_id, _item) => None
 EOF
+# An automation that keeps its item open until a time and works through a view's rows, and
+# that tells the domain when it gives up.
+cat > "$SPEC_SIDECARS/src/Automation/Shelves.res" <<'EOF'
+@schema
+type state = {shelfId: string, aisleId: string}
+let name = "Shelves"
+EOF
+cat > "$SPEC_SIDECARS/src/Automation/SweepAisle.res" <<'EOF'
+@@reventless.spec
+
+@schema
+type todoItem = {aisleId: string, until: float}
+@schema
+type command = Sweep({shelfId: string})
+
+let maxRetries = 1
+let heartbeatInterval = 1
+let targetName = "Sweep"
+EOF
+cat > "$SPEC_SIDECARS/src/Automation/SweepAisle_Automation.res" <<'EOF'
+@@reventless.automation
+
+module AisleDcbSource = {
+  let name = "AisleDcbEventLog"
+  @schema
+  type event = AisleOpened({aisleId: string, until: float})
+}
+
+module FromAisle = Mapping.Make(
+  AisleDcbSource,
+  SweepAisle,
+  {
+    open AisleDcbSource
+    let collect = (event, ~sourceId as _, _ctx) =>
+      switch event {
+      | AisleOpened({aisleId, until}) => [(aisleId, ({aisleId, until}: SweepAisle.todoItem))]
+      }
+    let resolve = _ => None
+  },
+)
+
+let mappings: array<module(Mapping)> = [module(FromAisle)]
+
+let openUntil = (item: SweepAisle.todoItem) => Some(item.until)
+
+module Rows = Shelves
+let rowsWhere = [("aisleId", (item: SweepAisle.todoItem) => item.aisleId)]
+
+let processRows = (_id, _item, rows: array<Rows.state>, ~now as _) =>
+  rows->Array.map(row => (row.shelfId, SweepAisle.Sweep({shelfId: row.shelfId})))
+
+let onExhausted = (id, _item) => Some((id, SweepAisle.Sweep({shelfId: id})))
+EOF
 
 echo ""
 echo "=== Test: a spec sidecar keeps annotation arguments ==="
@@ -5230,6 +5283,12 @@ else
   else
     pass "only the automation body gets a wiring sidecar"
   fi
+  WJ="$SPEC_SIDECARS/src/Automation/SweepAisle_Automation.wiring.json"
+  assert_js_contains "$WJ" '"openUntil": true' "an automation that keeps its item open until a time"
+  assert_js_contains "$WJ" '"onExhausted": "sends"' \
+    "an automation that tells the domain when it gives up"
+  assert_js_contains "$WJ" '"worksThrough": { "view": "Shelves", "rowsWhere": \[ "aisleId" \] }' \
+    "the view it works through and the fields its rows are found by"
 fi
 
 # ─── Scenario sidecars for automation, translation and flow tests ───
