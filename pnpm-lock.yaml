@@ -1099,11 +1099,11 @@ importers:
   packages/reventless-ppx:
     optionalDependencies:
       '@reventlessdev/reventless-ppx-darwin-arm64':
-        specifier: ^1.0.0-alpha.126
-        version: 1.0.0-alpha.126
+        specifier: ^1.0.0-alpha.127
+        version: 1.0.0-alpha.127
       '@reventlessdev/reventless-ppx-linux-x64':
-        specifier: ^1.0.0-alpha.126
-        version: 1.0.0-alpha.126
+        specifier: ^1.0.0-alpha.127
+        version: 1.0.0-alpha.127
 
   rescript/aws-sdk:
     dependencies:
@@ -5227,13 +5227,13 @@ packages:
     resolution: {integrity: sha512-e8h44qvLXvUIG36CjEJlcL9RimU0KsOIXHMHlkSaGkNSUCIdMlOke9+7Fj6GBdix3ScF1/thH1WlOSn+zHKMDA==}
     hasBin: true
 
-  '@reventlessdev/reventless-ppx-darwin-arm64@1.0.0-alpha.126':
-    resolution: {integrity: sha512-EK0Mm7M+NFxRUH0OQMtWOAI3eOWk4DclUdTfuhgpDMbXrAgdaVIRnzurNG2z7/Zs/lM1I8XcHP3Xdm6KjOdKuQ==}
+  '@reventlessdev/reventless-ppx-darwin-arm64@1.0.0-alpha.127':
+    resolution: {integrity: sha512-2NcgWC6VYcSp0yyy5nv3KFzQ6RHPewroO54XUbYtCj7C8N8YPXcB475jLQBfcevyXfQjqINhq8MUEgi4uEHCew==}
     cpu: [arm64]
     os: [darwin]
 
-  '@reventlessdev/reventless-ppx-linux-x64@1.0.0-alpha.126':
-    resolution: {integrity: sha512-UMyZiqjyjIvXVYshXaoS1z71H7jedCFrDxcRKZt1s74eTy72PkDdCcBCt7XdWNMiPRvW1KWPdY2kdWbgzyFxsg==}
+  '@reventlessdev/reventless-ppx-linux-x64@1.0.0-alpha.127':
+    resolution: {integrity: sha512-V8gFmcziQQGnxPIhQ0KfYxa5b0cJCgN8jfnPht/uN9DP4yyPUB8TX2hn1HGmT/4pesz/pJfwazORREDdUfXt7w==}
     cpu: [x64]
     os: [linux]
 
@@ -18973,10 +18973,10 @@ snapshots:
       - vue-tsc
       - yaml
 
-  '@reventlessdev/reventless-ppx-darwin-arm64@1.0.0-alpha.126':
+  '@reventlessdev/reventless-ppx-darwin-arm64@1.0.0-alpha.127':
     optional: true
 
-  '@reventlessdev/reventless-ppx-linux-x64@1.0.0-alpha.126':
+  '@reventlessdev/reventless-ppx-linux-x64@1.0.0-alpha.127':
     optional: true
 
   '@reventlessdev/reventless-ui-slots@3.0.0-alpha.15(@rescript/runtime@12.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(rescript@12.3.1)':
