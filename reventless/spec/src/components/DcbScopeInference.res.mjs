@@ -31,10 +31,18 @@ function producedKeys(s) {
   return dedupSorted(s.produced.flatMap(keysOfEvent));
 }
 
+function singleKeysOfEvent(e) {
+  return e.idFields.filter(f => !f.isList).map(tagKeyOf);
+}
+
+function singleProducedKeys(s) {
+  return dedupSorted(s.produced.flatMap(singleKeysOfEvent));
+}
+
 function sharedProducedKeys(s) {
   let events = s.produced.filter(e => e.idFields.length !== 0);
   if (events.length !== 0) {
-    return producedKeys(s).filter(k => events.every(e => e.idFields.map(tagKeyOf).includes(k)));
+    return singleProducedKeys(s).filter(k => events.every(e => singleKeysOfEvent(e).includes(k)));
   } else {
     return [];
   }
@@ -267,13 +275,14 @@ function resolvePartitions(slices) {
   let seedOf = s => {
     let produced = producedKeys(s);
     let match = s.partitionHint;
+    let match$1 = singleProducedKeys(s);
     if (match !== undefined && produced.includes(match)) {
       return match;
     }
-    if (produced.length !== 1) {
+    if (match$1.length !== 1) {
       return;
     } else {
-      return produced[0];
+      return match$1[0];
     }
   };
   let subtracted = s => {
@@ -496,6 +505,8 @@ export {
   dedupSorted,
   keysOfEvent,
   producedKeys,
+  singleKeysOfEvent,
+  singleProducedKeys,
   sharedProducedKeys,
   partitionArms,
   wholeTypesOf,

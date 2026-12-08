@@ -251,21 +251,35 @@ let imagesReadingOwnLifecycle = slice(
 let cancelReadingPlacedIds = slice(
   ~name="CancelOrder",
   ~command=[id("orderId")],
-  ~consumed=[ev("OrderPlaced", [id("orderId"), ids("productIds")])],
-  ~produced=[ev("OrderCancelled", [id("orderId"), ids("productIds")])],
+  ~consumed=[ev("OrderPlaced", [id("orderId"), id("customerId")])],
+  ~produced=[ev("OrderCancelled", [id("orderId"), id("customerId")])],
 )
 
 describe("DcbScopeInference.partitionBlockers", () => {
   testSync("names the foreign arm that claimed each produced key", () =>
     expect(I.partitionBlockers(cancelReadingPlacedIds))->toEqual([
+      ("customerId", ["OrderPlaced"]),
       ("orderId", ["OrderPlaced"]),
-      ("productId", ["OrderPlaced"]),
     ])
   )
 
   testSync("a slice with a partition has nothing to explain", () => {
     expect(I.partitionBlockers(orderSlice))->toEqual([])
     expect(I.partitionBlockers(imagesReadingOwnLifecycle))->toEqual([])
+  })
+})
+
+describe("DcbScopeInference.infer — a key held in a list", () => {
+  testSync("is no partition: the key carried once seeds it", () => {
+    let cancel = slice(
+      ~name="CancelOrder",
+      ~command=[id("orderId")],
+      ~consumed=[ev("OrderPlaced", [id("orderId"), ids("productIds")])],
+      ~produced=[ev("OrderCancelled", [id("orderId"), ids("productIds")])],
+    )
+    let d = I.infer([cancel])
+    expect(d.partitionBySlice->Dict.get("CancelOrder"))->toEqual(Some("orderId"))
+    expect(d.ambiguities)->toEqual([])
   })
 })
 
@@ -291,8 +305,8 @@ describe("DcbScopeInference.infer — a consumed arm naming the slice's own id",
     let fixed = slice(
       ~name="CancelOrder",
       ~command=[id("orderId")],
-      ~consumed=[ev("OrderPlaced", [ids("productIds")])],
-      ~produced=[ev("OrderCancelled", [id("orderId"), ids("productIds")])],
+      ~consumed=[ev("OrderPlaced", [id("customerId")])],
+      ~produced=[ev("OrderCancelled", [id("orderId"), id("customerId")])],
     )
     let d = I.infer([fixed])
     expect(d.partitionBySlice->Dict.get("CancelOrder"))->toEqual(Some("orderId"))

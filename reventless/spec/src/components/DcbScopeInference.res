@@ -175,16 +175,31 @@ let producedKeys = (s: sliceShape): array<string> =>
   dedupSorted(s.produced->Array.flatMap(keysOfEvent))
 
 /**
-The keys every id-carrying event the slice writes carries: the only keys that can
-be its partition. A key one of its events lacks cannot tag that event, so the
+The keys an event carries one value of. A key it holds in a list (`productIds`, or
+an id inside a list of records) names several things, so the event cannot be
+stored under it.
+*/
+let singleKeysOfEvent = (e: eventShape): array<string> =>
+  e.idFields->Array.filter(f => !f.isList)->Array.map(tagKeyOf)
+
+/** The produced keys a slice could be partitioned by: those an event carries one of. */
+let singleProducedKeys = (s: sliceShape): array<string> =>
+  dedupSorted(s.produced->Array.flatMap(singleKeysOfEvent))
+
+/**
+The keys every id-carrying event the slice writes carries once: the only keys that
+can be its partition. A key one of its events lacks cannot tag that event, so the
 slice could not read its own history back by it (a question's `QuestionReopened`
-has no `replyId`, though its `AnswerMarked` does).
+has no `replyId`, though its `AnswerMarked` does). A key held only in a list is
+no partition either: one `ShipmentDispatched` holding lines of three orders has three.
 */
 let sharedProducedKeys = (s: sliceShape): array<string> =>
   switch s.produced->Array.filter(e => e.idFields->Array.length > 0) {
   | [] => []
   | events =>
-    producedKeys(s)->Array.filter(k => events->Array.every(e => e->keysOfEvent->Array.includes(k)))
+    singleProducedKeys(s)->Array.filter(k =>
+      events->Array.every(e => e->singleKeysOfEvent->Array.includes(k))
+    )
   }
 
 /** The consumed arms a slice reads by its tags: every one but those it reads whole. */
@@ -399,7 +414,7 @@ let sameAssignment = (a: dict<string>, b: dict<string>): bool => {
 /**
 Rule 1 over a whole boundary.
 
-1. **Seeds.** A slice whose events carry a single key is partitioned by it, whatever
+1. **Seeds.** A slice whose events carry a single key once (not in a list) is partitioned by it, whatever
    it reads; an explicit `@partitionTag` naming a produced key is a seed too.
 2. **Subtraction.** Otherwise, `sharedProducedKeys − foreignConsumedKeys`: only a key
    every event the slice writes carries can be its partition. One key left
@@ -495,7 +510,7 @@ let resolvePartitions = (slices: array<sliceShape>): partitionResolution => {
     })
   let seedOf = (s: sliceShape) => {
     let produced = producedKeys(s)
-    switch (s.partitionHint, produced) {
+    switch (s.partitionHint, singleProducedKeys(s)) {
     | (Some(h), _) if produced->Array.includes(h) => Some(h)
     | (_, [single]) => Some(single)
     | _ => None

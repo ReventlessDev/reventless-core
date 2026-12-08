@@ -340,12 +340,21 @@ describe("DcbScopeInference:", () => {
     )
 
     testSync(
-      "seen alone, the same slice names the arms to change",
+      "seen alone, a slice with two keys names the arms to change",
       () =>
-        expect(DSI.partitionBlockers(cancelOrder))->toEqual([
-          ("orderId", ["OrderPlaced", "OrderShipped"]),
-          ("productId", ["OrderPlaced"]),
+        expect(DSI.partitionBlockers(shipOrder))->toEqual([
+          ("customerId", ["OrderPlaced"]),
+          ("orderId", ["OrderPlaced", "OrderCancelled"]),
         ]),
+    )
+
+    testSync(
+      "seen alone, a slice whose other ids are a list is partitioned by the id it carries once",
+      () => {
+        let d = DSI.infer([cancelOrder])
+        expect(d->partitionOf("CancelOrder"))->toEqual(Some("orderId"))
+        expect(DSI.partitionBlockers(cancelOrder))->toEqual([])
+      },
     )
 
     let recordDemand = slice(
