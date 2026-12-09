@@ -133,7 +133,7 @@ const copyrightYears = (() => {
 const config = {
   title: "Reventless",
   tagline: "Ship Value Fast",
-  favicon: "img/logo-icon-v16e-log-asym.svg",
+  favicon: "img/favicon-bricks.svg",
 
   // Geist is the brand wordmark font (rendered as real text in src/theme/Logo).
   headTags: [

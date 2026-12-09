@@ -18,13 +18,19 @@
   width: auto;
   display: block;
   flex-shrink: 0;
-  /* Drives the "R"/"less" wordmark (fill="currentColor"); "event" and the
-     bridge mark keep their own brand colours. */
+  /* Drives the "R"/"less" wordmark (fill="currentColor"); "event", the deck
+     and the cables keep their own colours, the bricks take theirs from these. */
   color: #1a1a2e;
+  --brick-decision: #eab308;
+  --brick-view: #16a34a;
+  --brick-automation: #7c3aed;
 }
 
 :global([data-theme='dark']) .lockup {
   color: #e8e8f0;
+  --brick-decision: #facc15;
+  --brick-view: #22c55e;
+  --brick-automation: #a78bfa;
 }
 
 /* Compact navbar band (see custom.css): the section links share the row with

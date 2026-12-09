@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
+import Head from '@docusaurus/Head';
 import Layout from '@theme/Layout';
 import HomepageFeatures from '@site/src/components/HomepageFeatures';
 
@@ -119,8 +120,13 @@ function ReadingPathsSection() {
 export default function Home() {
   return (
     <Layout
-      title="The spec-driven event platform"
       description="Reventless is a type-safe, event-sourced CQRS platform for serverless applications. Define your domain as a spec in ReScript and derive database schemas, GraphQL and MCP APIs, and AWS infrastructure — production-ready and AI-native.">
+      {/* The home page's title reads "Reventless: <tagline>" instead of the
+          other pages' "<page> | Reventless". */}
+      <Head>
+        <title>Reventless: The spec-driven event platform</title>
+        <meta property="og:title" content="Reventless: The spec-driven event platform" />
+      </Head>
       <HomepageHeader />
       <main>
         <HomepageFeatures />

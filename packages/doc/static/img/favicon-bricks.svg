@@ -1,0 +1,17 @@
+<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="Reventless">
+  <!-- Reventless favicon: four bricks. A purple brick for what happens by
+       itself over a yellow and a green brick for what is decided and what you
+       want to see, over an orange brick for what happens. Drawn on a 15 px
+       grid so every joint is one pixel and centred; lighter bricks on a dark
+       browser. -->
+  <style>
+    .d { fill: #EAB308 } .v { fill: #16A34A } .p { fill: #7C3AED }
+    @media (prefers-color-scheme: dark) {
+      .d { fill: #FACC15 } .v { fill: #22C55E } .p { fill: #A78BFA }
+    }
+  </style>
+  <rect class="p" x="4" y="1" width="7" height="4" rx="0.5"/>
+  <rect class="d" x="0" y="6" width="7" height="4" rx="0.5"/>
+  <rect class="v" x="8" y="6" width="7" height="4" rx="0.5"/>
+  <rect x="0" y="11" width="15" height="4" rx="0.5" fill="#f97316"/>
+</svg>

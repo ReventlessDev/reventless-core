@@ -1,10 +1,11 @@
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import Lockup from '@site/static/img/logo-lockup-v16e-log-asym.svg';
+import Lockup from '@site/static/img/logo-lockup-bricks.svg';
 import styles from './styles.module.css';
 
-// Custom Logo: the V16e horizontal lockup (icon + wordmark, no tagline).
+// Custom Logo: the header lockup, a bridge whose tower is laid in bricks, beside
+// the wordmark (no tagline).
 // The lockup is inlined as SVG (not an <img>) so the wordmark's <text> picks up
 // page-loaded fonts and the fading deck tail under the wordmark renders crisply.
 // A single themed SVG is used (the "R"/"less" wordmark is fill="currentColor")

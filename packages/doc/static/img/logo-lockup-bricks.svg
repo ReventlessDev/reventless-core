@@ -1,0 +1,28 @@
+<svg viewBox="0 0 140 30" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reventless">
+  <!-- The Reventless header lockup: a slim tower of bricks on a long orange
+       deck, slate cables, the deck running on under the wordmark. One themed
+       file: the "R"/"less" wordmark uses currentColor, the bricks use CSS
+       custom properties set by the navbar, so dark mode gets lighter bricks. -->
+  <defs>
+    <linearGradient id="rv-bricks-deck" x1="1.5" y1="0" x2="137" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f97316"/>
+      <stop offset="0.22" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#f97316" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- cables: two back-stays, three main-span stays -->
+  <path d="M8 6.719 L1.5 24.5 M7.094 11.656 L4.5 24.5 M13 6.719 L30 24.5 M13.906 11.656 L25 24.5 M13.625 16.594 L20.5 24.5" stroke="#94a3b8" stroke-width="0.5" stroke-linecap="round"/>
+  <!-- tower, bottom up: decision and view, automation, decision and view, automation -->
+  <rect x="6.719" y="19.562" width="3.5" height="4.375" rx="0.75" fill="#EAB308" style="fill: var(--brick-decision, #EAB308)"/>
+  <rect x="10.781" y="19.562" width="3.5" height="4.375" rx="0.75" fill="#16A34A" style="fill: var(--brick-view, #16A34A)"/>
+  <rect x="7.375" y="14.625" width="6.25" height="4.375" rx="0.75" fill="#7C3AED" style="fill: var(--brick-automation, #7C3AED)"/>
+  <rect x="7.094" y="9.688" width="3.125" height="4.375" rx="0.75" fill="#EAB308" style="fill: var(--brick-decision, #EAB308)"/>
+  <rect x="10.781" y="9.688" width="3.125" height="4.375" rx="0.75" fill="#16A34A" style="fill: var(--brick-view, #16A34A)"/>
+  <rect x="8" y="4.75" width="5" height="4.375" rx="0.75" fill="#7C3AED" style="fill: var(--brick-automation, #7C3AED)"/>
+  <!-- deck: the foundation of events, fading out under the wordmark -->
+  <rect x="1.5" y="24.5" width="135.5" height="3" rx="1.05" fill="url(#rv-bricks-deck)"/>
+
+  <text x="35" y="18.5" font-family="Geist, Inter, system-ui, sans-serif" font-size="20" letter-spacing="-0.4">
+    <tspan font-weight="600" fill="currentColor">R</tspan><tspan font-weight="700" fill="#f97316">event</tspan><tspan font-weight="600" fill="currentColor">less</tspan>
+  </text>
+</svg>
