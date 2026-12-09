@@ -76,8 +76,52 @@ let decodeEvent' = (json, idSchema, eventSchema) =>
     ->Reventless.Message.openEnvelope(eventSchema)
     ->parseJsonTolerant(toEventSchema'(idSchema, eventSchema))
   )
+
+/** A command envelope as its decision takes it, its `RequestOrigin.sentAt` field filled with
+    the envelope's `meta.time` where nothing filled it. A mutation's command path stamps the
+    field as it takes the command; a command a translation or an automation sends never passes
+    that way, and the moment it was sent is the one its meta was made at. A value already there
+    is kept. Anything not shaped as an envelope is returned as it is. */
+let withSentAt = (json: JSON.t, ~commandSchema: S.t<'command>): JSON.t =>
+  switch json {
+  | Object(envelope) =>
+    switch (
+      envelope->Dict.get("command"),
+      envelope
+      ->Dict.get("meta")
+      ->Option.flatMap(JSON.Decode.object)
+      ->Option.flatMap(m => m->Dict.get("time")),
+    ) {
+    | (Some(Object(command)), Some(String(time))) =>
+      let missing = Reventless.RequestOrigin.variantFields(
+        commandSchema->S.castToUnknown,
+        ~variant=switch command->Dict.get("TAG") {
+        | Some(String(tag)) => tag
+        | _ => ""
+        },
+      )->Array.filterMap(((field, fact)) =>
+        fact == Reventless.RequestOrigin.SentAt && command->Dict.get(field)->Option.isNone
+          ? Some(field)
+          : None
+      )
+      switch missing {
+      | [] => json
+      | fields =>
+        let filled = command->Dict.copy
+        fields->Array.forEach(field => filled->Dict.set(field, JSON.String(time)))
+        let out = envelope->Dict.copy
+        out->Dict.set("command", Object(filled))
+        Object(out)
+      }
+    | _ => json
+    }
+  | _ => json
+  }
+
 let decodeCommand' = (json, idSchema, commandSchema) =>
-  json->parseJsonTolerant(toCommandSchema'(idSchema, commandSchema))
+  json
+  ->withSentAt(~commandSchema)
+  ->parseJsonTolerant(toCommandSchema'(idSchema, commandSchema))
 
 let encodeEvent' = (event', idSchema, eventSchema) =>
   event'->Reventless.Util_Sury.toJson(toEventSchema'(idSchema, eventSchema))

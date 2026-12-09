@@ -98,3 +98,69 @@ describe("a command that keeps when it was sent", () => {
     expect(mock.getEvents()->Array.map(e => e.meta.time == sent))->toEqual([false])
   })
 })
+
+// A command a translation or an automation sends never passes the mutation's command path,
+// which stamps the moment. A decision whose moment is required refused every such command; it
+// takes the moment its meta was made at, and keeps one that was given.
+module Required = {
+  @schema
+  type command =
+    | Start({
+        sessionId: string,
+        startedAt: @s.matches(Reventless.RequestOrigin.sentAt) Reventless.DateTime.t,
+      })
+}
+
+let envelope = (command: JSON.t) =>
+  JSON.Encode.object(
+    Dict.fromArray([
+      ("id", JSON.Encode.string("cmd-1")),
+      (
+        "meta",
+        JSON.Encode.object(
+          Dict.fromArray([
+            ("service", JSON.Encode.string("Start")),
+            ("time", JSON.Encode.string(sent)),
+            ("msgId", JSON.Encode.string("m-1")),
+            ("correlationId", JSON.Encode.string("m-1")),
+          ]),
+        ),
+      ),
+      ("command", command),
+    ]),
+  )
+
+let startedAt = (json: JSON.t) =>
+  switch json->Message.decodeCommand'(Reventless.Id.String.schema, Required.commandSchema) {
+  | {command: Start({startedAt})} => (startedAt: Reventless.DateTime.t :> string)
+  }
+
+describe("a command sent without its moment", () => {
+  testSync("takes the moment its meta was made at", () => {
+    expect(
+      envelope(
+        JSON.Encode.object(
+          Dict.fromArray([
+            ("TAG", JSON.Encode.string("Start")),
+            ("sessionId", JSON.Encode.string("s-1")),
+          ]),
+        ),
+      )->startedAt,
+    )->toEqual(sent)
+  })
+
+  testSync("keeps a moment it was given", () => {
+    let given = "2026-12-01T15:10:00.000Z"
+    expect(
+      envelope(
+        JSON.Encode.object(
+          Dict.fromArray([
+            ("TAG", JSON.Encode.string("Start")),
+            ("sessionId", JSON.Encode.string("s-1")),
+            ("startedAt", JSON.Encode.string(given)),
+          ]),
+        ),
+      )->startedAt,
+    )->toEqual(given)
+  })
+})

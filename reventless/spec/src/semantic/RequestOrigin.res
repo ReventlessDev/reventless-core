@@ -16,7 +16,9 @@ sale window) or writes words in the reader's language reads them too.
 - a request with nothing to give fills `unknown`, so a missing header never refuses
   a consent; a language with nothing to give is the app's first;
 - `sentAt` is the platform's clock when the command path takes the command, and the
-  command's events take the same instant as `meta.time`;
+  command's events take the same instant as `meta.time`; a command that never passes that
+  path (one a translation or an automation sends) takes, as it is decoded, the moment its
+  meta was made at, so a decision may require the field;
 - the field is optional for callers: the API's argument may be left out, and a form
   asks nothing for it;
 - an address or a browser is sensitive: kept out of log lines. Mark the event field

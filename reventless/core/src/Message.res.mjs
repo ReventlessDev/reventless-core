@@ -51,8 +51,47 @@ function decodeEvent$p(json, idSchema, eventSchema) {
   return Semantic$Reventless.readingRecorded(() => Message$Reventless.parseJsonTolerant(Message$Reventless.openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema)));
 }
 
+function withSentAt(json, commandSchema) {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) {
+    return json;
+  }
+  let match = json["command"];
+  let match$1 = Stdlib_Option.flatMap(Stdlib_Option.flatMap(json["meta"], Stdlib_JSON.Decode.object), m => m["time"]);
+  if (match === undefined) {
+    return json;
+  }
+  if (typeof match !== "object" || match === null || Array.isArray(match)) {
+    return json;
+  }
+  if (match$1 === undefined) {
+    return json;
+  }
+  if (typeof match$1 !== "string") {
+    return json;
+  }
+  let match$2 = match["TAG"];
+  let tmp;
+  tmp = typeof match$2 === "string" ? match$2 : "";
+  let missing = Stdlib_Array.filterMap(RequestOrigin$Reventless.variantFields(commandSchema, tmp), param => {
+    let field = param[0];
+    if (param[1] === "SentAt" && Stdlib_Option.isNone(match[field])) {
+      return field;
+    }
+  });
+  if (missing.length === 0) {
+    return json;
+  }
+  let filled = Object.assign({}, match);
+  missing.forEach(field => {
+    filled[field] = match$1;
+  });
+  let out = Object.assign({}, json);
+  out["command"] = filled;
+  return out;
+}
+
 function decodeCommand$p(json, idSchema, commandSchema) {
-  return Message$Reventless.parseJsonTolerant(json, toCommandSchema$p(idSchema, commandSchema));
+  return Message$Reventless.parseJsonTolerant(withSentAt(json, commandSchema), toCommandSchema$p(idSchema, commandSchema));
 }
 
 function encodeEvent$p(event$p, idSchema, eventSchema) {
@@ -498,6 +537,7 @@ export {
   toEventSchema$p,
   toCommandSchema$p,
   decodeEvent$p,
+  withSentAt,
   decodeCommand$p,
   encodeEvent$p,
   encodeCommand$p,
