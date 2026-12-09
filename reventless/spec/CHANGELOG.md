@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.231 (2026-12-09)
+
+### Bug Fixes
+
+* **core:** a command sent past the mutation takes its moment from its meta ([de00379](https://github.com/ReventlessDev/reventless-core/commit/de00379c97512516b3e910bd9064e86950e60640))
+
+
 # 3.0.0-alpha.230 (2026-12-08)
 
 ### Bug Fixes
