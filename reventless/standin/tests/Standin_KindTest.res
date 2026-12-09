@@ -132,6 +132,24 @@ describe("Standin.Kind:", () => {
     expect(kind.silence(~id="z", ~ticks=1)->Result.isError)->toBe(true)
   })
 
+  // A twin whose door took a beginning its app then refused goes on as if it had begun, with no
+  // way to end what was never recorded: reset, it is as it was made.
+  test("a twin reset is as it was made from its row", async () => {
+    let kind = ChargerStandin.kind
+    kind.setRates(Standin.Kind.exact)
+    let _ = kind.sync(~seed=1, [])
+    let _ = kind.sync(~seed=1, rows(["a"]))
+    let made = kind.twins()
+    let to = async (~kind as _, ~id as _, _) => Ok()
+    let fields = Dict.fromArray([("energyWh", JSON.Encode.float(5.))])
+    let _ = await kind.byHand(~id="a", ~message="reading", ~fields, ~now=at, to)
+    let _ = kind.silence(~id="a", ~ticks=3)
+    expect(kind.twins() == made)->toBe(false)
+    expect(kind.reset(~id="a"))->toEqual(Ok())
+    expect(kind.twins())->toEqual(made)
+    expect(kind.reset(~id="z")->Result.isError)->toBe(true)
+  })
+
   test("a drifting twin writes its own time, off by whole seconds", async () => {
     let kind = ChargerStandin.kind
     kind.setRates({...Standin.Kind.exact, drift: 1.})

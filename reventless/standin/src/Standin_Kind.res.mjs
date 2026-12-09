@@ -849,6 +849,27 @@ function erase(name, view, init, timers, messages, told, occasions, describe) {
         };
       }
     },
+    reset: id => {
+      let twin = twins[id];
+      if (twin !== undefined) {
+        twin.random = randomFor(seeded.contents, name, id);
+        twin.state = init(id, twin.row, twin.random);
+        twin.silentFor = 0;
+        twin.silenceOnPurpose = false;
+        twin.kept = [];
+        twin.held = [];
+        Object.keys(twin.phases).forEach(name => Stdlib_Dict.$$delete(twin.phases, name));
+        return {
+          TAG: "Ok",
+          _0: undefined
+        };
+      } else {
+        return {
+          TAG: "Error",
+          _0: name + ` has no instance ` + id
+        };
+      }
+    },
     twins: () => sorted().map(param => {
       let twin = param[1];
       let fields = [

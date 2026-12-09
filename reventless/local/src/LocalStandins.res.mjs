@@ -383,6 +383,35 @@ async function sendByHand(r, d) {
   }
 }
 
+function resetTwin(r, d) {
+  let match = field(d, "kind");
+  let match$1 = field(d, "id");
+  if (match === undefined) {
+    return [
+      400,
+      errorJson("give kind and id")
+    ];
+  }
+  if (match$1 === undefined) {
+    return [
+      400,
+      errorJson("give kind and id")
+    ];
+  }
+  let why = Standin_Runtime$ReventlessStandin.reset(r, match, match$1);
+  if (why.TAG === "Ok") {
+    return [
+      200,
+      stateJson(r)
+    ];
+  } else {
+    return [
+      404,
+      errorJson(why._0)
+    ];
+  }
+}
+
 function switchKind(r, d) {
   let match = field(d, "kind");
   let match$1 = Stdlib_Option.flatMap(d["on"], Stdlib_JSON.Decode.bool);
@@ -696,6 +725,13 @@ async function route(method, path, body) {
             exit$1 = 2;
           }
           break;
+        case "/reset" :
+          if (parsed !== undefined) {
+            tmp = resetTwin(r, parsed);
+          } else {
+            exit$1 = 2;
+          }
+          break;
         case "/send" :
           if (parsed !== undefined) {
             tmp = await sendByHand(r, parsed);
@@ -776,6 +812,7 @@ function registerTools() {
     stateJson(r)
   ]);
   tool("local_standin_send", "Sends one of a kind's messages for one instance now, through the door the real thing uses, and says what the door answered.", `{"kind": {"type": "string"}, "id": {"type": "string"}, "message": {"type": "string"}, "fields": {"type": "object"}}`, `["kind", "id", "message"]`, sendByHand);
+  tool("local_standin_reset", "Makes one instance again from its row, as if it were new: what it remembered (a session the app never recorded, which its timers go on reading) is forgotten, its silence and held sends dropped, and it is idle in every occasion. Its meter starts again as a new instance's does.", `{"kind": {"type": "string"}, "id": {"type": "string"}}`, `["kind", "id"]`, resetTwin);
   tool("local_standin_switch", "Switches what a kind plays by itself on or off: with timer, that timer (such as a meter reading every minute); with occasions: true, its occasions (sessions begun and ended by themselves); with neither, all of it. By hand it still sends.", `{"kind": {"type": "string"}, "on": {"type": "boolean"}, "timer": {"type": "string"}, "occasions": {"type": "boolean"}}`, `["kind", "on"]`, switchKind);
   tool("local_standin_timer", "Sets how often one of a kind's timers runs, in simulated minutes. The kinds' timers are listed by local_standins.", `{"kind": {"type": "string"}, "timer": {"type": "string"}, "everyMinutes": {"type": "number"}}`, `["kind", "timer", "everyMinutes"]`, setTimer);
   tool("local_standin_misbehave", "Changes how a kind misbehaves: the chance (0 to 1) of silence, repeats, late sends and clock drift; with silenceInstance and ticks, silences that instance on purpose.", `{"kind": {"type": "string"}, "silence": {"type": "number"}, "silenceInstance": {"type": "string"}, "repeats": {"type": "number"}, "late": {"type": "number"}, "drift": {"type": "number"}, "ticks": {"type": "number"}}`, `["kind"]`, misbehave);
@@ -821,6 +858,7 @@ export {
   field,
   number,
   sendByHand,
+  resetTwin,
   switchKind,
   setTimer,
   misbehave,

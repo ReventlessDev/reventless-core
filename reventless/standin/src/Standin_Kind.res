@@ -345,6 +345,10 @@ type t = {
   setRates: rates => unit,
   // Silences one twin for `ticks` of its timers, on purpose.
   silence: (~id: string, ~ticks: int) => result<unit, string>,
+  // Makes one twin again from its row, as if it were new: what it remembered (a session the app
+  // never recorded) forgotten, its silence and held sends dropped, idle in every occasion. Its
+  // meter starts again from what a new twin's does.
+  reset: (~id: string) => result<unit, string>,
   // Every twin: its state, whether it is silent (and if so on purpose), its clock's drift.
   twins: unit => array<(string, JSON.t)>,
   // Each twin's state as it is kept between runs, by id: a device keeps what it counted when it
@@ -423,7 +427,7 @@ type twin<'state> = {
   mutable state: 'state,
   // The row of the view that lists it, as last read: what groups it for waves.
   mutable row: JSON.t,
-  random: Seed.Random.t,
+  mutable random: Seed.Random.t,
   // Draws the misbehaviour, apart from `random`, so turning it up or down leaves
   // the values the kind draws unchanged.
   mischief: Seed.Random.t,
@@ -1087,6 +1091,21 @@ let erase = (
       | Some(twin) =>
         twin.silentFor = ticks
         twin.silenceOnPurpose = true
+        Ok()
+      },
+    reset: (~id) =>
+      switch twins->Dict.get(id) {
+      | None => Error(`${name} has no instance ${id}`)
+      | Some(twin) =>
+        // Seeded again as a twin made for its id is, so it draws what a new one would.
+        twin.random = randomFor(~seed=seeded.contents, ~kind=name, ~id)
+        twin.state = init(~id, ~row=twin.row, ~random=twin.random)
+        twin.silentFor = 0
+        twin.silenceOnPurpose = false
+        twin.kept = []
+        twin.held = []
+        // Idle in every occasion, each waiting again as a twin just made does.
+        twin.phases->Dict.keysToArray->Array.forEach(name => twin.phases->Dict.delete(name))
         Ok()
       },
     twins: () =>

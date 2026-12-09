@@ -277,6 +277,17 @@ let sendByHand = async (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
   | _ => (400, errorJson("give kind, id and message"))
   }
 
+/** Makes one twin again from its row, as if it were new: `{kind, id}`. */
+let resetTwin = (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
+  switch (field(d, "kind"), field(d, "id")) {
+  | (Some(kind), Some(id)) =>
+    switch r->Standin.Runtime.reset(~kind, ~id) {
+    | Ok() => (200, stateJson(r))
+    | Error(why) => (404, errorJson(why))
+    }
+  | _ => (400, errorJson("give kind and id"))
+  }
+
 /** Switches what a kind plays by itself: with `timer`, that timer; with `occasions: true`, its
     occasions; else all of it. */
 let switchKind = (r: Standin.Runtime.t, d: dict<JSON.t>): (int, JSON.t) =>
@@ -433,6 +444,7 @@ let route = async (~method: string, ~path: string, ~body: string): option<(int, 
         | ("GET", "" | "/", _) => (200, stateJson(r))
         | ("POST", "/send", Some(d)) => await sendByHand(r, d)
         | ("POST", "/switch", Some(d)) => switchKind(r, d)
+        | ("POST", "/reset", Some(d)) => resetTwin(r, d)
         | ("POST", "/timer", Some(d)) => setTimer(r, d)
         | ("POST", "/misbehave", Some(d)) => misbehave(r, d)
         | ("POST", "/occasion", Some(d)) => setOccasion(r, d)
@@ -483,6 +495,13 @@ let registerTools = () => {
     ~properties=`{"kind": {"type": "string"}, "id": {"type": "string"}, "message": {"type": "string"}, "fields": {"type": "object"}}`,
     ~required=`["kind", "id", "message"]`,
     ~run=sendByHand,
+  )
+  tool(
+    ~name="local_standin_reset",
+    ~description="Makes one instance again from its row, as if it were new: what it remembered (a session the app never recorded, which its timers go on reading) is forgotten, its silence and held sends dropped, and it is idle in every occasion. Its meter starts again as a new instance's does.",
+    ~properties=`{"kind": {"type": "string"}, "id": {"type": "string"}}`,
+    ~required=`["kind", "id"]`,
+    ~run=async (r, d) => resetTwin(r, d),
   )
   tool(
     ~name="local_standin_switch",

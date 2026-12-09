@@ -562,6 +562,19 @@ let silence = (r: t, ~kind: string, ~id: string, ~ticks: int): result<unit, stri
   | Some(k) => k.silence(~id, ~ticks)
   }
 
+/** Makes one twin again from its row, as if it were new, and keeps that: the way out for a twin
+    whose state the app never took (a session its door accepted and its decision refused, read on
+    by its timers with no session to end). Its last send is forgotten with it. */
+let reset = (r: t, ~kind: string, ~id: string): result<unit, string> =>
+  switch r.kinds->Array.find(k => k.name == kind) {
+  | None => Error(`no kind ${kind}`)
+  | Some(k) =>
+    k.reset(~id)->Result.map(() => {
+      r.last->Dict.delete(twinKey(~kind, ~id))
+      save(r)
+    })
+  }
+
 /** Switches a kind's occasions on or off: whether they begin and end by themselves. By hand they
     still do, and its timers run as they are switched. Switched on, they play from the next minute. */
 let switchOccasions = (r: t, ~kind: string, ~on: bool): result<unit, string> =>

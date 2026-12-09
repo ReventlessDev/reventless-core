@@ -592,6 +592,21 @@ function silence(r, kind, id, ticks) {
   }
 }
 
+function reset(r, kind, id) {
+  let k = r.kinds.find(k => k.name === kind);
+  if (k !== undefined) {
+    return Stdlib_Result.map(k.reset(id), () => {
+      Stdlib_Dict.$$delete(r.last, twinKey(kind, id));
+      save(r);
+    });
+  } else {
+    return {
+      TAG: "Error",
+      _0: `no kind ` + kind
+    };
+  }
+}
+
 function switchOccasions(r, kind, on) {
   let match = r.kinds.find(k => k.name === kind);
   if (match !== undefined) {
@@ -741,6 +756,7 @@ export {
   wave,
   endAll,
   silence,
+  reset,
   switchOccasions,
   switchTimer,
   setTimer,
