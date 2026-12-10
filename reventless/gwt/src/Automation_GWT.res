@@ -28,6 +28,22 @@ module type SliceSpec = {
   let process: (string, todoItem, ~now: float) => option<(string, command)>
 }
 
+/** The view a slice works through, as a scenario builds its rows: its row, the key the
+    rows are kept by, and the events it reads. Declared inline so sury-ppx processes
+    `@schema` here. */
+module type ViewSpec = {
+  @schema
+  type state
+
+  module Id: Reventless.Id.T
+
+  @schema
+  type consumedEvent
+}
+
+/** The source of an event only a view reads (`viewEvent`): no mapping has it. */
+let viewSource = "view"
+
 module type T = {
   module Spec: SliceSpec
 
@@ -242,11 +258,18 @@ module FromSlice = (
     /** Each open item's targets sent a command so far, by item id: a later sweep sends
         them nothing, as the runtime does once they answer. */
     answered: array<(string, string)>,
+    /** The rows of the view the slice works through, as the scenario's events built them:
+        by the row's key, each encoded with the view's schema. Empty for a slice that works
+        through no view. */
+    view: dict<array<JSON.t>>,
   }
 
-  /** A view's rows as a sweep is handed them: encoded with the view's schema. */
-  let rowsOf = (schema: S.t<'row>, rows: array<'row>) =>
-    rows->Array.map(row => row->Message.encode(schema))
+  /** Folds one event into the view's rows where the view reads it (`View(V, P)`). */
+  type fold = (dict<array<JSON.t>>, sourced) => unit
+
+  /** The view the test builds from its events, once it includes `View(V, P)`: every sweep
+      and every later event is folded through it. */
+  let viewFold: ref<option<fold>> = ref(None)
 
   module type Rows = Reventless.AutomationSlice.WorksThrough
     with type item = Spec.todoItem
@@ -314,19 +337,6 @@ module FromSlice = (
     actual == expected
       ? Outcome.pass
       : Outcome.fail(TodoMismatch({expected: asPair(expected), actual: asPair(actual)}))
-  }
-
-  module Mapping = (M: Automation.Mapping) => {
-    let event = (e: M.sourceEvent, ~sourceId="", ~recordedAt=?) => {
-      sourceName: M.sourceName,
-      sourceId,
-      payload: e->Message.encode(M.sourceEventSchema),
-      recordedAt,
-    }
-    let givenEvent = (e: M.sourceEvent) => e
-    let whenCollect = (e, ~sourceId="", ~context=testContext, ~recordedAt=?) =>
-      M.collect(e, ~sourceId, context->withRecordedAt(recordedAt))
-    let whenResolve = M.resolve
   }
 
   // Unit: process and abandonment
@@ -406,15 +416,13 @@ module FromSlice = (
     rows->AutomationSlice_Schedules.declare(Spec.schedule, ~now)
     rows
   }
-  /** Applies routed events as the runtime's to-do list does: the first writer of
-      an id wins, and a resolve completes only a row that already exists. */
-  let sweep = (
+  /** Adds routed events to the to-do list as the runtime does: the first writer of an
+      id wins, and a resolve completes only a row that already exists. */
+  let collectInto = (
+    todos: array<(string, Spec.todoItem)>,
     routed: array<AutomationSlice_Route.routed<Spec.todoItem>>,
-    ~now,
-    ~schedules=declaredRows(~now),
-    ~viewRows=[],
   ) => {
-    let rows: array<(string, Spec.todoItem, ref<bool>)> = []
+    let rows = todos->Array.map(((id, item)) => (id, item, ref(false)))
     routed->Array.forEach(r => {
       r.collected->Array.forEach(((id, item)) =>
         if !(rows->Array.some(((seen, _, _)) => seen == id)) {
@@ -430,13 +438,27 @@ module FromSlice = (
         )
       )
     })
-    let todos = rows->Array.filterMap(((id, item, done)) => done.contents ? None : Some((id, item)))
-    let (commands, answered) = sweepTodos(todos, ~now, ~rows=viewRows, ~answered=[])
-    {todos, commands, schedules, answered}
+    rows->Array.filterMap(((id, item, done)) => done.contents ? None : Some((id, item)))
   }
-  /** The events, then a sweep at `now`. An automation that works through a view is
-      handed the `~rows` given, not a projection of the events. */
-  let whenSweep = (events, ~context=testContext, ~now=?, ~rows=[]) => {
+  /** The rows a sweep is handed: every row the view holds, in the order they came. */
+  let rowsIn = (view: dict<array<JSON.t>>) => view->Dict.valuesToArray->Array.flat
+  let sweep = (
+    routed: array<AutomationSlice_Route.routed<Spec.todoItem>>,
+    ~now,
+    ~schedules=declaredRows(~now),
+    ~view=Dict.make(),
+  ) => {
+    let todos = collectInto([], routed)
+    let (commands, answered) = sweepTodos(todos, ~now, ~rows=rowsIn(view), ~answered=[])
+    {todos, commands, schedules, answered, view}
+  }
+  /** The view's rows after `events`, each folded in the order given. */
+  let foldView = (view: dict<array<JSON.t>>, events: array<sourced>) => {
+    let view = view->Dict.copy
+    viewFold.contents->Option.forEach(fold => events->Array.forEach(e => fold(view, e)))
+    view
+  }
+  let sweepWith = (events, ~context, ~now) => {
     let now = switch (now, latestRecorded(events)) {
     | (Some(now), _) | (None, Some(now)) => now
     | (None, None) => clockNow()
@@ -444,14 +466,43 @@ module FromSlice = (
     let routedEvents = routeEach(events, context)
     let schedules = declaredRows(~now)
     schedules->foldSchedules(routedEvents, ~now)
-    sweep(routedEvents->Array.flatMap(((_, routed)) => routed), ~now, ~schedules, ~viewRows=rows)
+    sweep(
+      routedEvents->Array.flatMap(((_, routed)) => routed),
+      ~now,
+      ~schedules,
+      ~view=foldView(Dict.make(), events),
+    )
   }
-  /** A later sweep at `now`: the items still open send to the targets they have not
-      sent to, and `commands` holds this sweep's alone. */
-  let andThenSweep = (scenario, ~now, ~rows=[]) => {
+  let laterSweepWith = (scenario, ~now) => {
     let todos = scenario.todos->Array.filter(((_, item)) => isOpen(item, ~now))
-    let (commands, answered) = sweepTodos(todos, ~now, ~rows, ~answered=scenario.answered)
+    let (commands, answered) = sweepTodos(
+      todos,
+      ~now,
+      ~rows=rowsIn(scenario.view),
+      ~answered=scenario.answered,
+    )
     {...scenario, todos, commands, answered}
+  }
+  /** A slice that works through a view is swept with the rows its events build, which
+      only a test that includes `View(V, P)` knows how to. */
+  let needsView = () =>
+    switch (Automation.worksThrough, viewFold.contents) {
+    | (Some(_), None) =>
+      JsError.throwWithMessage(
+        `${Spec.name} works through a view: include View(<View>, <View>_Projection) in its test, so the given events build the rows a sweep is handed.`,
+      )
+    | _ => ()
+    }
+  /** The events, then a sweep at `now`. */
+  let whenSweep = (events, ~context=testContext, ~now=?) => {
+    needsView()
+    sweepWith(events, ~context, ~now)
+  }
+  /** A later sweep at `now`: the items still open send to the targets they have not sent
+      to, with the rows the events so far built, and `commands` holds this sweep's alone. */
+  let andThenSweep = (scenario, ~now) => {
+    needsView()
+    laterSweepWith(scenario, ~now)
   }
   /** A tick from one of the slice's schedules, as the `Clock` source delivers it:
       `key` defaults to the declared schedule's. */
@@ -463,8 +514,10 @@ module FromSlice = (
   }
   /** The given events, then a tick at `at`, swept at `at`: what the slice does when its
       schedule comes due. A tick delivered twice makes one item. */
-  let whenTick = (events, ~key=?, ~at, ~context=testContext, ~rows=[]) =>
-    whenSweep(events->Array.concat([tick(~key?, at)]), ~context, ~now=at, ~rows)
+  let whenTick = (events, ~key=?, ~at, ~context=testContext) => {
+    needsView()
+    sweepWith(events->Array.concat([tick(~key?, at)]), ~context, ~now=Some(at))
+  }
   let thenCommands = (scenario, expected) =>
     scenario.commands == expected
       ? Outcome.pass
@@ -474,16 +527,17 @@ module FromSlice = (
             actual: scenario.commands->Array.map(encPair),
           }),
         )
-  let andThenEvents = (scenario, events, ~context=testContext) => {
+  /** Events after the act, applied as they come: they open and resolve items, change the
+      schedules and build the view's rows further, for the next sweep or expectation. */
+  let andThenEvents = (scenario, events: array<sourced>, ~context=testContext) => {
     let routedEvents = routeEach(events, context)
-    let resolved =
-      routedEvents->Array.flatMap(((_, routed)) => routed)->Array.filterMap(r => r.resolved)
     let schedules = scenario.schedules->Dict.copy
     schedules->foldSchedules(routedEvents, ~now=latestRecorded(events)->Option.getOr(clockNow()))
     {
       ...scenario,
-      todos: scenario.todos->Array.filter(((id, _)) => !(resolved->Array.includes(id))),
+      todos: scenario.todos->collectInto(routedEvents->Array.flatMap(((_, routed)) => routed)),
       schedules,
+      view: foldView(scenario.view, events),
     }
   }
   /** The slice's schedules after the scenario, by key: the declared time unless an
@@ -508,4 +562,128 @@ module FromSlice = (
     actual == expected ? Outcome.pass : Outcome.fail(QueryRowsMismatch({expected, actual}))
   }
   let thenScenarioTodos = (scenario, expected) => thenTodos(scenario.todos, expected)
+
+  /** The events of the log a test includes, typed: `include Mapping(FromCatalogDcb)` gives
+      `givenEvents([SaleAnnounced({…})])`. `event` builds one by hand, for a test that gives
+      the events of several sources in one list. */
+  module Mapping = (M: Automation.Mapping) => {
+    let event = (e: M.sourceEvent, ~sourceId="", ~recordedAt=?) => {
+      sourceName: M.sourceName,
+      sourceId,
+      payload: e->Message.encode(M.sourceEventSchema),
+      recordedAt,
+    }
+    let givenEvent = (e: M.sourceEvent) => e
+    let whenCollect = (e, ~sourceId="", ~context=testContext, ~recordedAt=?) =>
+      M.collect(e, ~sourceId, context->withRecordedAt(recordedAt))
+    let whenResolve = M.resolve
+    /** The events before the act. */
+    let givenEvents = (es: array<M.sourceEvent>) => es->Array.map(e => event(e))
+    /** The events before the act, each recorded at its own time. */
+    let givenEventsAt = (es: array<(M.sourceEvent, float)>) =>
+      es->Array.map(((e, recordedAt)) => event(e, ~recordedAt))
+    /** Events after the act: they open and resolve items and build the view further. */
+    let andThenEvents = (scenario, es: array<M.sourceEvent>, ~context=testContext) =>
+      andThenEvents(scenario, es->Array.map(e => event(e)), ~context)
+  }
+
+  /** The view a slice works through, built from the scenario's events by the view's own
+      projection, as the runtime builds it from the log: `include View(Products,
+      Products_Projection)`. Every event the scenario gives that the view reads is
+      projected, whether or not a mapping takes it too; `givenViewEvents` gives those only
+      the view reads. Each sweep hands `processRows` the rows the projection holds. */
+  module View = (
+    V: ViewSpec,
+    P: {
+      let project: Reventless.StateViewSlice.consumed<V.consumedEvent> => array<
+        Reventless.Projection.action<V.Id.t, V.state>,
+      >
+    },
+  ) => {
+    let viewEvent = (e: V.consumedEvent, ~recordedAt=?) => {
+      sourceName: viewSource,
+      sourceId: "",
+      payload: e->Message.encode(V.consumedEventSchema),
+      recordedAt,
+    }
+
+    let decoder = Reventless.DcbDecode.makeDecoder(V.consumedEventSchema)
+    let key = V.Id.toString
+    let decoded = (rows: dict<array<JSON.t>>, id) =>
+      rows->Dict.get(key(id))->Option.getOr([])->Array.map(j => j->Message.decode(V.stateSchema))
+    let put = (rows: dict<array<JSON.t>>, id, states: array<V.state>) =>
+      switch states {
+      | [] => rows->Dict.delete(key(id))
+      | states => rows->Dict.set(key(id), states->Array.map(s => s->Message.encode(V.stateSchema)))
+      }
+    /** One action on the rows, as the runtime's store takes it: a key holds one row,
+        or several where the view keeps sub-rows. */
+    let apply = (rows, action: Reventless.Projection.action<V.Id.t, V.state>) =>
+      switch action {
+      | Create(id, state) | Set(id, state) => rows->put(id, [state])
+      | CreateMany(created) => created->Array.forEach(((id, state)) => rows->put(id, [state]))
+      | SetMany(ids, f) => ids->Array.forEach(id => rows->put(id, [f(id)]))
+      | Update(id, f) => rows->put(id, rows->decoded(id)->Array.map(f))
+      | UpdateMany(ids, f) =>
+        ids->Array.forEach(id => rows->put(id, rows->decoded(id)->Array.map(s => f(id, s))))
+      | UpdateWithDefault(id, default, f) =>
+        rows->put(
+          id,
+          switch rows->decoded(id) {
+          | [] => [default]
+          | states => states->Array.map(f)
+          },
+        )
+      | UpdateManyWithDefault(ids, default, f) =>
+        ids->Array.forEach(id =>
+          rows->put(
+            id,
+            switch rows->decoded(id) {
+            | [] => [default(id)]
+            | states => states->Array.map(s => f(id, s))
+            },
+          )
+        )
+      | Delete(id) => rows->put(id, [])
+      | DeleteMany(ids) => ids->Array.forEach(id => rows->put(id, []))
+      | DeleteIf(id, p) => rows->put(id, rows->decoded(id)->Array.filter(s => !p(s)))
+      | DeleteManyIf(ids, p) =>
+        ids->Array.forEach(id => rows->put(id, rows->decoded(id)->Array.filter(s => !p(id, s))))
+      | CreateMultiState(id, states) => rows->put(id, rows->decoded(id)->Array.concat(states))
+      | UpdateMultiState(id, f) => rows->put(id, rows->decoded(id)->f)
+      | UpdateManyMultiStates(ids, f) =>
+        ids->Array.forEach(id => rows->put(id, f(id, rows->decoded(id))))
+      | Ignore => ()
+      }
+    /** Projects `e` into the rows when the view reads it, at the time it was recorded. */
+    let fold: fold = (rows, e) => {
+      let (eventType, data) = e.payload->Message.splitMessage
+      decoder.decode(~eventType, ~data)->Option.forEach(event => {
+        let time =
+          e.recordedAt->Option.mapOr(TestFixtures.meta.time, ms =>
+            ms->Date.fromTime->Date.toISOString
+          )
+        {
+          Reventless.StateViewSlice.event,
+          meta: {...TestFixtures.meta, time},
+          recordedAt: time,
+        }
+        ->P.project
+        ->Array.forEach(action =>
+          rows->apply(action->ReventlessCore.Projection.rewriteTrail(~at=time, V.stateSchema))
+        )
+      })
+    }
+    viewFold := Some(fold)
+
+    /** The events only the view reads, after the given events of the log. */
+    let givenViewEvents = (given: array<sourced>, es: array<V.consumedEvent>) =>
+      given->Array.concat(es->Array.map(e => viewEvent(e)))
+    /** The events only the view reads, each recorded at its own time. */
+    let givenViewEventsAt = (given: array<sourced>, es: array<(V.consumedEvent, float)>) =>
+      given->Array.concat(es->Array.map(((e, recordedAt)) => viewEvent(e, ~recordedAt)))
+    /** Events only the view reads, after the act: they build its rows further. */
+    let andThenViewEvents = (scenario, es: array<V.consumedEvent>, ~context=testContext) =>
+      andThenEvents(scenario, es->Array.map(e => viewEvent(e)), ~context)
+  }
 }

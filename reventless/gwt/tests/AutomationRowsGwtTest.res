@@ -1,6 +1,6 @@
-// An automation that works through a view's rows, tested with fixed rows: while a sale
-// lasts, every open basket in its category gets the sale's price. A scenario gives the
-// view's rows at a sweep; it does not project them.
+// An automation that works through a view's rows: while a sale lasts, every open basket in
+// its category gets the sale's price. A scenario gives the events, and the view's own
+// projection builds the rows a sweep is handed.
 
 module PriceBaskets = {
   let name = "PriceBaskets"
@@ -20,6 +20,30 @@ module PriceBaskets = {
 module OpenBaskets = {
   @schema
   type state = {basketId: string, categoryId: string, checkedOut: bool}
+
+  module Id = Reventless.Id.StringPure
+
+  @schema
+  type consumedEvent =
+    | BasketOpened({basketId: string, categoryId: string})
+    | BasketCheckedOut({basketId: string})
+    | BasketAbandoned({basketId: string})
+}
+
+module OpenBaskets_Projection = {
+  let project = ({event}: Reventless.StateViewSlice.consumed<OpenBaskets.consumedEvent>) =>
+    switch event {
+    | BasketOpened({basketId, categoryId}) => [
+        Reventless.Projection.Set(
+          basketId,
+          ({basketId, categoryId, checkedOut: false}: OpenBaskets.state),
+        ),
+      ]
+    | BasketCheckedOut({basketId}) => [
+        Update(basketId, (row: OpenBaskets.state) => {...row, checkedOut: true}),
+      ]
+    | BasketAbandoned({basketId}) => [Delete(basketId)]
+    }
 }
 
 let hour = 60. *. 60. *. 1000.
@@ -33,8 +57,12 @@ module PriceBaskets_Automation = {
   module Sales = {
     module Id = Reventless.Id.String
     let name = "Sales"
+    // A basket opened is on the same log: the mapping takes it and makes no item, and the
+    // view reads it too.
     @schema
-    type event = SaleAnnounced({saleId: string, categoryId: string, starts: float, ends: float})
+    type event =
+      | SaleAnnounced({saleId: string, categoryId: string, starts: float, ends: float})
+      | BasketOpened({basketId: string, categoryId: string})
   }
 
   module FromSales = Reventless.AutomationSlice.Mapping.Make(
@@ -46,6 +74,7 @@ module PriceBaskets_Automation = {
         | Sales.SaleAnnounced({saleId, categoryId, starts, ends}) => [
             (saleId, ({saleId, categoryId, starts, ends}: PriceBaskets.todoItem)),
           ]
+        | BasketOpened(_) => []
         }
       let resolve = _ => None
       let reschedule = _ => []
@@ -87,48 +116,99 @@ module PriceBaskets_Automation = {
 open PriceBaskets
 open PriceBaskets_Automation
 include Automation_GWT.FromSlice(PriceBaskets, PriceBaskets_Automation)
-module S = Mapping(FromSales)
+include Mapping(FromSales)
+include View(OpenBaskets, OpenBaskets_Projection)
+// The same slice tested without its view: its sweep says what is missing.
+module WithoutView = Automation_GWT.FromSlice(PriceBaskets, PriceBaskets_Automation)
 
-let sale = S.event(
-  SaleAnnounced({saleId: "s1", categoryId: "shoes", starts: t0, ends: t0 +. 2. *. hour}),
-)
-let baskets = rows =>
-  rowsOf(
-    OpenBaskets.stateSchema,
-    rows->Array.map(((basketId, categoryId, checkedOut)): OpenBaskets.state => {
-      basketId,
-      categoryId,
-      checkedOut,
-    }),
-  )
+let sale: Sales.event = SaleAnnounced({
+  saleId: "s1",
+  categoryId: "shoes",
+  starts: t0,
+  ends: t0 +. 2. *. hour,
+})
+let opened = (basketId, categoryId): OpenBaskets.consumedEvent => BasketOpened({
+  basketId,
+  categoryId,
+})
 
 describe("an automation that works through a view's rows", () => {
   test("each open basket in the sale's category gets the sale's price", () =>
     givenEvents([sale])
-    ->whenSweep(
-      ~now=t0,
-      ~rows=baskets([("b1", "shoes", false), ("b2", "hats", false), ("b3", "shoes", true)]),
-    )
+    ->givenViewEvents([
+      opened("b1", "shoes"),
+      opened("b2", "hats"),
+      opened("b3", "shoes"),
+      BasketCheckedOut({basketId: "b3"}),
+    ])
+    ->whenSweep(~now=t0)
+    ->thenCommands([("b1", ApplySalePrice({saleId: "s1", basketId: "b1"}))])
+  )
+
+  test("a basket the view no longer holds is not sent anything", () =>
+    givenEvents([sale])
+    ->givenViewEvents([
+      opened("b1", "shoes"),
+      opened("b2", "shoes"),
+      BasketAbandoned({basketId: "b1"}),
+    ])
+    ->whenSweep(~now=t0)
+    ->thenCommands([("b2", ApplySalePrice({saleId: "s1", basketId: "b2"}))])
+  )
+
+  test("an event the log's mapping takes builds the view too, given once", () =>
+    givenEvents([BasketOpened({basketId: "b1", categoryId: "shoes"}), sale])
+    ->whenSweep(~now=t0)
+    ->thenCommands([("b1", ApplySalePrice({saleId: "s1", basketId: "b1"}))])
+  )
+
+  test("a view's event at its own time", () =>
+    givenEvents([sale])
+    ->givenViewEventsAt([(opened("b1", "shoes"), t0 -. hour)])
+    ->whenSweep(~now=t0)
     ->thenCommands([("b1", ApplySalePrice({saleId: "s1", basketId: "b1"}))])
   )
 
   test("before the sale starts: no command", () =>
     givenEvents([sale])
-    ->whenSweep(~now=t0 -. hour, ~rows=baskets([("b1", "shoes", false)]))
+    ->givenViewEvents([opened("b1", "shoes")])
+    ->whenSweep(~now=t0 -. hour)
     ->thenCommands([])
   )
 
-  test("a later sweep sends only to baskets that came into the view", () =>
+  test("a later sweep sends only to baskets opened since", () =>
     givenEvents([sale])
-    ->whenSweep(~now=t0, ~rows=baskets([("b1", "shoes", false)]))
-    ->andThenSweep(~now=t0 +. hour, ~rows=baskets([("b1", "shoes", false), ("b4", "shoes", false)]))
+    ->givenViewEvents([opened("b1", "shoes")])
+    ->whenSweep(~now=t0)
+    ->andThenViewEvents([opened("b4", "shoes")])
+    ->andThenSweep(~now=t0 +. hour)
     ->thenCommands([("b4", ApplySalePrice({saleId: "s1", basketId: "b4"}))])
+  )
+
+  test("a sale announced after the first sweep is swept at the next", () =>
+    givenEvents([])
+    ->givenViewEvents([opened("b1", "shoes")])
+    ->whenSweep(~now=t0)
+    ->andThenEvents([sale])
+    ->andThenSweep(~now=t0 +. hour)
+    ->thenCommands([("b1", ApplySalePrice({saleId: "s1", basketId: "b1"}))])
   )
 
   test("once the sale has ended: no command", () =>
     givenEvents([sale])
-    ->whenSweep(~now=t0, ~rows=[])
-    ->andThenSweep(~now=t0 +. 2. *. hour, ~rows=baskets([("b5", "shoes", false)]))
+    ->whenSweep(~now=t0)
+    ->andThenViewEvents([opened("b5", "shoes")])
+    ->andThenSweep(~now=t0 +. 2. *. hour)
     ->thenCommands([])
+  )
+
+  test("a scenario that does not include the view says to", () =>
+    switch WithoutView.givenEvents([])->WithoutView.whenSweep(~now=t0) {
+    | exception JsExn(e) =>
+      e->JsExn.message->Option.getOr("")->String.includes("include View(")
+        ? Outcome.pass
+        : Outcome.fail(Throw({error: e->JsExn.message->Option.getOr(""), stack: ""}))
+    | _ => Outcome.fail(Throw({error: "the sweep ran without the view", stack: ""}))
+    }
   )
 })

@@ -848,7 +848,21 @@ let () =
                       [| ("o1", ShipOrder { orderId = "o1" }) |])
                    [| Dcb.event (OrderShipped { orderId = "o1" }) |])
                 [||]);
-          test "sweep issues nothing" (fun () -> thenCommands (whenSweep (givenEvents [||])) [||]))]
+          test "sweep issues nothing" (fun () -> thenCommands (whenSweep (givenEvents [||])) [||]);
+          test "tick over the view" (fun () ->
+              thenCommands
+                (andThenSweep
+                   (andThenEvents
+                      (andThenViewEvents
+                         (whenTick
+                            (givenViewEvents
+                               (givenEvents [| SaleAnnounced { saleId = "s1" } |])
+                               [| ProductAdded { productId = "p1" } |])
+                            ~at:(Date.getTime (Date.fromString "2026-12-01T16:00:00Z")))
+                         [| ProductAdded { productId = "p2" } |])
+                      [| SaleEnded { saleId = "s1" } |])
+                   ~now:(Reventless.DateTime.millis "2026-12-01T16:21:00Z"))
+                [||]))]
   in
   let aj = scenarios_of "tests/Order/Automation/AutoShipOrder_GWT.res" auto_body in
   (match Yojson.Safe.Util.member "componentKind" aj with
@@ -881,13 +895,20 @@ let () =
   sequal aj "exhausted" "then" "thenNoCommand" "[{\"kind\":\"NoCommand\",\"element\":\"\",\"values\":[]}]";
   smust aj "sweep" "given" "event(e) is unwrapped" "{\"kind\":\"Event\",\"element\":\"OrderPlaced\"";
   smust aj "sweep" "given" "…qualified or not" "{\"kind\":\"Event\",\"element\":\"OrderShipped\"";
-  sequal aj "sweep" "when" "whenSweep" "[{\"kind\":\"Sweep\",\"element\":\"\",\"values\":[]}]";
   smust aj "sweep" "then" "thenCommands: the pair's command" "{\"kind\":\"Command\",\"element\":\"ShipOrder\"";
   smust aj "sweep" "then" "thenScenarioTodos([]) is noTodo" "{\"kind\":\"NoTodo\"";
   smust aj "sweep" "steps" "…and is a step of its own"
     "{\"group\":\"when\",\"verb\":\"andThenEvents\",\"kind\":\"Event\",\"element\":\"OrderShipped\"";
   sequal aj "sweep issues nothing" "then" "thenCommands([]) is noCommand"
     "[{\"kind\":\"NoCommand\",\"element\":\"\",\"values\":[]}]";
+  sequal aj "sweep" "when" "andThenEvents after the sweep is part of its act"
+    "[{\"kind\":\"Sweep\",\"element\":\"\",\"values\":[]},{\"kind\":\"Event\",\"element\":\"OrderShipped\",\"values\":[[\"orderId\",{\"kind\":\"string\",\"value\":\"o1\"}]]}]";
+  smust aj "sweep" "then" "…and a then before it stays a then" "{\"kind\":\"Command\",\"element\":\"ShipOrder\"";
+  sequal aj "tick over the view" "given" "givenEvents then givenViewEvents: both, the view's marked"
+    "[{\"kind\":\"Event\",\"element\":\"SaleAnnounced\",\"values\":[[\"saleId\",{\"kind\":\"string\",\"value\":\"s1\"}]]},{\"kind\":\"Event\",\"element\":\"ProductAdded\",\"values\":[[\"productId\",{\"kind\":\"string\",\"value\":\"p1\"}]],\"view\":true}]";
+  sequal aj "tick over the view" "when" "a tick, the events after it, then a later sweep: one act"
+    "[{\"kind\":\"Sweep\",\"element\":\"\",\"values\":[[\"at\",{\"kind\":\"string\",\"value\":\"2026-12-01T16:00:00Z\"}]]},{\"kind\":\"Event\",\"element\":\"ProductAdded\",\"values\":[[\"productId\",{\"kind\":\"string\",\"value\":\"p2\"}]],\"view\":true},{\"kind\":\"Event\",\"element\":\"SaleEnded\",\"values\":[[\"saleId\",{\"kind\":\"string\",\"value\":\"s1\"}]]},{\"kind\":\"Sweep\",\"element\":\"\",\"values\":[[\"at\",{\"kind\":\"string\",\"value\":\"2026-12-01T16:21:00Z\"}]]}]";
+  smust aj "tick over the view" "then" "the outcome after the later sweep" "{\"kind\":\"NoCommand\"";
 
   let outbound_body : structure =
     [%str

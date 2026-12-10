@@ -5328,7 +5328,9 @@ module Verbs = {
   let whenResolve = () => ()
   let whenProcess = () => ()
   let whenExhausted = ((), ~lastError as _: string="") => ()
-  let whenSweep = ((), ~context as _: unit=()) => ()
+  let whenSweep = ((), ~context as _: unit=(), ~now as _: float=0.) => ()
+  let whenTick = ((), ~at as _: float) => ()
+  let andThenSweep = ((), ~now as _: float) => ()
   let whenTranslated = () => ()
   let whenTranslateMocked = ((), _: 'm) => ()
   let whenTranslateRetrying = ((), ~maxRetries as _: int=3, _: 'm) => ()
@@ -5341,6 +5343,9 @@ module Verbs = {
   let thenCommands = ((), _: array<'c>) => ()
   let thenNoCommand = () => ()
   let andThenEvents = ((), _: array<'e>) => ()
+  let andThenViewEvents = ((), _: array<'e>) => ()
+  let givenViewEvents = ((), _: array<'e>) => ()
+  let givenViewEventsAt = ((), _: array<('e, float)>) => ()
   let thenSent = ((), _: array<'s>) => ()
   let thenNothingSent = () => ()
   let thenTodoStatus = ((), _: string, _: [#Completed | #Failed | #Abandoned | #Pending]) => ()
@@ -5423,6 +5428,16 @@ describe("AutoShip", () => {
     ->thenCommands([("o1", ShipOrder({orderId: "o1"}))])
     ->andThenEvents([Dcb.event(OrderShipped({orderId: "o1"}))])
     ->thenScenarioTodos([])
+  )
+  test("sweep over the view", () =>
+    givenEvents([Dcb.event(OrderPlaced({orderId: "o1"}))])
+    ->givenViewEvents([OrderPlaced({orderId: "o3"})])
+    ->givenViewEventsAt([(OrderPlaced({orderId: "o4"}), 0.)])
+    ->whenTick(~at=Date.fromString("2026-12-01T15:50:00Z")->Date.getTime)
+    ->andThenViewEvents([OrderShipped({orderId: "o3"})])
+    ->andThenEvents([Dcb.event(OrderShipped({orderId: "o1"}))])
+    ->andThenSweep(~now=Date.fromString("2026-12-01T16:21:00Z")->Date.getTime)
+    ->thenCommands([])
   )
 })
 EOF
@@ -5586,8 +5601,15 @@ else
     "whenExhausted → thenNoCommand"
   expect_steps "$AJ" "sweep" \
     "givenEvents:Event:OrderPlaced givenEvents:Event:OrderShipped whenSweep:Sweep: thenCommands:Command:ShipOrder andThenEvents:Event:OrderShipped thenScenarioTodos:NoTodo:" \
-    "a sweep: event(e) unwrapped, a second act in steps only"
-  expect_group "$AJ" "sweep" "when" "Sweep:" "…and the when group is the sweep"
+    "a sweep: event(e) unwrapped, the events after it a step of their own"
+  expect_group "$AJ" "sweep" "when" "Sweep: Event:OrderShipped" "…and the when group is the sweep and the events after it"
+  expect_group "$AJ" "sweep over the view" "given" "Event:OrderPlaced Event:OrderPlaced Event:OrderPlaced" \
+    "givenEvents, givenViewEvents and givenViewEventsAt are one given"
+  expect_group "$AJ" "sweep over the view" "when" "Sweep: Event:OrderShipped Event:OrderShipped Sweep:" \
+    "a tick, the events after it and a later sweep are one when"
+  assert_js_contains "$AJ" '\[ "at", { "kind": "string", "value": "2026-12-01T15:50:00Z" } \]' \
+    "a tick's moment, piped through Date.getTime, is its ISO instant"
+  assert_js_contains "$AJ" '"view": true' "givenViewEvents' events are marked as the view's"
 
   echo ""
   echo "=== Test: the scenario sidecar reads the outbound verbs ==="

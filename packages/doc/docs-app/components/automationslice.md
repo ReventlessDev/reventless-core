@@ -653,27 +653,33 @@ let mappings: array<module(Mapping)> = [module(FromCatalogDcb), module(FromClock
 
 Unlike a shorter `heartbeatInterval`, which sweeps every automation of the plugin that
 often, the schedule speeds up this automation alone. A scenario runs the sweep a tick
-causes with `whenTick(events, ~at, ~rows)`.
+causes with `whenTick(events, ~at)`.
 
-**Testing.** A scenario gives the view's rows at a sweep; it does not run the view:
+**Testing.** A scenario gives events, and the view's own projection builds the rows a
+sweep is handed, as the log builds them at run time. The test names the view once:
 
 ```rescript
-let products = rows => rowsOf(Products.stateSchema, rows)
+include Mapping(FromCatalogDcb)
+include View(Products, Products_Projection)
 
 test("a product listed during the sale is reached at the next sweep, and only it", () =>
-  givenEvents([sale])
-  ->whenSweep(~now=at(starts), ~rows=products([product(p1, shoes, Listed)]))
-  ->andThenSweep(
-    ~now=at(starts) +. day,
-    ~rows=products([product(p1, shoes, Listed), product(p2, shoes, Listed)]),
-  )
+  givenEvents([SaleAnnounced({saleId: s1, categoryId: shoes, starts, ends})])
+  ->givenViewEvents([added(p1, shoes)])
+  ->whenSweep(~now=at(starts))
+  ->andThenViewEvents([added(p2, shoes)])
+  ->andThenSweep(~now=at(starts) +. day)
   ->thenCommands([("p2", ApplySalePrice({productId: p2, saleId: s1}))])
 )
 ```
 
-`rowsOf` turns typed rows into the rows a sweep is given; `andThenSweep` runs a second
-sweep and expects only what it sends. The whole set is in the online shop's catalog
-(`MarkDownCategoryForSale_GWT.res`).
+`givenEvents` gives the log's events, typed by the mapping the test includes, and
+`givenViewEvents` those only the view reads. Every given event the view reads is
+projected, so an event both read is given once, with `givenEvents`. `givenEventsAt` and
+`givenViewEventsAt` give each event its own time, as `[(event, time)]`. After a sweep,
+`andThenEvents` and `andThenViewEvents` give what happened since, and `andThenSweep` runs
+the next sweep and expects only what it sends. A slice that works through a view and whose
+test does not include `View` fails at its first sweep, saying so. The whole set is in the
+online shop's catalog (`MarkDownCategoryForSale_GWT.res`).
 
 **Where it runs.** Locally any view of the plugin can be worked through. On AWS the view
 must be a StateView kept in DynamoDB; the automation's function is granted a query on

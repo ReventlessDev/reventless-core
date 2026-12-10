@@ -174,6 +174,8 @@ view, decides. A scenario of the automation gives the rows of steps 2 and 5 as f
 - A scenario gives the view's rows at a sweep: `whenSweep(~now, ~rows=[…])`, and expects the
   commands sent, or none.
 - Rows are given, not projected: a scenario of the automation does not run the view.
+  *Changed 2026-12-10:* a scenario gives events and the view's projection builds the rows, in
+  [RB1](../an-automations-scenario-builds-the-rows-from-events.md#rb1-the-sweep-is-handed-the-rows-the-given-events-build).
 - **Tests:** the DSL's own tests, and the example's scenarios ([WR6](#wr6-an-example-and-the-guide)).
 
 ### WR5. The local platform and AWS

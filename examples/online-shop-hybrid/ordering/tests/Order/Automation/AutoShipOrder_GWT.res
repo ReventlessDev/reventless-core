@@ -61,9 +61,9 @@ describe("AutoShipOrder AutomationSlice", () => {
 
   test("sweep: an Express order ships, a shipped one is closed", () =>
     givenEvents([
-      event(OrderPlaced({orderId: o1, shippingMethod: Express})),
-      event(OrderPlaced({orderId: o2, shippingMethod: Express})),
-      event(OrderShipped({orderId: o2})),
+      OrderPlaced({orderId: o1, shippingMethod: Express}),
+      OrderPlaced({orderId: o2, shippingMethod: Express}),
+      OrderShipped({orderId: o2}),
     ])
     ->whenSweep
     ->thenCommands([("o1", ShipOrder({orderId: o1}))])

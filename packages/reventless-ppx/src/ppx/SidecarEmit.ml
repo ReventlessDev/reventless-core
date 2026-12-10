@@ -862,7 +862,8 @@ let step_names =
     "whenEvents"; "whenEventWithTime"; "whenEventsWithTime";
     "whenCollect"; "whenResolve"; "whenSweep"; "whenReacts"; "whenPublished";
     "whenProcess"; "whenTranslated"; "whenTranslateMocked";
-    "whenTranslateRetrying"; "whenExhausted"; "andThenEvents";
+    "whenTranslateRetrying"; "whenExhausted"; "andThenEvents"; "whenTick"; "andThenSweep";
+    "givenViewEvents"; "givenViewEventsAt"; "andThenViewEvents";
     "thenEvent"; "thenEvents"; "thenError"; "thenState"; "thenStates";
     "thenStateWithId"; "thenStatesWithId"; "thenNoState"; "thenViewState"; "thenViewStates";
     "thenCommand"; "thenCommands"; "thenIssuesCommand"; "thenIssuesCommands";
@@ -950,18 +951,27 @@ let last = function [] -> None | xs -> Some (List.nth xs (List.length xs - 1))
 (* One asserted thing: `{kind, element, values}`, or `Opaque` `of` the kind a
    step this walk cannot read stands in for, named by its source text. Dropped,
    `given: []` read as a history with nothing in it. *)
-type entry = { kind : StepKind.t; of_ : StepKind.t option; element : string; values : Yojson.Safe.t list }
+(* [view]: an event of the view an automation works through (`givenViewEvents`,
+   `andThenViewEvents`), which only builds the rows its sweeps are handed. *)
+type entry = {
+  kind : StepKind.t;
+  of_ : StepKind.t option;
+  element : string;
+  values : Yojson.Safe.t list;
+  view : bool;
+}
 
-let entry ~kind ?(element = "") ?(values = []) () = { kind; of_ = None; element; values }
+let entry ~kind ?(element = "") ?(values = []) () = { kind; of_ = None; element; values; view = false }
 
 let opaque ?src ~(kind : StepKind.t) (e : expression) : entry =
   { kind = StepKind.Opaque; of_ = Some kind;
-    element = Option.value (source_text ?src e) ~default:""; values = [] }
+    element = Option.value (source_text ?src e) ~default:""; values = []; view = false }
 
 let entry_fields (en : entry) : (string * Yojson.Safe.t) list =
   [ ("kind", `String (StepKind.word en.kind)) ]
   @ (match en.of_ with Some k -> [ ("of", `String (StepKind.word k)) ] | None -> [])
   @ [ ("element", `String en.element); ("values", `List en.values) ]
+  @ (if en.view then [ ("view", `Bool true) ] else [])
 
 let step_json ~kind ~element ~values : Yojson.Safe.t =
   `Assoc (entry_fields (entry ~kind ~element ~values ()))
@@ -1039,12 +1049,16 @@ let json_literal_entries (e : expression) : Yojson.Safe.t list =
   | Some (`Assoc kvs) -> entries kvs
   | _ | (exception _) -> []
 
-(* `Ctor({..})` → the constructor and its entries. *)
-let ctor_entry ?src ~kind (e : expression) : entry =
+(* `Ctor({..})` → the constructor and its entries; [view] marks an event of the
+   view an automation works through (`givenViewEvents`, `andThenViewEvents`). *)
+let ctor_entry ?src ?(view = false) ~kind (e : expression) : entry =
   let p = payload_of e in
-  match element_of_constructor ?src p with
-  | Some (element, values) -> entry ~kind ~element ~values ()
-  | None -> opaque ?src ~kind p
+  let en =
+    match element_of_constructor ?src p with
+    | Some (element, values) -> entry ~kind ~element ~values ()
+    | None -> opaque ?src ~kind p
+  in
+  { en with view }
 
 (* `(id, {..})` → the id and the record's entries; a bare record has no id. *)
 let row_entry ?src ~kind (e : expression) : entry =
@@ -1081,6 +1095,39 @@ type call = {
   caller : Yojson.Safe.t option;  (* who a flow's step is taken as, from `asCaller` on *)
 }
 
+(* A sweep's moment as the test writes it: an ISO instant where it is one
+   (`"2026-12-01T15:50:00Z"`, `Date.fromString("…")->Date.getTime`,
+   `Reventless.DateTime.millis("…")`), else the expression as any value. *)
+let moment_of_expr ?src (e : expression) : Yojson.Safe.t option =
+  let last_is name (lid : Longident.t) = String.equal (step_name_of lid) name in
+  let string_arg args =
+    match args with
+    | [ (Nolabel, { pexp_desc = Pexp_constant (Pconst_string (s, _, _)); _ }) ] -> Some s
+    | _ -> None
+  in
+  let rec iso (e : expression) =
+    match e.pexp_desc with
+    | Pexp_constant (Pconst_string (s, _, _)) -> Some s
+    | Pexp_constraint (inner, _) -> iso inner
+    | Pexp_apply ({ pexp_desc = Pexp_ident { txt; _ }; _ }, args)
+      when last_is "fromString" txt || last_is "millis" txt ->
+      string_arg args
+    (* `Date.getTime(x)`, as `x->Date.getTime` may reach a PPX *)
+    | Pexp_apply ({ pexp_desc = Pexp_ident { txt; _ }; _ }, [ (Nolabel, x) ])
+      when last_is "getTime" txt ->
+      iso x
+    (* the pipe kept as an operator *)
+    | Pexp_apply
+        ( { pexp_desc = Pexp_ident { txt = Lident ("|." | "->"); _ }; _ },
+          [ (_, x); (_, { pexp_desc = Pexp_ident { txt; _ }; _ }) ] )
+      when last_is "getTime" txt ->
+      iso x
+    | _ -> None
+  in
+  match iso e with
+  | Some s -> Some (`Assoc [ ("kind", `String "string"); ("value", `String s) ])
+  | None -> example_of_expr ?src e
+
 (* What one verb asserts. None for a verb this walk does not know. *)
 let call_of ?src ?(number = 0) (lid : Longident.t) (args : (arg_label * expression) list) : call option =
   let verb = step_name_of lid in
@@ -1097,10 +1144,10 @@ let call_of ?src ?(number = 0) (lid : Longident.t) (args : (arg_label * expressi
   let mk ?(grouped = true) group entries =
     Some { group; verb; via = step_via lid; grouped; entries; number; labels; at; caller = None }
   in
-  let timed_event ~event_first (e : expression) =
+  let timed_event ?view ~event_first (e : expression) =
     match e.pexp_desc with
-    | Pexp_tuple [ a; b ] -> ctor_entry ?src ~kind:StepKind.Event (if event_first then a else b)
-    | _ -> ctor_entry ?src ~kind:StepKind.Event e
+    | Pexp_tuple [ a; b ] -> ctor_entry ?src ?view ~kind:StepKind.Event (if event_first then a else b)
+    | _ -> ctor_entry ?src ?view ~kind:StepKind.Event e
   in
   let input p =
     match element_of_constructor ?src p with
@@ -1115,6 +1162,9 @@ let call_of ?src ?(number = 0) (lid : Longident.t) (args : (arg_label * expressi
   (* Each event paired with the time it is recorded at: `givenEventsAt` writes
      `(event, time)`, `givenEventsWithTime` writes `(time, event)`. *)
   | "givenEventsAt" -> mk "given" (on_last (each (timed_event ~event_first:true)))
+  (* The events that build the view an automation works through, marked so. *)
+  | "givenViewEvents" -> mk "given" (on_last (each (ctor_entry ?src ~view:true ~kind:StepKind.Event)))
+  | "givenViewEventsAt" -> mk "given" (on_last (each (timed_event ~view:true ~event_first:true)))
   | "givenEventsWithTime" -> mk "given" (on_last (each (timed_event ~event_first:false)))
   | "givenTodo" -> (
     match List.rev pos with
@@ -1173,14 +1223,27 @@ let call_of ?src ?(number = 0) (lid : Longident.t) (args : (arg_label * expressi
     mk "when" (one StepKind.Sweep ~values ())
   (* The event a collect or resolve reacts to is the given one, moved here. *)
   | "whenCollect" | "whenResolve" -> mk "when" (one StepKind.Event ())
-  | "whenSweep" | "whenReacts" | "whenPublished" ->
-    mk "when" (one StepKind.Sweep ())
+  (* A sweep at its moment (`~now`, or a tick's `~at`), an ISO instant where the
+     test writes one. *)
+  | "whenSweep" | "whenTick" | "andThenSweep" ->
+    let moment =
+      match labelled "at", labelled "now" with
+      | Some e, _ | None, Some e -> moment_of_expr ?src e
+      | None, None -> None
+    in
+    let values = Option.to_list (Option.map (fun v -> `List [ `String "at"; v ]) moment) in
+    mk "when" (one StepKind.Sweep ~values ())
+  | "whenReacts" | "whenPublished" -> mk "when" (one StepKind.Sweep ())
   | "whenProcess" | "whenTranslated" | "whenTranslateMocked" | "whenTranslateRetrying" ->
     mk "when" (one StepKind.Process ())
   | "whenExhausted" ->
     let element = match labelled "lastError" with Some e -> text_value ?src e | None -> "" in
     mk "when" (one StepKind.Exhausted ~element ())
-  | "andThenEvents" -> mk ~grouped:false "when" (on_last (each (ctor_entry ?src ~kind:StepKind.Event)))
+  (* What happens after the act, before a later sweep or the outcome: drawn
+     where it happens, in the when group. *)
+  | "andThenEvents" -> mk "when" (on_last (each (ctor_entry ?src ~kind:StepKind.Event)))
+  | "andThenViewEvents" ->
+    mk "when" (on_last (each (ctor_entry ?src ~view:true ~kind:StepKind.Event)))
   (* then *)
   | "thenEvent" | "thenEvents" -> mk "then" (on_last (each (ctor_entry ?src ~kind:StepKind.Event)))
   | "thenError" -> mk "then" (on_last (each (ctor_entry ?src ~kind:StepKind.Error)))
@@ -1414,26 +1477,43 @@ let steps_json ?(flow = false) ?(parts = []) (calls : call list) : Yojson.Safe.t
         c.entries)
     calls
 
-(* The three groups, read off the same calls: every given; the last when, since
-   a group holds one act; and the thens written after it (all of them when
-   there is no when). [steps] keeps every act, in order. *)
+(* The three groups, read off the same calls: every given; the when, which is one
+   act; and the thens written after it (all of them when there is no when).
+   [steps] keeps every act, in order. A scenario that sweeps is one act from its
+   first sweep on: the sweeps and the events between and after them
+   (`andThenEvents`, `andThenViewEvents`). Otherwise the act is the last when,
+   with the events that follow it. *)
 let extract_groups (calls : call list) :
     Yojson.Safe.t list * Yojson.Safe.t list * Yojson.Safe.t list =
   let indexed = List.mapi (fun i c -> (i, c)) (List.filter (fun (c : call) -> c.grouped) calls) in
-  let last_when =
-    List.fold_left (fun acc (i, (c : call)) -> if String.equal c.group "when" then Some i else acc)
-      None indexed
-  in
   let pick f =
     List.concat_map (fun (i, (c : call)) -> if f i c then List.map (fun en -> `Assoc (entry_fields en)) c.entries else [])
       indexed
   in
   let given = pick (fun _ c -> String.equal c.group "given") in
-  let when_ = pick (fun i _ -> Some i = last_when) in
+  let is_when (c : call) = String.equal c.group "when" in
+  let is_sweep (c : call) = List.mem c.verb [ "whenSweep"; "whenTick"; "andThenSweep" ] in
+  let follows (c : call) = List.mem c.verb [ "andThenEvents"; "andThenViewEvents" ] in
+  let first_sweep =
+    List.find_map (fun (i, (c : call)) -> if is_sweep c then Some i else None) indexed
+  in
+  let act_start =
+    match first_sweep with
+    | Some s -> Some s
+    | None ->
+      List.fold_left
+        (fun acc (i, (c : call)) -> if is_when c && not (follows c) then Some i else acc)
+        None indexed
+  in
+  let when_ =
+    pick (fun i c ->
+        is_when c
+        && match act_start with Some s -> i >= s | None -> true)
+  in
   let then_ =
     pick (fun i c ->
         String.equal c.group "then"
-        && match last_when with Some w -> i > w | None -> true)
+        && match act_start with Some w -> i > w | None -> true)
   in
   (given, when_, then_)
 
