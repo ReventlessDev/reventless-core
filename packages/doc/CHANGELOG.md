@@ -718,6 +718,11 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-10
+- Build an automation's rows from its scenario's events ([bf01d01](https://github.com/ReventlessDev/reventless-core/commit/bf01d016a37525728678b5490e06b8b3a008a593))
+
+### 2026-12-09
+- docs(site): the new logo in the header and favicon, and the home page's title ([b07d77e](https://github.com/ReventlessDev/reventless-core/commit/b07d77efca688fc1519c1b00ecc66fabd8455242))
 ### 2026-12-08
 - feat(automation): an automation works through a view's rows while a time lasts ([e95920c](https://github.com/ReventlessDev/reventless-core/commit/e95920c73d5c1e25851780f14b7e3c8958ad80e4))
 ### 2026-12-07
