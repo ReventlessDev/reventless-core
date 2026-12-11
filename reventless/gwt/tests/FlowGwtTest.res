@@ -754,3 +754,67 @@ describe("a flow that starts after another", () => {
     JestGlobals.expect(failure->Option.map(Outcome.kindName))->JestGlobals.toEqual(Some("Throw"))
   })
 })
+
+// -- What the platform fills in ----------------------------------------------
+//
+// A decision whose command records when it was sent (`RequestOrigin.sentAt`)
+// takes that moment from the platform: an automation's or a way in's command
+// never carries it. Read as it was sent, such a command was refused by the flow
+// as one its decision cannot read, though the platform runs it.
+
+module ShipAtSlice = {
+  let name = "ShipAt"
+
+  @schema
+  type consumedEvent =
+    | OrderPlaced({orderId: @s.matches(Reventless.DcbTag.string) string})
+    | OrderShippedAt({orderId: @s.matches(Reventless.DcbTag.string) string, shippedAt: string})
+
+  @schema
+  type command =
+    | ShipOrder({
+        orderId: @s.matches(Reventless.DcbTag.string) string,
+        shippedAt: @s.matches(Reventless.RequestOrigin.sentAt) Reventless.DateTime.t,
+      })
+
+  @schema
+  type error = NotPlaced
+
+  @schema
+  type event =
+    OrderShippedAt({orderId: @s.matches(Reventless.DcbTag.string) string, shippedAt: string})
+}
+
+module ShipAtDecision = {
+  module Spec = ShipAtSlice
+  type state = {placed: bool}
+  let initialState = {placed: false}
+
+  let evolve = (_state, event: ShipAtSlice.consumedEvent) =>
+    switch event {
+    | OrderPlaced(_) | OrderShippedAt(_) => {placed: true}
+    }
+
+  let decide = (state, command: ShipAtSlice.command) =>
+    switch command {
+    | ShipOrder({orderId, shippedAt}) =>
+      state.placed
+        ? Ok([ShipAtSlice.OrderShippedAt({orderId, shippedAt})])
+        : Error(ShipAtSlice.NotPlaced)
+    }
+}
+
+module ShipAt = DecisionStep(ShipAtSlice, ShipAtDecision)
+
+describe("a command the platform stamps with the moment it was sent", () => {
+  test("is run with the flow's time where its sender left the moment out", () =>
+    start
+    ->Place.whenCommand(PlaceOrderSlice.PlaceOrder({orderId: "o1", item: "book"}))
+    ->Auto.whenReacts(~at="2027-03-12T09:30:00Z")
+    ->Auto.thenIssuesCommand(AutoShipSlice.ShipOrder({orderId: "o1"}))
+    ->ShipAt.whenIssued
+    ->ShipAt.thenEvent(
+      ShipAtSlice.OrderShippedAt({orderId: "o1", shippedAt: "2027-03-12T09:30:00Z"}),
+    )
+  )
+})

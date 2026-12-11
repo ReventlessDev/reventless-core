@@ -17,6 +17,7 @@ import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as Query_GWT$ReventlessGwt from "./Query_GWT.res.mjs";
+import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as StubRuntime$ReventlessGwt from "./StubRuntime.res.mjs";
 import * as Decision_GWT$ReventlessGwt from "./Decision_GWT.res.mjs";
@@ -557,6 +558,30 @@ function forbiddenWas(s) {
     }));
 }
 
+function withSentAt(json, at, schema) {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) {
+    return json;
+  }
+  let match = json["TAG"];
+  let tmp;
+  tmp = typeof match === "string" ? match : "";
+  let missing = RequestOrigin$Reventless.variantFields(schema, tmp).filter(param => {
+    if (param[1] === "SentAt") {
+      return Stdlib_Option.isNone(json[param[0]]);
+    } else {
+      return false;
+    }
+  });
+  if (missing.length === 0) {
+    return json;
+  }
+  let filled = Object.assign({}, json);
+  missing.forEach(param => {
+    filled[param[0]] = iso(at);
+  });
+  return filled;
+}
+
 function issued(s, only, name, schema) {
   let sent = s.lastCommands;
   let picked;
@@ -588,7 +613,7 @@ function issued(s, only, name, schema) {
       }, (acc, json) => Stdlib_Result.flatMap(acc, commands => {
         let command;
         try {
-          command = Util_Sury$Reventless.fromJson(json, schema);
+          command = Util_Sury$Reventless.fromJson(withSentAt(json, s.now, schema), schema);
         } catch (raw_e) {
           let e = Primitive_exceptions.internalToException(raw_e);
           if (e.RE_EXN_ID === S.Exn) {
@@ -2117,6 +2142,7 @@ export {
   forbiddenCode,
   forbidden,
   forbiddenWas,
+  withSentAt,
   issued,
   runIssued,
   DecisionStep,

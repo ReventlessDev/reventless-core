@@ -486,9 +486,36 @@ let forbiddenWas = (s: flowState) =>
 
 // -- What the step before sent -----------------------------------------------
 
+// A command as the platform hands it to its decision: a field the decision marks
+// `@sentAt` that the sender left out takes the moment it was sent, the flow's
+// time. A way in's command never carries it (the platform stamps it), so read
+// as it was sent, every such command failed here.
+let withSentAt = (json: JSON.t, ~at: float, schema: S.t<'c>): JSON.t =>
+  switch json {
+  | Object(command) =>
+    let missing = Reventless.RequestOrigin.variantFields(
+      schema->S.castToUnknown,
+      ~variant=switch command->Dict.get("TAG") {
+      | Some(String(tag)) => tag
+      | _ => ""
+      },
+    )->Array.filter(((field, fact)) =>
+      fact == Reventless.RequestOrigin.SentAt && command->Dict.get(field)->Option.isNone
+    )
+    switch missing {
+    | [] => json
+    | fields =>
+      let filled = command->Dict.copy
+      fields->Array.forEach(((field, _)) => filled->Dict.set(field, JSON.String(iso(at))))
+      JSON.Object(filled)
+    }
+  | _ => json
+  }
+
 // The commands the step before sent, read by the decision that runs them: all of
 // them, or the one `~only` names (the first is 1). Read strictly, so a command
-// the decision cannot read fails here rather than being filled in.
+// the decision cannot read fails here rather than being filled in; only what the
+// platform fills itself (`withSentAt`) is filled.
 let issued = (s: flowState, ~only=?, ~name, schema: S.t<'c>): result<array<'c>, string> => {
   let sent = s.lastCommands
   let picked = switch only {
@@ -508,7 +535,7 @@ let issued = (s: flowState, ~only=?, ~name, schema: S.t<'c>): result<array<'c>, 
       : sent->Array.reduce(Ok([]), (acc, json) =>
           acc->Result.flatMap(
             commands =>
-              switch json->Reventless.Util_Sury.fromJson(schema) {
+              switch json->withSentAt(~at=s.now, schema)->Reventless.Util_Sury.fromJson(schema) {
               | command => Ok(commands->Array.concat([command]))
               | exception S.Exn(e) =>
                 Error(`${name} cannot read ${JSON.stringify(json)}: ${e.message}`)
