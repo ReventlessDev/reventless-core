@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.323 (2026-12-13)
+
+### Bug Fixes
+
+* **gwt:** a part that throws fails its flow at the step it was thrown in ([20bee2a](https://github.com/ReventlessDev/reventless-core/commit/20bee2ae64768b6db35faf344641f5530d2b908f))
+
+
 # 1.0.0-alpha.322 (2026-12-12)
 
 **Note:** Version bump only for package @reventlessdev/reventless-gwt
