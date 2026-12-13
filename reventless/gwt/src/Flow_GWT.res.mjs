@@ -169,6 +169,10 @@ function iso(millis) {
   return new Date(millis).toISOString().replace(".000Z", "Z");
 }
 
+let lastEntered = {
+  contents: undefined
+};
+
 async function enter(flowP, verb, part, at) {
   let s = await flowP;
   let number = s.steps + 1 | 0;
@@ -216,6 +220,7 @@ async function enter(flowP, verb, part, at) {
     lastRows: s_lastRows,
     lastCalls: s_lastCalls
   };
+  lastEntered.contents = s_at;
   if (at === undefined) {
     return s$1;
   }
@@ -361,6 +366,37 @@ function outcomeOf(s) {
   };
 }
 
+async function run(body) {
+  lastEntered.contents = undefined;
+  let s;
+  try {
+    s = await body();
+  } catch (raw_e) {
+    let e = Primitive_exceptions.internalToException(raw_e);
+    if (e.RE_EXN_ID === "JsExn") {
+      let e$1 = e._1;
+      let thrown_0 = Stdlib_Option.getOr(Stdlib_JsExn.message(e$1), "an exception");
+      let thrown_1 = Stdlib_Option.getOr(Stdlib_JsExn.stack(e$1), "");
+      let thrown = {
+        TAG: "Throw",
+        error: thrown_0,
+        stack: thrown_1
+      };
+      let step = lastEntered.contents;
+      let tmp;
+      if (step !== undefined) {
+        let newrecord = {...step};
+        tmp = Outcome$ReventlessGwt.atStep(thrown, (newrecord.total = step.number, newrecord));
+      } else {
+        tmp = thrown;
+      }
+      return Outcome$ReventlessGwt.fail(tmp);
+    }
+    throw e;
+  }
+  return outcomeOf(s);
+}
+
 let elevated = {
   contents: []
 };
@@ -372,7 +408,7 @@ function test(name, param, groupsOpt, timeout, body) {
   flows[name] = body;
   JestBind$ReventlessGwt.testPromise("Flow", name, timeout, async () => {
     elevated.contents = groups;
-    let outcome = outcomeOf(await body());
+    let outcome = await run(body);
     elevated.contents = [];
     return outcome;
   });
@@ -2120,6 +2156,7 @@ export {
   start,
   recordOutcome,
   iso,
+  lastEntered,
   enter,
   entryMatchesQuery,
   entryOf,
@@ -2130,6 +2167,7 @@ export {
   decodeAggregateMatching,
   describe,
   outcomeOf,
+  run,
   elevated,
   flows,
   test,

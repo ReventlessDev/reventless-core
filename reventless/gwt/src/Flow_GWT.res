@@ -187,6 +187,11 @@ let recordOutcome = (s: flowState, o: Outcome.outcome): flowState =>
 // An instant as the examples write one: no milliseconds when there are none.
 let iso = (millis: float) => millis->Date.fromTime->Date.toISOString->String.replace(".000Z", "Z")
 
+// The step a flow last entered. A part that throws (a placeholder left in an
+// automation, say) leaves the flow's chain with no state to record on; its
+// failure still names the step it was thrown at.
+let lastEntered: ref<option<Outcome.step>> = ref(None)
+
 // Every step counts itself as the flow passes it, so a failure can say where. A
 // step that says when it happens (`~at`, an ISO instant) moves the flow's time
 // there; one that says nothing happens at the time of the step before it.
@@ -194,6 +199,7 @@ let enter = async (flowP: flow, ~verb, ~part=?, ~at=?) => {
   let s = await flowP
   let number = s.steps + 1
   let s = {...s, steps: number, at: Some({Outcome.number, total: 0, verb, ?part})}
+  lastEntered := s.at
   switch at {
   | None => s
   | Some(text) =>
@@ -351,6 +357,27 @@ let outcomeOf = (s: flowState): Outcome.outcome =>
   | (outcome, _) => outcome
   }
 
+// A flow run to its end, and its outcome. One a part threw out of failed at the
+// step it was thrown in, of the steps passed so far: not recorded on the flow's
+// state, it would name no step.
+let run = async (body: unit => flow): Outcome.outcome => {
+  lastEntered := None
+  switch await body() {
+  | s => outcomeOf(s)
+  | exception JsExn(e) =>
+    let thrown = Outcome.Throw({
+      error: e->JsExn.message->Option.getOr("an exception"),
+      stack: e->JsExn.stack->Option.getOr(""),
+    })
+    Outcome.fail(
+      switch lastEntered.contents {
+      | Some(step) => thrown->Outcome.atStep({...step, total: step.number})
+      | None => thrown
+      },
+    )
+  }
+}
+
 // The groups whose members read every row and act for anyone, as a deployment
 // names them. A flow's test gives them (`~elevated`); none by default.
 let elevated: ref<array<string>> = ref([])
@@ -372,7 +399,7 @@ let test = (
   flows->Dict.set(name, body)
   JestBind.testPromise(~slice="Flow", name, ~timeout?, async () => {
     elevated := groups
-    let outcome = outcomeOf(await body())
+    let outcome = await run(body)
     elevated := []
     outcome
   })

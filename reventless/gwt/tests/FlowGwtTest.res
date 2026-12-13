@@ -448,6 +448,27 @@ describe("a flow that fails at its sixth step", () => {
     )->JestGlobals.toBe(true)
   })
 
+  JestGlobals.testPromise("a part that throws fails at the step it was thrown in", async () => {
+    let outcome = await run(
+      () =>
+        start
+        ->Place.whenCommand(PlaceOrderSlice.PlaceOrder({orderId: "o1", item: "book"}))
+        ->Place.thenEvent(PlaceOrderSlice.OrderPlaced({orderId: "o1", item: "book"}))
+        ->(
+          async flowP => {
+            let _ = await flowP->enter(~verb="whenReacts")
+            JsError.throwWithMessage("Todo: what it acts on")
+          }
+        ),
+    )
+    JestGlobals.expect(
+      switch outcome {
+      | Error(Throw({error, ?step})) => Some((error, step->Option.map(s => (s.number, s.verb))))
+      | _ => None
+      },
+    )->JestGlobals.toEqual(Some(("Todo: what it acts on", Some((3, "whenReacts")))))
+  })
+
   JestGlobals.testPromise("a flow that passes has no step to name", async () => {
     let outcome = (
       await start
