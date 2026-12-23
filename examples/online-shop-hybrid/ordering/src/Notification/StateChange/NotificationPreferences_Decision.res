@@ -42,6 +42,7 @@ let channelKey = (channel: channel): Rules.channel =>
   | Email => Email
   | Sms => Sms
   | Push => Push
+  | Inbox => Inbox
   }
 
 let channelOf = (channel: Rules.channel): channel =>
@@ -49,6 +50,7 @@ let channelOf = (channel: Rules.channel): channel =>
   | Email => Email
   | Sms => Sms
   | Push => Push
+  | Inbox => Inbox
   }
 
 // The trait's own value, refolded per decision. The host stores nothing else:
@@ -89,6 +91,7 @@ let named = (recipientId, fact: Rules.fact) =>
     None
   | Deferred({reference, source}) =>
     Some(NotificationDeferred({recipientId, reference, sourceKey: source}))
+  | Read({reference}) => Some(NotificationRead({recipientId, reference}))
   | Announced({address}) => Some(RecipientAnnounced({recipientId, email: Value(address)}))
   | Subscribed({category, channel}) =>
     Some(
@@ -170,6 +173,9 @@ let decide = (state, command) =>
       recipientId,
       Unsubscribe({category: categoryKey(category), channel: channelKey(channel)}),
     )
+
+  | MarkNotificationRead({recipientId, reference}) =>
+    through(state, recipientId, MarkRead({reference: reference}))
 
   // The one arm the mapping cannot be pure about: the words and the subject
   // belong to the requester, and the trait's facts carry neither, because a trait

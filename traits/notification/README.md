@@ -19,9 +19,9 @@ is a behavior change for every host: version it `fix:`/`feat:` accordingly.
 ## What makes this one different
 
 The first two traits add arms to something the host already had. This one **brings
-its own components**: a StateChangeSlice, an outbound send, and two views, none of
-which the host had before. So the emitter writes more than either of the others —
-five files whole — and the host's part shrinks to two **relays**, which are printed
+its own components**: two StateChangeSlices, an outbound send, and the view of kept
+notices, none of which the host had before. So the emitter writes more than either of
+the others — nine files whole — and the host's part shrinks to two **relays**, which are printed
 rather than written because what a host's events *mean* is the one thing a trait
 cannot be told in names.
 
@@ -45,6 +45,12 @@ onto components that have no opinion about mail at all.
   is `Undeliverable`; one nobody announced is `Undeliverable` too. Collapsing the
   second into the first would hide every delivery gap behind a legitimate
   preference, permanently.
+- **A kept list is a channel.** `Inbox` stands beside `Email`, `Sms` and `Push`, so a
+  recipient chooses per kind whether it goes there, and a kind they do not want there
+  is `Suppressed` as on email. It needs no address: a recipient is always reachable on
+  it, announced or not. A request on it is `Requested` like any other; the send slice
+  passes over it, and the emitted `<Noun>Notices` view keeps one row per notice until
+  the recipient marks it read.
 - **Announcing an address already on file appends nothing.** The relay that feeds
   it re-announces on every contact event a host publishes, and its row completes
   on the publish rather than on an event coming back — so the no-op is safe, and
@@ -92,6 +98,7 @@ the range is named by your install as an unmet peer, before anything builds.
    repeat the id that addressed it.
 
 3. **Fill the emitted `TODO(graft)` markers.** The posture table, and the wording.
+   `Inbox` is opt-in until the posture says otherwise.
    Nothing else is left open.
 
 4. **Provision a sender.** The send slice declares `Messaging`, so a deployment
@@ -100,8 +107,8 @@ the range is named by your install as an unmet peer, before anything builds.
 
 ## What the suite checks, and what it does not
 
-`Notification_Conformance` asserts the directory, the posture fallback, and the
-three ways to send nothing. It says nothing about your wording, your
+`Notification_Conformance` asserts the directory, the posture fallback, the kept list
+and the three ways to send nothing. It says nothing about your wording, your
 authorization, or what your views render — those are yours, and a rule the suite
 covers must not also live in your own tests.
 
@@ -118,6 +125,11 @@ skipped — which is the honest outcome, not a gap.
   channels but the announce path carries one address, so push is expressible and
   not yet reachable — a recipient who enables it is recorded `Undeliverable`
   rather than quietly skipped.
+- **A delivery log of your own passes over `Inbox`.** One request can be both sent and
+  kept, and both facts carry the same reference. A view keyed by the reference alone
+  would let the kept notice replace the row of the email.
+- **Marking a notice read twice records it twice.** Knowing it was read would mean
+  folding every reference ever kept; the view keeps the first reading.
 - **No dedupe on `reference`.** The relay upstream is a TODO list, which publishes
   once per item and resolves on the outcome. Keeping every reference ever seen in
   a snapshotted state to re-check that guarantee would cost more than it buys.

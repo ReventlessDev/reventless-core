@@ -41,6 +41,10 @@ let views = [
   Seed.Runner.Seeded("Ordering_NotificationIntakeTodos"),
   Seed.Runner.Seeded("Ordering_NotificationSubscriptions"),
   Seed.Runner.Seeded("Ordering_NotificationDeliveries"),
+  Seed.Runner.Unfillable(
+    "Ordering_Notices",
+    "a notice is kept only for a recipient who chose the inbox, and no seeded one has",
+  ),
   // Seeded, not `Unfillable`: a send TODO row is opened when the request is
   // collected, before any provider is asked. A platform with no mailer leaves
   // those rows Pending rather than leaving the view empty, which is the outcome

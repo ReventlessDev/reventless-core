@@ -32,6 +32,7 @@ module AvailableProducts = ReventlessGwt.Flow_GWT.ViewStep(
   AvailableProducts,
   AvailableProducts_Projection,
 )
+module Notices = ReventlessGwt.Flow_GWT.ViewStep(Notices, Notices_Projection)
 module NotificationDeliveries = ReventlessGwt.Flow_GWT.ViewStep(
   NotificationDeliveries,
   NotificationDeliveries_Projection,

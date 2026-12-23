@@ -116,6 +116,9 @@ module type Binding = {
   let undeliverable: (category, string) => Spec.event
   /** `(reference, source)` — the request another producer owns. */
   let deferred: (string, string) => Spec.event
+  /** The recipient marks one kept notice read, by its reference. */
+  let markRead: string => Spec.command
+  let read: string => Spec.event
   /** `requested` as it comes out for a `Configured` request. A separate member
       because *which* rule asked is the host's own shape — the trait's fact
       carries no origin at all, so it cannot construct this one. */

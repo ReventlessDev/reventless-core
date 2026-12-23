@@ -13,7 +13,11 @@ function Make(B) {
     evolve: $$let.evolve,
     decide: $$let.decide
   });
-  let announced = B.Consumed.created.concat([B.Consumed.announced(B.addressA)]);
+  let created = B.Consumed.created.concat([
+    B.Consumed.unsubscribed(B.transactional, "Inbox"),
+    B.Consumed.unsubscribed(B.optional, "Inbox")
+  ]);
+  let announced = created.concat([B.Consumed.announced(B.addressA)]);
   let register = () => G.describe(suiteName(B.Spec.name), () => {
     G.test("an announced contact is recorded", () => G.thenEvent(G.whenCmd(G.givenEvents(B.Consumed.created), B.announce(B.addressA)), B.announced(B.addressA)));
     G.test("re-announcing the address already on file is a no-op", () => G.thenNoEvent(G.whenCmd(G.givenEvents(announced), B.announce(B.addressA))));
@@ -27,7 +31,16 @@ function Make(B) {
     G.test("the address on the request is the one currently on file", () => G.thenEvent(G.whenCmd(G.givenEvents(announced.concat([B.Consumed.announced(B.addressB)])), B.request(B.transactional, "ref-1")), B.requested(B.transactional, "ref-1", B.announcedChannel, B.addressB)));
     G.test("an optional request is suppressed with no explicit subscription", () => G.thenEvent(G.whenCmd(G.givenEvents(announced), B.request(B.optional, "ref-2")), B.suppressed(B.optional, "ref-2")));
     G.test("a recipient who opted out is suppressed", () => G.thenEvent(G.whenCmd(G.givenEvents(announced.concat([B.Consumed.unsubscribed(B.transactional, B.announcedChannel)])), B.request(B.transactional, "ref-3")), B.suppressed(B.transactional, "ref-3")));
-    G.test("a request for a recipient nobody announced is undeliverable", () => G.thenEvent(G.whenCmd(G.givenEvents(B.Consumed.created), B.request(B.transactional, "ref-4")), B.undeliverable(B.transactional, "ref-4")));
+    G.test("a request for a recipient nobody announced is undeliverable", () => G.thenEvent(G.whenCmd(G.givenEvents(created), B.request(B.transactional, "ref-4")), B.undeliverable(B.transactional, "ref-4")));
+    G.test("a kind enabled on the inbox is kept, with no address", () => G.thenEvent(G.whenCmd(G.givenEvents(announced.concat([B.Consumed.subscribed(B.optional, "Inbox")])), B.request(B.optional, "ref-11")), B.requested(B.optional, "ref-11", "Inbox", "")));
+    G.test("a kind disabled on the inbox is suppressed", () => G.thenEvent(G.whenCmd(G.givenEvents(announced), B.request(B.optional, "ref-12")), B.suppressed(B.optional, "ref-12")));
+    G.test("a kind on the inbox and an address is both sent and kept", () => G.thenEvents(G.whenCmd(G.givenEvents(announced.concat([B.Consumed.subscribed(B.transactional, "Inbox")])), B.request(B.transactional, "ref-13")), [
+      B.requested(B.transactional, "ref-13", B.announcedChannel, B.addressA),
+      B.requested(B.transactional, "ref-13", "Inbox", "")
+    ]));
+    G.test("the inbox can be chosen by a recipient nobody announced", () => G.thenEvent(G.whenCmd(G.givenEvents(created), B.subscribe(B.optional, "Inbox")), B.subscribed(B.optional, "Inbox")));
+    G.test("a recipient nobody announced is still reached on the inbox", () => G.thenEvent(G.whenCmd(G.givenEvents(created.concat([B.Consumed.subscribed(B.transactional, "Inbox")])), B.request(B.transactional, "ref-14")), B.requested(B.transactional, "ref-14", "Inbox", "")));
+    G.test("marking a notice read is recorded", () => G.thenEvent(G.whenCmd(G.givenEvents(announced), B.markRead("ref-11")), B.read("ref-11")));
     G.test("with nothing claimed, a default request is decided as usual", () => G.thenEvent(G.whenCmd(G.givenEvents(announced), B.requestFrom(B.transactional, "ref-6", B.defaultSource, "Default")), B.requested(B.transactional, "ref-6", B.announcedChannel, B.addressA)));
     G.test("a default request for a claimed source is deferred", () => G.thenEvent(G.whenCmd(G.givenEvents(announced.concat([B.Consumed.claimed("other:Source", "second-producer")])), B.requestFrom(B.transactional, "ref-7", "other:Source", "Default")), B.deferred("ref-7", "other:Source")));
     G.test("a claim on one source leaves every other source alone", () => G.thenEvent(G.whenCmd(G.givenEvents(announced.concat([B.Consumed.claimed("other:Source", "second-producer")])), B.requestFrom(B.transactional, "ref-8", B.defaultSource, "Default")), B.requested(B.transactional, "ref-8", B.announcedChannel, B.addressA)));
@@ -47,6 +60,7 @@ function Make(B) {
   return {
     G: G,
     R: undefined,
+    created: created,
     announced: announced,
     register: register
   };

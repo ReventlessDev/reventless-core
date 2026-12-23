@@ -128,4 +128,36 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
       ]),
     )
   )
+
+  // One request on email and on the inbox is two facts under one reference, and
+  // only the email is a delivery.
+  test("a notice also kept in the shop leaves the email's row alone", () =>
+    givenEvents([
+      NotificationRequested({
+        recipientId: customerRef,
+        category: NotificationPreferences.OrderConfirmation,
+        reference: confirm,
+        channel: NotificationPreferences.Email,
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        origin: NotificationPreferences.Default,
+      }),
+    ])
+    ->whenEvent(
+      NotificationRequested({
+        recipientId: customerRef,
+        category: NotificationPreferences.OrderConfirmation,
+        reference: confirm,
+        channel: NotificationPreferences.Inbox,
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        origin: NotificationPreferences.Default,
+      }),
+    )
+    ->thenAllStates(
+      Dict.fromArray([
+        (confirm, [row(NotificationPreferences.OrderConfirmation, confirm, Requested, "", None)]),
+      ]),
+    )
+  )
 })

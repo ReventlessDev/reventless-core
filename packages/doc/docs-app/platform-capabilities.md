@@ -383,7 +383,8 @@ A deployment that provisions *some* push but not this address's service gets
 its narrower meaning of no push at all.
 
 This matters because the domain side has its own copy. The notification trait's
-`Notification_Rules.channel` mirrors all three — it is the domain's vocabulary,
+`Notification_Rules.channel` mirrors all three, and adds `Inbox` for the list an app
+shows its own people, which no provider delivers — it is the domain's vocabulary,
 carrying a host's schema and travelling on the wire, where the platform's is the
 capability's — and its subscription matrix is kind × channel over the full set. So
 a recipient *can* be recorded as subscribed on a channel this deployment will then

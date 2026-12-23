@@ -126,4 +126,19 @@ describe("SendNotification OutboundTranslationSlice", () => {
     ->whenCollect
     ->thenTodos([("confirm:o1", item)])
   )
+
+  testSync("a notice kept in the shop is not sent", () =>
+    givenEvent(
+      NotificationRequested({
+        recipientId: "c1",
+        reference: "confirm:o1",
+        channel: Inbox,
+        address: Value(""),
+        subject: "Your order o1 is confirmed",
+        body: Value("Thanks."),
+      }),
+    )
+    ->whenCollect
+    ->thenTodos([])
+  )
 })

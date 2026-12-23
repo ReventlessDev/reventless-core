@@ -1,6 +1,7 @@
 # Plan: a notice waits, reaches every device, and is kept
 
-> **Status:** Planned 2026-12-12. Nothing built.
+> **Status:** In progress. [NWS1](#nws1-the-kept-list) built 2026-12-23, not yet released;
+> [NWS2 to NWS5](#5-steps) not started.
 >
 > **Questions and short answers:**
 >
@@ -99,6 +100,25 @@ The steps are numbered **NWS1 to NWS5**. **NWS** stands for *notice waits, step*
 `Inbox` in `channel`, always reachable; `MarkRead` and its fact; the trait's per-recipient view of
 notices, owner-scoped, with unread first. The emitter writes the view. The conformance suite asserts
 that a kind enabled on `Inbox` is kept and one disabled is `Suppressed`.
+
+**Built 2026-12-23.** What the build settled:
+
+- A request on `Inbox` carries the empty address, so the stored event keeps its shape. The send
+  slice passes over it.
+- One request can be both sent and kept, under one reference. The shop's delivery view is keyed by
+  the reference alone, so it passes over `Inbox` too; otherwise the kept notice would replace the
+  email's row.
+- A notice's row is keyed by recipient and reference. Two people told about one thing share its
+  reference, and a caller who marks someone else's reference reaches no row.
+- `MarkRead` is recorded without checking whether the notice was read before, since knowing would
+  mean folding every reference. The view keeps the first reading.
+- Choosing `Inbox` is not refused for a person nobody announced: the refusal is about having no
+  address, and `Inbox` needs none.
+- The view groups by `reading`, declared unread first, and a client can ask for the unread ones
+  alone.
+- The shop offers `Inbox` as a choice, off by default. Turning it on for order updates is
+  [NWS5](#nws5-the-guide-and-an-example)'s. A subscription row projected before this has no
+  `Inbox` cell until its view is rebuilt.
 
 ### NWS2: several devices
 

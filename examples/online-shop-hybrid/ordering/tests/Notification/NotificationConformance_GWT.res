@@ -124,6 +124,8 @@ module Binding = {
     reference,
     sourceKey: source,
   })
+  let markRead = reference => Spec.MarkNotificationRead({recipientId, reference})
+  let read = reference => Spec.NotificationRead({recipientId, reference})
   // The subject rides through the two decisions not to send as well: what a
   // suppressed or undeliverable notification was about is the whole reason those
   // rows are worth reading.

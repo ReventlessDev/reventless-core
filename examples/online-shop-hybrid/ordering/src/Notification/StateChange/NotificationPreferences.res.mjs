@@ -16,7 +16,8 @@ let categorySchema = Sury.union([
 let channelSchema = Sury.union([
   Sury.literal("Email"),
   Sury.literal("Sms"),
-  Sury.literal("Push")
+  Sury.literal("Push"),
+  Sury.literal("Inbox")
 ]);
 
 let originSchema = Sury.union([
@@ -74,6 +75,11 @@ let commandSchema = Sury.union([
     recipientId: s.m(Owner$Reventless.mark(DcbTag$Reventless.string)),
     category: s.m(categorySchema),
     channel: s.m(channelSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "MarkNotificationRead",
+    recipientId: s.m(Owner$Reventless.mark(DcbTag$Reventless.string)),
+    reference: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "ChooseDigestTime",
@@ -175,6 +181,11 @@ let eventSchema = Sury.union([
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
     sourceKey: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationRead",
+    recipientId: s.m(DcbTag$Reventless.string),
+    reference: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "NotificationDelivered",

@@ -16,7 +16,13 @@ module Make = (B: Notification.Binding) => {
   module G = ReventlessGwt.Decision_GWT.Make(B.Spec, B.Decision)
   module R = Notification_Rules
 
-  let announced = Array.concat(B.Consumed.created, [B.Consumed.announced(B.addressA)])
+  // A host's posture may keep a kind by default, and then every request below would
+  // carry a second fact. Off by choice, the address channels are asserted alone.
+  let created = Array.concat(
+    B.Consumed.created,
+    [B.Consumed.unsubscribed(B.transactional, Inbox), B.Consumed.unsubscribed(B.optional, Inbox)],
+  )
+  let announced = Array.concat(created, [B.Consumed.announced(B.addressA)])
 
   let register = () =>
     G.describe(suiteName(B.Spec.name), () => {
@@ -105,9 +111,50 @@ module Make = (B: Notification.Binding) => {
 
       // The case the directory exists for.
       G.test("a request for a recipient nobody announced is undeliverable", () =>
-        G.givenEvents(B.Consumed.created)
+        G.givenEvents(created)
         ->G.whenCmd(B.request(B.transactional, "ref-4"))
         ->G.thenEvent(B.undeliverable(B.transactional, "ref-4"))
+      )
+
+      // ── The kept list ───────────────────────────────────────────────────────
+
+      G.test("a kind enabled on the inbox is kept, with no address", () =>
+        G.givenEvents(Array.concat(announced, [B.Consumed.subscribed(B.optional, Inbox)]))
+        ->G.whenCmd(B.request(B.optional, "ref-11"))
+        ->G.thenEvent(B.requested(B.optional, "ref-11", Inbox, ""))
+      )
+
+      G.test("a kind disabled on the inbox is suppressed", () =>
+        G.givenEvents(announced)
+        ->G.whenCmd(B.request(B.optional, "ref-12"))
+        ->G.thenEvent(B.suppressed(B.optional, "ref-12"))
+      )
+
+      G.test("a kind on the inbox and an address is both sent and kept", () =>
+        G.givenEvents(Array.concat(announced, [B.Consumed.subscribed(B.transactional, Inbox)]))
+        ->G.whenCmd(B.request(B.transactional, "ref-13"))
+        ->G.thenEvents([
+          B.requested(B.transactional, "ref-13", B.announcedChannel, B.addressA),
+          B.requested(B.transactional, "ref-13", Inbox, ""),
+        ])
+      )
+
+      // The inbox is the app itself, so not having an address is no obstacle to
+      // choosing it or to being told something there.
+      G.test("the inbox can be chosen by a recipient nobody announced", () =>
+        G.givenEvents(created)
+        ->G.whenCmd(B.subscribe(B.optional, Inbox))
+        ->G.thenEvent(B.subscribed(B.optional, Inbox))
+      )
+
+      G.test("a recipient nobody announced is still reached on the inbox", () =>
+        G.givenEvents(Array.concat(created, [B.Consumed.subscribed(B.transactional, Inbox)]))
+        ->G.whenCmd(B.request(B.transactional, "ref-14"))
+        ->G.thenEvent(B.requested(B.transactional, "ref-14", Inbox, ""))
+      )
+
+      G.test("marking a notice read is recorded", () =>
+        G.givenEvents(announced)->G.whenCmd(B.markRead("ref-11"))->G.thenEvent(B.read("ref-11"))
       )
 
       // ── The handover ────────────────────────────────────────────────────────

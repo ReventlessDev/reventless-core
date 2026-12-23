@@ -645,6 +645,7 @@ type Mutation {
   Ordering_Customer_UpdateAddress(address: String!, id: ID!): CommandResult!
   Ordering_Customer_UpdateEmail(email: String!, id: ID!): CommandResult!
   Ordering_EmailVerificationChallenges(customerId: ID!, email: String!, issuedAt: String!, proofHash: String!, purpose: String!): CommandResult!
+  Ordering_MarkNotificationRead(recipientId: ID!, reference: String!): CommandResult!
   Ordering_PlaceOrder(customerId: ID!, deliveryWindow: DateRangeInput, lineItems: [Ordering_PlaceOrderLineItems!]!, orderId: ID!, placedAt: String, placedFrom: String, placedIn: String, placedWith: String, reference: String, shippingMethod: Ordering_PlaceOrderShippingMethod!): CommandResult!
   Ordering_RelistSyncedProduct(productId: ID!): CommandResult!
   Ordering_SetShippingFee(fee: MoneyInput!, shippingMethod: Ordering_SetShippingFeeShippingMethod!): CommandResult!
@@ -1249,6 +1250,78 @@ enum Ordering_MarketingDigestTodoStatus {
   Processing
 }
 
+type Ordering_Notice implements Node {
+  _change: RowChange
+  body: String!
+  category: Ordering_NoticeCategory!
+  displayName: String
+  id: ID!
+  noticedAt: String!
+  readAt: String
+  reading: Ordering_NoticeReading!
+  recipientId: ID!
+  reference: String!
+  subject: String!
+  subjectRef: String!
+  subjectType: String!
+}
+
+enum Ordering_NoticeCategory {
+  Marketing
+  OrderConfirmation
+  ShippingUpdate
+}
+
+type Ordering_NoticeConnection {
+  edges: [Ordering_NoticeEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Ordering_NoticeEdge {
+  cursor: String!
+  node: Ordering_Notice!
+}
+
+input Ordering_NoticeFilter {
+  ids: [ID!]
+  readingEq: String
+  recipientIdEq: ID
+  search: String
+  searchPrefix: String
+}
+
+input Ordering_NoticeOrderBy {
+  direction: SortOrder!
+  field: Ordering_NoticeOrderField!
+}
+
+enum Ordering_NoticeOrderField {
+  body
+  category
+  displayName
+  noticedAt
+  readAt
+  reading
+  recipientId
+  reference
+  subject
+  subjectRef
+  subjectType
+}
+
+enum Ordering_NoticeReading {
+  Read
+  Unread
+}
+
+type Ordering_NoticeRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
 type Ordering_NotificationDelivery implements Node {
   _change: RowChange
   category: Ordering_NotificationDeliveryCategory!
@@ -1467,6 +1540,7 @@ enum Ordering_NotificationSubscriptionSubscriptionsCategory {
 
 enum Ordering_NotificationSubscriptionSubscriptionsChannel {
   Email
+  Inbox
   Push
   Sms
 }
@@ -1697,6 +1771,7 @@ type Ordering_SendNotificationTodoItem {
 
 enum Ordering_SendNotificationTodoItemChannel {
   Email
+  Inbox
   Push
   Sms
 }
@@ -1754,6 +1829,7 @@ enum Ordering_SubscribeCategory {
 
 enum Ordering_SubscribeChannel {
   Email
+  Inbox
   Push
   Sms
 }
@@ -1766,6 +1842,7 @@ enum Ordering_UnsubscribeCategory {
 
 enum Ordering_UnsubscribeChannel {
   Email
+  Inbox
   Push
   Sms
 }
@@ -2073,6 +2150,10 @@ type Query {
   Ordering_MarketingDigestTodos(after: String, before: String, filter: Ordering_MarketingDigestTodoFilter, first: Int, includeRetired: Boolean, last: Int): Ordering_MarketingDigestTodoConnection!
   Ordering_MarketingDigestTodosByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_MarketingDigestTodo!]!
   Ordering_MarketingDigestTodosRefs(ids: [ID!]!): [Ordering_MarketingDigestTodoRef!]!
+  Ordering_Notice(id: ID!, includeRetired: Boolean): Ordering_Notice
+  Ordering_Notices(after: String, before: String, filter: Ordering_NoticeFilter, first: Int, includeRetired: Boolean, last: Int, orderBy: Ordering_NoticeOrderBy): Ordering_NoticeConnection!
+  Ordering_NoticesByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_Notice!]!
+  Ordering_NoticesRefs(ids: [ID!]!): [Ordering_NoticeRef!]!
   Ordering_NotificationDeliveries(after: String, before: String, filter: Ordering_NotificationDeliveryFilter, first: Int, includeRetired: Boolean, last: Int, orderBy: Ordering_NotificationDeliveryOrderBy): Ordering_NotificationDeliveryConnection!
   Ordering_NotificationDeliveriesByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_NotificationDelivery!]!
   Ordering_NotificationDeliveriesRefs(ids: [ID!]!): [Ordering_NotificationDeliveryRef!]!
@@ -2712,6 +2793,7 @@ type Subscription {
   onOrdering_Customer_UpdateAddress(id: ID): CommandResult
   onOrdering_Customer_UpdateEmail(id: ID): CommandResult
   onOrdering_EmailVerificationChallenges(id: ID): CommandResult
+  onOrdering_MarkNotificationRead(id: ID): CommandResult
   onOrdering_PlaceOrder(id: ID): CommandResult
   onOrdering_RelistSyncedProduct(id: ID): CommandResult
   onOrdering_SetShippingFee(id: ID): CommandResult

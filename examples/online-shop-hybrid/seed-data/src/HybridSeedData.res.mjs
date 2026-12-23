@@ -70,6 +70,11 @@ let views = [
     _0: "Ordering_NotificationDeliveries"
   },
   {
+    TAG: "Unfillable",
+    _0: "Ordering_Notices",
+    _1: "a notice is kept only for a recipient who chose the inbox, and no seeded one has"
+  },
+  {
     TAG: "Seeded",
     _0: "Ordering_SendNotificationTodos"
   }

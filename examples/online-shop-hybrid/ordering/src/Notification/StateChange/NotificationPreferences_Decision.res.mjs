@@ -7,21 +7,9 @@ import * as Notification_Rules$TraitNotification from "@reventlessdev/trait-noti
 function posture(category, channel) {
   switch (category) {
     case "OrderConfirmation" :
-      switch (channel) {
-        case "Email" :
-          return true;
-        case "Sms" :
-        case "Push" :
-          return false;
-      }
+      return channel === "Email";
     case "ShippingUpdate" :
-      switch (channel) {
-        case "Email" :
-          return true;
-        case "Sms" :
-        case "Push" :
-          return false;
-      }
+      return channel === "Email";
     default:
       return false;
   }
@@ -57,6 +45,8 @@ function channelKey(channel) {
       return "Sms";
     case "Push" :
       return "Push";
+    case "Inbox" :
+      return "Inbox";
   }
 }
 
@@ -68,6 +58,8 @@ function channelOf(channel) {
       return "Sms";
     case "Push" :
       return "Push";
+    case "Inbox" :
+      return "Inbox";
   }
 }
 
@@ -185,6 +177,12 @@ function named(recipientId, fact) {
     case "Claimed" :
     case "Released" :
       return;
+    case "Read" :
+      return {
+        TAG: "NotificationRead",
+        recipientId: recipientId,
+        reference: fact.reference
+      };
   }
 }
 
@@ -222,6 +220,11 @@ function decide(state, command) {
         TAG: "Unsubscribe",
         category: categoryKey(command.category),
         channel: channelKey(command.channel)
+      });
+    case "MarkNotificationRead" :
+      return through(state, command.recipientId, {
+        TAG: "MarkRead",
+        reference: command.reference
       });
     case "ChooseDigestTime" :
       if (state.contacts.length === 0) {

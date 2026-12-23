@@ -13,6 +13,7 @@ let channelName = (channel: NotificationPreferences.channel) =>
   | Email => "Email"
   | Sms => "Sms"
   | Push => "Push"
+  | Inbox => "Inbox"
   }
 
 // A decision opens the row and a settlement closes it. `Update` rather than
@@ -21,6 +22,7 @@ let channelName = (channel: NotificationPreferences.channel) =>
 // dropping it is what makes that visible instead of fabricating a half-row.
 let project = ({event, meta}) =>
   switch event {
+  | NotificationRequested({channel: Inbox}) => []
   | NotificationRequested({
       recipientId,
       category,

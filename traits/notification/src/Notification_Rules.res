@@ -17,15 +17,27 @@ is the opposite. So the fallback *rule* lives here — an absent choice defers t
 the posture — and the *table* is passed in as `~posture`. A trait that hard-coded
 either answer would be wrong for half its hosts.
 */
-/** How a recipient is reached. Mirrors `Reventless.Messaging.channel`, which is
+/** How a recipient is reached. The first three mirror `Reventless.Messaging.channel`,
     the platform capability's vocabulary; this one is the domain's, so it carries
-    a host's schema and travels on the wire. `Notification_Send` maps the two. */
+    a host's schema and travels on the wire. The host's send slice maps the two.
+
+    `Inbox` is the list the app itself shows a recipient. Nothing is sent for it:
+    a request on it is kept as a row the recipient reads and marks read. */
 type channel =
   | Email
   | Sms
   | Push
+  | Inbox
 
-let channels = [Email, Sms, Push]
+let channels = [Email, Sms, Push, Inbox]
+
+/** Whether a channel reaches an address outside the app. `Inbox` does not, so it
+    is never undeliverable and choosing it needs no announced contact. */
+let needsAddress = channel =>
+  switch channel {
+  | Email | Sms | Push => true
+  | Inbox => false
+  }
 
 /** A selectable kind of notification, as its host spells it. A key rather than a
     variant for the same reason the attachments trait's `ref` is a string: the
@@ -88,6 +100,9 @@ type op =
         client that could claim a source would be silencing somebody else's mail. */
   | Claim({source: source, by: string})
   | Release({source: source})
+  /** The recipient has read one kept notice. A client's command: whose notice it
+        is comes from the caller, never from the reference. */
+  | MarkRead({reference: string})
 
 /** What the competency decided, for the host to name in its own events. */
 type fact =
@@ -95,7 +110,8 @@ type fact =
   | Subscribed({category: category, channel: channel})
   | Unsubscribed({category: category, channel: channel})
   /** The addressed message. `address` is the snapshot delivery uses, which is
-        why it is on the fact and not looked up again later. */
+        why it is on the fact and not looked up again later. Empty on `Inbox`,
+        which has none. */
   | Requested({category: category, reference: string, channel: channel, address: string})
   /** They are reachable and said no. */
   | Suppressed({category: category, reference: string})
@@ -118,9 +134,14 @@ type fact =
   | Deferred({reference: string, source: source})
   | Claimed({source: source, by: string})
   | Released({source: source})
+  | Read({reference: string})
 
+/** Where a channel reaches this recipient, `None` when it cannot. `Inbox` always
+    can, at the empty address. */
 let addressFor = (t, channel) =>
-  t.contacts->Array.find(((c, _)) => c == channel)->Option.map(((_, address)) => address)
+  needsAddress(channel)
+    ? t.contacts->Array.find(((c, _)) => c == channel)->Option.map(((_, address)) => address)
+    : Some("")
 
 /** Whether this cell is on: the recipient's own choice if they made one, else the
     host's posture for that kind. */
@@ -164,11 +185,15 @@ let evolve = (t, fact) =>
   | Requested(_)
   | Suppressed(_)
   | Undeliverable(_)
-  | Deferred(_) => t
+  | Deferred(_)
+  | Read(_) => t
   }
 
 /** The one refusal: preferences for somebody the directory has never heard of. */
 type refusal = RecipientUnknown
+
+/** Nobody has announced them, and this channel needs somebody to have. */
+let unknownOn = (t, channel) => needsAddress(channel) && t.contacts->Array.length == 0
 
 /** The whole competency, in one function.
 
@@ -187,14 +212,14 @@ let decide = (t, op, ~posture: (category, channel) => bool): result<array<fact>,
     addressFor(t, channel) == Some(address) ? Ok([]) : Ok([Announced({channel, address})])
 
   | Subscribe({category, channel}) =>
-    t.contacts->Array.length == 0
+    unknownOn(t, channel)
       ? Error(RecipientUnknown)
       : enabled(t, ~posture, category, channel)
       ? Ok([])
       : Ok([Subscribed({category, channel})])
 
   | Unsubscribe({category, channel}) =>
-    t.contacts->Array.length == 0
+    unknownOn(t, channel)
       ? Error(RecipientUnknown)
       : enabled(t, ~posture, category, channel)
       ? Ok([Unsubscribed({category, channel})])
@@ -208,6 +233,10 @@ let decide = (t, op, ~posture: (category, channel) => bool): result<array<fact>,
     | None => Ok([])
     | Some(_) => Ok([Released({source: src})])
     }
+
+  // Recorded without asking whether it was read before: knowing would mean folding
+  // every reference ever kept. The view it closes is idempotent.
+  | MarkRead({reference}) => Ok([Read({reference: reference})])
 
   // The handover, and the whole of it. A `Configured` request is the second
   // producer's own and always goes through; a `Default` one is the compiled

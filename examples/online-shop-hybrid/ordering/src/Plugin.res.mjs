@@ -4,6 +4,7 @@ import * as Id$Reventless from "@reventlessdev/reventless-spec/src/types/Id.res.
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Orders$OrderingPlugin from "./Order/StateViewStream/Orders.res.mjs";
 import * as ProductId$CatalogSpec from "@reventlessdev/online-shop-hybrid-catalog-spec/src/ProductId.res.mjs";
+import * as Notices$OrderingPlugin from "./Notification/StateViewStream/Notices.res.mjs";
 import * as OrderId$OrderingPlugin from "./Order/OrderId.res.mjs";
 import * as Customer$OrderingPlugin from "./Customer/Aggregate/Customer.res.mjs";
 import * as Customers$OrderingPlugin from "./Customer/ReadModelStream/Customers.res.mjs";
@@ -20,6 +21,7 @@ import * as SendNotification$OrderingPlugin from "./Notification/OutboundTransla
 import * as AvailableProducts$OrderingPlugin from "./CatalogProduct/StateViewStream/AvailableProducts.res.mjs";
 import * as Customer_Decision$OrderingPlugin from "./Customer/Aggregate/Customer_Decision.res.mjs";
 import * as Orders_Projection$OrderingPlugin from "./Order/StateViewStream/Orders_Projection.res.mjs";
+import * as Notices_Projection$OrderingPlugin from "./Notification/StateViewStream/Notices_Projection.res.mjs";
 import * as NotificationIntake$OrderingPlugin from "./Notification/Automation/NotificationIntake.res.mjs";
 import * as Products_Extension$OrderingPlugin from "./Extension/Products_Extension.res.mjs";
 import * as ShipOrder_Decision$OrderingPlugin from "./Order/StateChange/ShipOrder_Decision.res.mjs";
@@ -265,6 +267,26 @@ function Make(Platform) {
   })({
     project: AvailableProducts_Projection$OrderingPlugin.project,
     moduleUrl: AvailableProducts_Projection$OrderingPlugin.moduleUrl
+  });
+  let NoticesStreamSlice = Platform.StateViewSliceStream.Make({
+    name: Notices$OrderingPlugin.name,
+    moduleUrl: Notices$OrderingPlugin.moduleUrl,
+    stateSchema: Notices$OrderingPlugin.stateSchema,
+    Id: {
+      schema: Id$Reventless.StringPure.schema,
+      make: prim => prim,
+      makeFromString: prim => prim,
+      toString: prim => prim,
+      cmp: Id$Reventless.StringPure.cmp
+    },
+    consumedEventSchema: Notices$OrderingPlugin.consumedEventSchema,
+    config: Notices$OrderingPlugin.config,
+    subIdConfig: undefined,
+    authorization: Notices$OrderingPlugin.authorization,
+    visibility: Notices$OrderingPlugin.visibility
+  })({
+    project: Notices_Projection$OrderingPlugin.project,
+    moduleUrl: Notices_Projection$OrderingPlugin.moduleUrl
   });
   let NotificationDeliveriesStreamSlice = Platform.StateViewSliceStream.Make({
     name: NotificationDeliveries$OrderingPlugin.name,
@@ -543,6 +565,7 @@ function Make(Platform) {
   });
   let pluginStructure = Platform.Plugin.makePluginDefinition("Ordering", [CustomerAggregate], [CustomersReadModel], [
     AvailableProductsStreamSlice,
+    NoticesStreamSlice,
     NotificationDeliveriesStreamSlice,
     NotificationSubscriptionsStreamSlice,
     OrdersStreamSlice
@@ -631,6 +654,10 @@ function Make(Platform) {
       "Notification"
     ],
     [
+      "Notices",
+      "Notification"
+    ],
+    [
       "NotificationDeliveries",
       "Notification"
     ],
@@ -693,6 +720,7 @@ function Make(Platform) {
     SyncCatalogProductSlice
   ], [
     AvailableProductsStreamSlice,
+    NoticesStreamSlice,
     NotificationDeliveriesStreamSlice,
     NotificationSubscriptionsStreamSlice,
     OrdersStreamSlice
@@ -743,6 +771,7 @@ function Make(Platform) {
     ShipOrderSlice: ShipOrderSlice,
     SyncCatalogProductSlice: SyncCatalogProductSlice,
     AvailableProductsStreamSlice: AvailableProductsStreamSlice,
+    NoticesStreamSlice: NoticesStreamSlice,
     NotificationDeliveriesStreamSlice: NotificationDeliveriesStreamSlice,
     NotificationSubscriptionsStreamSlice: NotificationSubscriptionsStreamSlice,
     OrdersStreamSlice: OrdersStreamSlice,

@@ -7,8 +7,13 @@ import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js
 let channels = [
   "Email",
   "Sms",
-  "Push"
+  "Push",
+  "Inbox"
 ];
+
+function needsAddress(channel) {
+  return channel !== "Inbox";
+}
 
 let empty_contacts = [];
 
@@ -27,7 +32,11 @@ function claimedBy(t, source) {
 }
 
 function addressFor(t, channel) {
-  return Stdlib_Option.map(t.contacts.find(param => param[0] === channel), param => param[1]);
+  if (needsAddress(channel)) {
+    return Stdlib_Option.map(t.contacts.find(param => param[0] === channel), param => param[1]);
+  } else {
+    return "";
+  }
 }
 
 function enabled(t, posture, category, channel) {
@@ -95,6 +104,14 @@ function evolve(t, fact) {
   }
 }
 
+function unknownOn(t, channel) {
+  if (needsAddress(channel)) {
+    return t.contacts.length === 0;
+  } else {
+    return false;
+  }
+}
+
 function decide(t, op, posture) {
   switch (op.TAG) {
     case "Announce" :
@@ -116,15 +133,14 @@ function decide(t, op, posture) {
         };
       }
     case "Subscribe" :
-      if (t.contacts.length === 0) {
+      let channel$1 = op.channel;
+      let category = op.category;
+      if (unknownOn(t, channel$1)) {
         return {
           TAG: "Error",
           _0: "RecipientUnknown"
         };
-      }
-      let channel$1 = op.channel;
-      let category = op.category;
-      if (enabled(t, posture, category, channel$1)) {
+      } else if (enabled(t, posture, category, channel$1)) {
         return {
           TAG: "Ok",
           _0: []
@@ -140,15 +156,14 @@ function decide(t, op, posture) {
         };
       }
     case "Unsubscribe" :
-      if (t.contacts.length === 0) {
+      let channel$2 = op.channel;
+      let category$1 = op.category;
+      if (unknownOn(t, channel$2)) {
         return {
           TAG: "Error",
           _0: "RecipientUnknown"
         };
-      }
-      let channel$2 = op.channel;
-      let category$1 = op.category;
-      if (enabled(t, posture, category$1, channel$2)) {
+      } else if (enabled(t, posture, category$1, channel$2)) {
         return {
           TAG: "Ok",
           _0: [{
@@ -244,17 +259,27 @@ function decide(t, op, posture) {
           _0: []
         };
       }
+    case "MarkRead" :
+      return {
+        TAG: "Ok",
+        _0: [{
+            TAG: "Read",
+            reference: op.reference
+          }]
+      };
   }
 }
 
 export {
   channels,
+  needsAddress,
   empty,
   claimedBy,
   addressFor,
   enabled,
   withChoice,
   evolve,
+  unknownOn,
   decide,
 }
 /* No side effect */

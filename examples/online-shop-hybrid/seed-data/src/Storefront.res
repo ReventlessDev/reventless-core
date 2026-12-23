@@ -42,7 +42,7 @@ let manifest: ReventlessInfra.Platform.bakedManifest = {
     // curate the domain it is a picture of.
     {
       plugin: "Ordering",
-      views: ["Orders", "NotificationSubscriptions", "NotificationDeliveries"],
+      views: ["Orders", "NotificationSubscriptions", "NotificationDeliveries", "Notices"],
       commands: [
         "PlaceOrder",
         "CancelOrder",
@@ -50,6 +50,7 @@ let manifest: ReventlessInfra.Platform.bakedManifest = {
         "ReopenOrder",
         "Subscribe",
         "Unsubscribe",
+        "MarkNotificationRead",
       ],
       derived: [],
     },

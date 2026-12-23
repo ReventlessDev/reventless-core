@@ -92,6 +92,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     AvailableProducts,
     AvailableProducts_Projection,
   )
+  module NoticesStreamSlice = Platform.StateViewSliceStream.Make(Notices, Notices_Projection)
   module NotificationDeliveriesStreamSlice = Platform.StateViewSliceStream.Make(
     NotificationDeliveries,
     NotificationDeliveries_Projection,
@@ -157,6 +158,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     ~readModels=[module(CustomersReadModel)],
     ~stateViewSlices=[
       module(AvailableProductsStreamSlice),
+      module(NoticesStreamSlice),
       module(NotificationDeliveriesStreamSlice),
       module(NotificationSubscriptionsStreamSlice),
       module(OrdersStreamSlice),
@@ -196,6 +198,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ("EmailVerificationChallenges", "Customer"),
       ("GeocodeCustomerAddress", "Customer"),
       ("MarketingDigest", "Notification"),
+      ("Notices", "Notification"),
       ("NotificationDeliveries", "Notification"),
       ("NotificationIntake", "Notification"),
       ("NotificationPreferences", "Notification"),
@@ -233,6 +236,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ],
       ~stateViewSlices=[
         module(AvailableProductsStreamSlice),
+        module(NoticesStreamSlice),
         module(NotificationDeliveriesStreamSlice),
         module(NotificationSubscriptionsStreamSlice),
         module(OrdersStreamSlice),

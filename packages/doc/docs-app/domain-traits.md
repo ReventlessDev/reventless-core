@@ -297,12 +297,16 @@ becomes an addressed message. Delivery is the platform's: the send slice reaches
   `Suppressed`; enabled-but-unaddressable and never-announced are both
   `Undeliverable`. One fact for all of them would hide every delivery gap behind a
   legitimate preference.
+- **A list the recipient reads in the app is a channel**, `Inbox`, beside email, SMS and
+  push. It needs no address, so nobody is unreachable on it, and the recipient turns a
+  kind on or off there as anywhere else. Nothing is sent for it: a view keeps the
+  notice, unread until its recipient marks it read.
 - **Re-announcing an address already on file appends nothing** — safe because the
   relay's row completes on the publish rather than on an event coming back.
 
 Shape: this is the trait that **brings its own components** rather than adding arms
-to something the host had — a `StateChangeSlice`, an `OutboundTranslationSlice` for
-the send, and two views, none of which existed before. So the emitter writes five
+to something the host had — two `StateChangeSlice`s, an `OutboundTranslationSlice` for
+the send, and the view of kept notices, none of which existed before. So the emitter writes nine
 files whole and the host's part shrinks to two **relays**: one saying which of its
 events announce a contact, one saying which occurrence earns a notification and
 what it says. Those are printed, not written — what a host's events mean is the one
@@ -316,7 +320,7 @@ The hybrid example (`examples/online-shop-hybrid`) is the specimen host of all t
 |---|---|---|---|
 | address-geocoding | `Customer` aggregate (Ordering) | the `SetLocation` / `MarkAddressUnresolvable` commands, `LocationSet` / `AddressLocated` / `AddressUnresolvable` events, the `GeocodeCustomerAddress` outbound slice, `Customers.geolocation` | `ordering/tests/Customer/AddressGeocodingConformance_GWT.res` |
 | attachments | `Product` (Catalog) | the `ProductImages` slice, `Products.productImage` + `Products.productImages` | `catalog/tests/Product/ProductImagesConformance_GWT.res` |
-| notification | Ordering, no host component at all | the `NotificationPreferences` slice, `SendNotification`, and the `NotificationDeliveries` / `NotificationSubscriptions` views — plus the two relays the host writes | `ordering/tests/Notification/NotificationConformance_GWT.res` |
+| notification | Ordering, no host component at all | the `NotificationPreferences` slice, `SendNotification`, and the `Notices` / `NotificationDeliveries` / `NotificationSubscriptions` views — plus the two relays the host writes | `ordering/tests/Notification/NotificationConformance_GWT.res` |
 | attachments | `Category` (Catalog) | the `CategoryImages` slice, `Categories.categoryImage` + `Categories.categoryImages` | `catalog/tests/Category/CategoryImagesConformance_GWT.res` |
 
 Two hosts for the attachment trait is deliberate: a contract validated against one

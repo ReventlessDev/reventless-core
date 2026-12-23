@@ -73,6 +73,14 @@
           "scopedLabel": "My Notifications",
           "order": 26
         }
+      },
+      "Notices": {
+        "nav": {
+          "group": "Shop",
+          "label": "Notices",
+          "scopedLabel": "My Notices",
+          "order": 27
+        }
       }
     },
     "audiences": {

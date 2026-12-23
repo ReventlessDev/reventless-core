@@ -17,6 +17,8 @@ function channelName(channel) {
       return "Sms";
     case "Push" :
       return "Push";
+    case "Inbox" :
+      return "Inbox";
   }
 }
 
@@ -25,23 +27,28 @@ function project(param) {
   let event = param.event;
   switch (event.TAG) {
     case "NotificationRequested" :
+      let channel = event.channel;
       let reference = event.reference;
-      return [{
-          TAG: "Set",
-          _0: reference,
-          _1: {
-            reference: reference,
-            recipientId: event.recipientId,
-            category: event.category,
-            outcome: "Requested",
-            channel: channelName(event.channel),
-            subjectType: event.subjectType,
-            subjectRef: event.subjectRef,
-            origin: originName(event.origin),
-            detail: "",
-            decidedAt: meta.time
-          }
-        }];
+      if (channel === "Inbox") {
+        return [];
+      } else {
+        return [{
+            TAG: "Set",
+            _0: reference,
+            _1: {
+              reference: reference,
+              recipientId: event.recipientId,
+              category: event.category,
+              outcome: "Requested",
+              channel: channelName(channel),
+              subjectType: event.subjectType,
+              subjectRef: event.subjectRef,
+              origin: originName(event.origin),
+              detail: "",
+              decidedAt: meta.time
+            }
+          }];
+      }
     case "NotificationSuppressed" :
       let reference$1 = event.reference;
       return [{

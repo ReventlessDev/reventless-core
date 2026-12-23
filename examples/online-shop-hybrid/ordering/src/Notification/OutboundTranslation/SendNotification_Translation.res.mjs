@@ -7,8 +7,12 @@ import * as Phone$Reventless from "@reventlessdev/reventless-spec/src/semantic/P
 import * as Messaging$Reventless from "@reventlessdev/reventless-spec/src/semantic/Messaging.res.mjs";
 
 function collect(event, param) {
-  let address = event.address;
+  let channel = event.channel;
   let reference = event.reference;
+  if (channel === "Inbox") {
+    return [];
+  }
+  let address = event.address;
   if (typeof address !== "object") {
     if (address === "Erased") {
       return [];
@@ -29,7 +33,7 @@ function collect(event, param) {
         {
           recipientId: event.recipientId,
           reference: reference,
-          channel: event.channel,
+          channel: channel,
           address: address._0,
           subject: event.subject,
           body: body._0
@@ -55,6 +59,11 @@ function recipientFor(item) {
       return {
         TAG: "Error",
         _0: "a push address names its issuing service, and the directory stores one flat address"
+      };
+    case "Inbox" :
+      return {
+        TAG: "Error",
+        _0: "a kept notice is not sent"
       };
   }
 }

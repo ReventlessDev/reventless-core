@@ -82,6 +82,7 @@
       "NotificationDeferred": "recipientId",
       "NotificationDelivered": "recipientId",
       "NotificationFailed": "recipientId",
+      "NotificationRead": "recipientId",
       "NotificationRequested": "recipientId",
       "NotificationSourceClaimed": "sourceId",
       "NotificationSourceReleased": "sourceId",

@@ -17,7 +17,8 @@ let manifest_components = [
     views: [
       "Orders",
       "NotificationSubscriptions",
-      "NotificationDeliveries"
+      "NotificationDeliveries",
+      "Notices"
     ],
     commands: [
       "PlaceOrder",
@@ -25,7 +26,8 @@ let manifest_components = [
       "ShipOrder",
       "ReopenOrder",
       "Subscribe",
-      "Unsubscribe"
+      "Unsubscribe",
+      "MarkNotificationRead"
     ],
     derived: []
   }

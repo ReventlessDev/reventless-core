@@ -30,12 +30,14 @@ type category =
 
 // How they are reached. Mirrors `Reventless.Messaging.channel` — the domain
 // declares its own so the vocabulary carries a schema and survives on the wire;
-// `SendNotification_Translation` is the one place the two are mapped.
+// `SendNotification_Translation` is the one place the two are mapped. `Inbox` is
+// the shop's own list of notices, kept by the `Notices` view and sent nowhere.
 @schema
 type channel =
   | Email
   | Sms
   | Push
+  | Inbox
 
 // Why a request exists: the compiled table in `NotificationIntake`, or a rule
 // somebody configured on top of it. Recorded on the request that goes out, so
@@ -68,6 +70,9 @@ type command =
   // the field with the authenticated caller before the command is published.
   | Subscribe({@owner recipientId: string, category: category, channel: channel})
   | Unsubscribe({@owner recipientId: string, category: category, channel: channel})
+  // The recipient has read one of their kept notices. `@owner` decides whose, so a
+  // reference that is somebody else's marks nothing.
+  | MarkNotificationRead({@owner recipientId: string, reference: string})
   // When in the day the recipient wants the marketing digest, on their own clock:
   // an hour and minute, read in `zone` (an IANA name such as "Europe/Berlin"; empty
   // is UTC). Plain fields rather than a `Schedule.time`, because a person picks a
@@ -144,6 +149,7 @@ type event =
       // directory holds. Answering "where was this confirmation sent" therefore
       // means reading the log, which is the right reach for personal data —
       // available to an investigation, not to every reader of a view.
+      // Empty on `Inbox`, which has no address.
       @pii("recipientId") address: string,
       subjectType: string,
       subjectRef: string,
@@ -186,6 +192,7 @@ type event =
   // consumed-but-not-produced key, which is what makes the claim read cross
   // partitions at all. The value is the same; only the fact is descriptive.
   | NotificationDeferred({recipientId: string, reference: string, sourceKey: string})
+  | NotificationRead({recipientId: string, reference: string})
   | NotificationDelivered({recipientId: string, reference: string, providerRef: string})
   | NotificationFailed({recipientId: string, reference: string, reason: string})
 

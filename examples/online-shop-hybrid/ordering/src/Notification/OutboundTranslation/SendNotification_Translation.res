@@ -4,6 +4,8 @@
 // of the same event lands on the row that is already there.
 let collect = (event, ~sourceId as _) =>
   switch event {
+  // Kept in the shop by the `Notices` view; there is nothing to send.
+  | NotificationRequested({channel: Inbox}) => []
   | NotificationRequested({
       recipientId,
       reference,
@@ -38,6 +40,8 @@ let recipientFor = (item: outboundItem) =>
   // stored shape it needs, in the commit that justifies the columns.
   | Push =>
     Error("a push address names its issuing service, and the directory stores one flat address")
+  // `collect` opens no row for one, so this is only what the switch requires.
+  | Inbox => Error("a kept notice is not sent")
   }
 
 let translate = async (_id, item: outboundItem, ~capabilities: Reventless.Capabilities.t) =>

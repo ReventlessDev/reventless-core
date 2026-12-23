@@ -8,6 +8,10 @@
 // for the send. This view is the domain-visible answer instead: it starts at the
 // decision, so a notification that was never sent because the recipient said no
 // has a row here and no row there.
+//
+// A notice kept on `Inbox` is not a delivery and has its row in `Notices`. Rows
+// here are keyed by the reference alone, so it would replace the row of the email
+// sent for the same reference.
 
 @@reventless.spec
 
