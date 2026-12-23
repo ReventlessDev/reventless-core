@@ -183,9 +183,9 @@ turned, as `make` and `allocate` already hold. Revisit if a rule needs the lower
 it as a third rounding under its own name then.
 
 **MRQ2. Does `PricePer.charge` take the rounding too?** It rounds half away from zero today, and
-[the quantities plan](../a-field-holds-a-quantity-in-its-unit.md) said to take the rule as an
+[the quantities plan](a-field-holds-a-quantity-in-its-unit.md) said to take the rule as an
 argument once a market needs another one
-([QCQ1](../a-field-holds-a-quantity-in-its-unit.md#open-questions) there). **Recommendation: not in
+([QCQ1](a-field-holds-a-quantity-in-its-unit.md#open-questions) there). **Recommendation: not in
 this plan.** `charge` calls the one `Money.round` and keeps its rule, so no caller changes.
 Revisit when an app charges a quantity under another rounding: the argument is then one line.
 

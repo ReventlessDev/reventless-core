@@ -1,16 +1,12 @@
 # Plan: a value type anyone may declare
 
 **Date:** 2026-11-29<br/>
-**Status:** 🔨 In progress. [VC1 to VC3](#steps) (the generic types) built 2026-11-29, not yet
-released; [VC4](#vc4-a-recorded-event-is-read-by-its-shape) (reading history) and
-[VC5](#vc5-valuemake) (the maker, the PPX's reading of declared text types) and
-[VC6](#vc6-declared-values-on-the-platform-entries) (published values) built, not yet released;
-[VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and not part of this
-run; [VC8](#vc8-the-energy-and-charging-types) (the energy types) built, released as
-`@reventlessdev/trait-energy` and moved 2026-11-30 to `values/energy` as
-`@reventlessdev/values-energy`, not yet released under that name, its German words awaiting review;
-[VC9](#vc9-a-value-types-other-languages-are-catalogues) (other languages as catalogues) built
-2026-11-30, not yet released.<br/>
+**Status:** 🔨 In progress. [VC1 to VC6](#steps) and
+[VC9](#vc9-a-value-types-other-languages-are-catalogues) built 2026-11-29 to 2026-11-30 and
+released; [VC8](#vc8-the-energy-and-charging-types) (the energy types) released as
+`@reventlessdev/values-energy`, its German words awaiting review;
+[VC7](#vc7-the-text-types-become-abstract) (abstract types) not started, and the one step
+left.<br/>
 **Part of:** a wider plan that orders this work with the screens and the authoring tools; this plan
 holds core's part, and nothing in it waits on another repo until [VC7](#vc7-the-text-types-become-abstract).<br/>
 **Facts from:** this repo at `a7ebd20b8`, surveyed 2026-11-29.

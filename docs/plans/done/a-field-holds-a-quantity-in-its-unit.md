@@ -1,7 +1,7 @@
 # Plan: a field holds a quantity in its unit, and a price per unit is money
 
 **Date:** 2026-11-19<br/>
-**Status:** 🔨 Built, not yet released: [QC1 to QC6](#steps), 2026-11-19. Before that, the
+**Status:** ✅ Built and released: [QC1 to QC6](#steps), 2026-11-19. Before that, the
 catalogue keeps a unit whole in an identifier's English (`deliveredKWh` reads *Delivered kWh*),
 `f3da9ed2f`. Where the build differs from the steps below:
 - a unit's schema is named in words, `Reventless.Energy.kilowattHour`, not `Energy.kWh`: a value's
@@ -15,7 +15,7 @@ catalogue keeps a unit whole in an identifier's English (`deliveredKWh` reads *D
   that are not a field's value.
 
 [QC7](#qc7-energy-is-power-held-over-time), energy as power held over time, built 2026-11-23,
-not yet released.<br/>
+released.<br/>
 **Part of:** a wider plan that orders this work with the readers of a plugin's schema; this plan
 holds core's part, and nothing in it waits on another repo.<br/>
 **Facts from:** this repo at `f3da9ed2f`, surveyed 2026-11-19.
@@ -133,7 +133,7 @@ declared quantity's keys are written once per plugin.
   (money's parts), so a tool that writes a scenario's value knows how; `SemanticValueTypesTest`
   covers both.
 - The docs' semantic types page (`packages/doc`) gains *Quantities and their units* and *A price
-  per unit*, with the Amperia-like example of energy and a price per kWh.
+  per unit*, with the example of energy and a price per kWh.
 
 ### QC7. Energy is power held over time
 

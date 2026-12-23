@@ -1,16 +1,17 @@
 # Plan: an automation's scenario builds the rows it works through from events
 
 **Date:** 2026-12-10<br/>
-**Status:** 🚧 Steps [RB1 to RB4](#4-the-steps), decisions RBD1 to RBD5 (*RB* for *rows built*).<br/>
+**Status:** ✅ Built 2026-12-10 and released. Steps [RB1 to RB4](#4-the-steps), decisions
+[RBD1 to RBD5](#5-what-was-decided) (*RB* for *rows built*).<br/>
 **From:** a review on 2026-12-10 of an app's scenarios for an automation that works through a
 view. Each case gave the sweep's rows by hand, as JSON. The rows named things the case's title did
 not (`session-1` where the title said whose it was), could hold values the view never shows, and
 the Scenarios page drew nothing for them, so the case looked as if it ignored the view.<br/>
 **Builds on:**
-[an automation works through a view's rows while a time lasts](done/an-automation-works-through-a-views-rows-while-a-time-lasts.md)
-(*the rows plan*), whose [WR4](done/an-automation-works-through-a-views-rows-while-a-time-lasts.md#wr4-the-gwt-dsl-gives-the-rows)
+[an automation works through a view's rows while a time lasts](an-automation-works-through-a-views-rows-while-a-time-lasts.md)
+(*the rows plan*), whose [WR4](an-automation-works-through-a-views-rows-while-a-time-lasts.md#wr4-the-gwt-dsl-gives-the-rows)
 this replaces.<br/>
-**Relates to:** [the automation guide](../../packages/doc/docs-app/components/automationslice.md#working-through-a-views-rows).
+**Relates to:** [the automation guide](../../../packages/doc/docs-app/components/automationslice.md#working-through-a-views-rows).
 
 > **Questions and short answers**
 >
@@ -29,12 +30,12 @@ this replaces.<br/>
 
 - A scenario hands a sweep fixed rows: `whenSweep(~now, ~rows=rowsOf(View.stateSchema, […]))`,
   `andThenSweep(~now, ~rows)` and `whenTick(~at, ~rows)`
-  ([`Automation_GWT`](../../reventless/gwt/src/Automation_GWT.res)). The rows plan chose this on
+  ([`Automation_GWT`](../../../reventless/gwt/src/Automation_GWT.res)). The rows plan chose this on
   purpose: the rows are given, not projected
-  ([WR4](done/an-automation-works-through-a-views-rows-while-a-time-lasts.md#wr4-the-gwt-dsl-gives-the-rows)).
+  ([WR4](an-automation-works-through-a-views-rows-while-a-time-lasts.md#wr4-the-gwt-dsl-gives-the-rows)).
 - The scenario sidecar records neither the rows nor the sweep. `whenTick` is no verb it knows,
   so a case's *when* is empty; `andThenSweep` is not recorded either
-  ([`SidecarEmit`](../../packages/reventless-ppx/src/ppx/SidecarEmit.ml)).
+  ([`SidecarEmit`](../../../packages/reventless-ppx/src/ppx/SidecarEmit.ml)).
 
 ## 2. What is missing
 
@@ -114,7 +115,7 @@ with `givenEvents`. The sweeps (`whenSweep`, `whenTick`, `andThenSweep`) take on
 
 - The catalog's *mark down category for sale* gives products added, archived and in another
   category instead of rows.
-- [The guide's *Working through a view's rows*](../../packages/doc/docs-app/components/automationslice.md#working-through-a-views-rows)
+- [The guide's *Working through a view's rows*](../../../packages/doc/docs-app/components/automationslice.md#working-through-a-views-rows)
   says how a scenario builds the rows.
 
 ### RB4. Release
@@ -127,7 +128,7 @@ with `givenEvents`. The sweeps (`whenSweep`, `whenTick`, `andThenSweep`) take on
 | --- | --- | --- |
 | RBD1 | A scenario gives events, and the view's projection makes the rows; a sweep is given no rows | A row nobody projected can hold what the view never shows; the events are what the case's reader knows |
 | RBD2 | Every given event that the view reads feeds it, whether or not a mapping takes it too | One log feeds both at run time; an event written twice would be a scenario the runtime never sees |
-| RBD3 | A scenario does not show the view's lag | Lag is how the platform runs, not what the automation decides; the rows plan already accepts it ([WRQ3](done/an-automation-works-through-a-views-rows-while-a-time-lasts.md#5-what-was-decided)) |
+| RBD3 | A scenario does not show the view's lag | Lag is how the platform runs, not what the automation decides; the rows plan already accepts it ([WRQ3](an-automation-works-through-a-views-rows-while-a-time-lasts.md#5-what-was-decided)) |
 | RBD4 | The view is named once per file (`include View(V, P)`), not per sweep | Every case of the automation reads the same view; the slice's `module Rows` names it, and a test names the projection that builds it |
 | RBD5 | A verb per list of events (`givenEvents`, `givenViewEvents`, their `At` forms, `andThenEvents`, `andThenViewEvents`), each typed by its module, rather than a wrapper per event | The case reads as the story: no event repeats what its list already says. Every app's automation reads one log besides the `Clock`, whose ticks `whenTick` makes; the wrapper stays only for the DSL's own tests of two sources |
 

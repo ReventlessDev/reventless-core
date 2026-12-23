@@ -1,18 +1,14 @@
 # Plan: one inbound translation takes several messages
 
 **Date:** 2026-12-06<br/>
-**Status:** ✅ Built 2026-12-06, steps [IM1 to IM5](#2-the-steps), not yet released; tested on the
+**Status:** ✅ Built 2026-12-06 and released, steps [IM1 to IM5](#2-the-steps); tested on the
 local platform only ([§4](#4-known-limits)).<br/>
-**From:** the author's review of Amperia's Charging system on 2026-12-06: three inbound
-translations, *Take Start Session From Charger*, *Take Report Meter Reading From Charger* and
-*Take End Session From Charger*, all hear the same charger, and could be one, as its outbound
-side became one *tell the charger*.<br/>
-**Relates to:** the tools' plan that uses this,
-reventless-tools `docs/plans/one-translation-hears-a-device.md`;
-the tools' outbound plan,
-reventless-tools `docs/plans/one-translation-tells-a-device.md`;
-[stand-ins play what sits at an app's edge](done/stand-ins-play-what-sits-at-an-apps-edge.md);
-[the inbound translation guide](../../packages/doc/docs-app/components/inboundtranslationslice.md).
+**From:** a review of an app on 2026-12-06: three inbound translations, one each for a session's
+start, a meter reading and a session's end, all hear the same device, and could be one, as its
+outbound side became one.<br/>
+**Relates to:**
+[stand-ins play what sits at an app's edge](stand-ins-play-what-sits-at-an-apps-edge.md);
+[the inbound translation guide](../../../packages/doc/docs-app/components/inboundtranslationslice.md).
 
 > **Questions and short answers**
 >
@@ -37,7 +33,7 @@ The steps are numbered IM1 to IM5, IM for *inbound messages*; the decisions IMQ1
 ## 1. What there was
 
 - **`command` is open.** A translation returns `(targetId, command)` pairs of any constructor, and
-  [InboundTranslationSlice_Callback.res](../../reventless/core/src/components/InboundTranslationSlice/InboundTranslationSlice_Callback.res)
+  [InboundTranslationSlice_Callback.res](../../../reventless/core/src/components/InboundTranslationSlice/InboundTranslationSlice_Callback.res)
   checks each against its own rule.
 - **`targetName` is one string.** Every command was stamped with it as its service, whichever
   slice it went to. Nothing routes on it for a DCB slice, whose events are published under their
@@ -58,7 +54,7 @@ The steps are numbered IM1 to IM5, IM for *inbound messages*; the decisions IMQ1
   with the schema its arguments are read from.
 - `inputOf` puts a case's tag back on the arguments its mutation was called with, so `receive`
   parses what the webhook is posted. A case that holds nothing is its name alone.
-- [Dcb_Builder.res](../../reventless/core/src/components/Dcb/Dcb_Builder.res) registers, binds
+- [Dcb_Builder.res](../../../reventless/core/src/components/Dcb/Dcb_Builder.res) registers, binds
   and routes one mutation per door where it had one per slice; the schema generator already finds
   a field's case by the last part of its name.
 - **Tests:** `InboundTranslationCasesTest` in the local package.
@@ -76,7 +72,7 @@ The steps are numbered IM1 to IM5, IM for *inbound messages*; the decisions IMQ1
 
 ### IM4. A seed and a stand-in check a body by its case
 
-- [Seed_Commands.res](../../reventless/seed/src/Seed_Commands.res) gains `casesForSlice`,
+- [Seed_Commands.res](../../../reventless/seed/src/Seed_Commands.res) gains `casesForSlice`,
   `describesSlice` and `checkDoorBody`: a body that names its case in `TAG` is checked against
   that case's mutation, and one that names none, or a case the door has not, is refused with the
   cases there are.
@@ -89,8 +85,8 @@ The steps are numbered IM1 to IM5, IM for *inbound messages*; the decisions IMQ1
   `MeterCharger`. `Standin_PlatformTest` posts both cases through the one signed URL of a running
   local platform, is refused by the register decision on a repeat, and records a reading sent as
   its case's mutation.
-- [The inbound translation guide](../../packages/doc/docs-app/components/inboundtranslationslice.md#one-slice-for-several-messages)
-  and [the stand-ins guide](../../packages/doc/docs-app/components/standins.md) say it.
+- [The inbound translation guide](../../../packages/doc/docs-app/components/inboundtranslationslice.md#one-slice-for-several-messages)
+  and [the stand-ins guide](../../../packages/doc/docs-app/components/standins.md) say it.
 
 ## 3. What was decided
 
