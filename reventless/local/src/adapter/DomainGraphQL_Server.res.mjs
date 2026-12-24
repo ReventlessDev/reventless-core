@@ -271,6 +271,10 @@ function handleWebhook(req, res, path) {
 function scheduleJson(s) {
   return Object.fromEntries([
     [
+      "plugin",
+      Stdlib_Option.mapOr(s.plugin, null, prim => prim)
+    ],
+    [
       "slice",
       s.slice
     ],
@@ -303,7 +307,7 @@ function handleFireSchedule(req, res) {
     let match = field(d, "slice");
     let match$1 = field(d, "key");
     if (match !== undefined && match$1 !== undefined) {
-      LocalAutomationSchedules$ReventlessLocal.fireNow(match, match$1, undefined).then(r => {
+      LocalAutomationSchedules$ReventlessLocal.fireNow(field(d, "plugin"), match, match$1, undefined).then(r => {
         if (r.TAG === "Ok") {
           return _writeJson(res, 200, Object.fromEntries([[
               "firedAt",

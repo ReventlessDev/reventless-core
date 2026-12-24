@@ -7,6 +7,7 @@ import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.js";
 import * as Component$ReventlessCore from "@reventlessdev/reventless-core/src/components/Component.res.mjs";
 import * as TestRunner$ReventlessLocal from "../test/TestRunner.res.mjs";
 import * as EffectLogger$ReventlessCore from "@reventlessdev/reventless-core/src/util/EffectLogger.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as LocalCapabilities$ReventlessLocal from "../adapter/LocalCapabilities.res.mjs";
 import * as LocalAutomationRows$ReventlessLocal from "./LocalAutomationRows.res.mjs";
 import * as LocalQueryDbStorage$ReventlessLocal from "../adapter/QueryDb/LocalQueryDbStorage.res.mjs";
@@ -55,7 +56,7 @@ function Make(Bus) {
     let Inner = CoreMaker.Make(Spec)(Automation);
     let make = (allEventTopics, publishJsons, publishJsonsAndWait, context, runtime, opts) => {
       let component = Inner.make(allEventTopics, publishJsons, publishJsonsAndWait, context, runtime, opts);
-      LocalAutomationSweep$ReventlessLocal.register(Spec.name, async () => {
+      LocalAutomationSweep$ReventlessLocal.register(ReadModelKey$ReventlessCore.current(Spec.name), async () => {
         let ops = await TestRunner$ReventlessLocal.resolve(Component$ReventlessCore.operations(component));
         return await ops.processPending();
       });

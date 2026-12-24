@@ -40,7 +40,8 @@ let sweepOnce = async () =>
     running := false
   }
 
-/** Adds a slice's sweep, replacing one of the same name; the first starts the timer. */
+/** Adds a slice's sweep, replacing one of the same name; the first starts the timer. `name` is
+    the slice's `ReadModelKey`, since two plugins may each have a slice of one name. */
 let register = (~name, sweep) => {
   sweeps->Dict.set(name, sweep)
   if timer.contents->Option.isNone {

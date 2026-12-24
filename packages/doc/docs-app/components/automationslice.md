@@ -518,6 +518,9 @@ deferred) resolves it by that reference.
 - **On AWS** each stack has one schedule group, and a slice's schedule is named
   `<slice>.<key>`, or hashed when that is longer than 64 characters or holds a
   character EventBridge refuses. The schedule invokes the automation Lambda.
+- **Locally** `GET /__inmemory/schedules` lists every schedule with its plugin, slice,
+  key and next firing, and a `POST` of `{slice, key}` to `/__inmemory/schedules/fire`
+  fires one now. Where two plugins have an automation of the same name, add `plugin`.
 - **Daylight saving** follows AWS on both platforms: a calendar time in the hour
   skipped in spring does not fire that day, and one in the repeated hour fires once.
 

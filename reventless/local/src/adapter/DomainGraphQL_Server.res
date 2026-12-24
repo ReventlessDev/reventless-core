@@ -325,6 +325,7 @@ let handleWebhook = (req: nodeRequest, res: nodeResponse, ~path: string) =>
 let scheduleJson = (s: LocalAutomationSchedules.listed): JSON.t =>
   JSON.Encode.object(
     Dict.fromArray([
+      ("plugin", s.plugin->Option.mapOr(JSON.Encode.null, JSON.Encode.string)),
       ("slice", JSON.Encode.string(s.slice)),
       ("key", JSON.Encode.string(s.key)),
       (
@@ -336,7 +337,8 @@ let scheduleJson = (s: LocalAutomationSchedules.listed): JSON.t =>
     ]),
   )
 
-// Fires one schedule now: `{slice, key}`, answered with the time it was fired at.
+// Fires one schedule now: `{slice, key}`, answered with the time it was fired at. `plugin` says
+// which slice is meant when several plugins have one of that name.
 let handleFireSchedule = (req: nodeRequest, res: nodeResponse) =>
   readBody(req, body => {
     let field = (d, k) => d->Dict.get(k)->Option.flatMap(JSON.Decode.string)
@@ -346,7 +348,11 @@ let handleFireSchedule = (req: nodeRequest, res: nodeResponse) =>
     | Some(d) =>
       switch (field(d, "slice"), field(d, "key")) {
       | (Some(slice), Some(key)) =>
-        let _ = LocalAutomationSchedules.fireNow(~slice, ~key)->Promise.thenResolve(r =>
+        let _ = LocalAutomationSchedules.fireNow(
+          ~plugin=?field(d, "plugin"),
+          ~slice,
+          ~key,
+        )->Promise.thenResolve(r =>
           switch r {
           | Ok(at) =>
             _writeJson(

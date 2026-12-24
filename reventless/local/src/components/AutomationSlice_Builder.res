@@ -58,10 +58,13 @@ module Make = (Bus: LocalBus.T) => {
         ~opts?,
       )
       let operations = () => component->ReventlessCore.Component.operations->TestRunner.resolve
-      LocalAutomationSweep.register(~name=Spec.name, async () => {
-        let ops = await operations()
-        await ops.processPending()
-      })
+      LocalAutomationSweep.register(
+        ~name=ReventlessCore.ReadModelKey.current(Spec.name),
+        async () => {
+          let ops = await operations()
+          await ops.processPending()
+        },
+      )
       LocalAutomationSchedules.register(~slice=Spec.name, async (~key, ~at) => {
         let ops = await operations()
         await ops.tick(~key, ~at)

@@ -8,7 +8,9 @@ let fireName = "local_fire_schedule_now"
 let schedulesText = () =>
   LocalAutomationSchedules.list()
   ->Array.map(s =>
-    `${s.slice} ${s.key}: ${s.next->Option.mapOr("fires no more", at =>
+    `${s.slice} ${s.key}${s.plugin->Option.mapOr("", p =>
+        ` (plugin ${p})`
+      )}: ${s.next->Option.mapOr("fires no more", at =>
         "next " ++ Date.fromTime(at)->Date.toISOString
       )}`
   )
@@ -39,6 +41,7 @@ let register = () => {
         "type": "object",
         "properties": {
           "slice": {"type": "string", "description": "The automation, as the schedules list names it."},
+          "plugin": {"type": "string", "description": "The automation's plugin, needed only when several plugins have an automation of that name."},
           "key": {"type": "string", "description": "The schedule's key, as the schedules list names it."}
         },
         "required": ["slice", "key"]
@@ -52,7 +55,7 @@ let register = () => {
         ->Option.flatMap(JSON.Decode.string)
       switch (field("slice"), field("key")) {
       | (Some(slice), Some(key)) =>
-        switch await LocalAutomationSchedules.fireNow(~slice, ~key) {
+        switch await LocalAutomationSchedules.fireNow(~plugin=?field("plugin"), ~slice, ~key) {
         | Ok(at) =>
           McpSdk_Helpers.toolResult(
             `Fired ${key} of ${slice} at ${Date.fromTime(at)->Date.toISOString}.`,

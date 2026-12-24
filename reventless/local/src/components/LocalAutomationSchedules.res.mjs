@@ -9,7 +9,9 @@ import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.js";
 import * as Primitive_float from "@rescript/runtime/lib/es6/Primitive_float.js";
 import * as EffectLogger$ReventlessCore from "@reventlessdev/reventless-core/src/util/EffectLogger.res.mjs";
 import * as LocalTimers$ReventlessLocal from "../adapter/Scheduler/LocalTimers.res.mjs";
+import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/ReadModelKey.res.mjs";
 import * as ScheduleTime$ReventlessCore from "@reventlessdev/reventless-core/src/util/ScheduleTime.res.mjs";
+import * as ResourceAttribution$ReventlessCore from "@reventlessdev/reventless-core/src/ResourceAttribution.res.mjs";
 
 let timers = LocalTimers$ReventlessLocal.make();
 
@@ -26,7 +28,7 @@ function tickFailed(slice, key, message) {
 }
 
 function register(slice, tick) {
-  ticks[slice] = tick;
+  ticks[ReadModelKey$ReventlessCore.current(slice)] = tick;
 }
 
 function fire(slice, key, at) {
@@ -42,13 +44,16 @@ function fire(slice, key, at) {
   }
 }
 
-function platformFor(slice) {
+function platformFor(name) {
+  let plugin = ResourceAttribution$ReventlessCore.current.contents.plugin;
+  let slice = ReadModelKey$ReventlessCore.of_(plugin, name);
   return {
     put: async (key, time) => {
       let setAt = Date.now();
       LocalTimers$ReventlessLocal.start(timers, timerName(slice, key), time, setAt, at => fire(slice, key, at));
       scheduled[timerName(slice, key)] = {
-        slice: slice,
+        plugin: plugin,
+        slice: name,
         key: key,
         time: ScheduleTime$ReventlessCore.resolveOnce(time, setAt)
       };
@@ -72,14 +77,24 @@ function platformFor(slice) {
 function list(nowOpt) {
   let now = nowOpt !== undefined ? nowOpt : Date.now();
   return Object.values(scheduled).map(s => ({
+    plugin: s.plugin,
     slice: s.slice,
     key: s.key,
     next: ScheduleTime$ReventlessCore.nextFiring(s.time, now)
   })).toSorted((a, b) => Primitive_float.compare(Stdlib_Option.getOr(a.next, Number.MAX_VALUE), Stdlib_Option.getOr(b.next, Number.MAX_VALUE)));
 }
 
-async function fireNow(slice, key, nowOpt) {
+async function fireNow(plugin, name, key, nowOpt) {
   let now = nowOpt !== undefined ? nowOpt : Date.now();
+  let slices = Object.keys(ticks);
+  let found = plugin !== undefined ? ReadModelKey$ReventlessCore.of_(plugin, name) : ReadModelKey$ReventlessCore.resolve(slices, undefined, name);
+  if (found === undefined && slices.some(k => ReadModelKey$ReventlessCore.nameOf(k) === name)) {
+    return {
+      TAG: "Error",
+      _0: `several plugins have a slice ` + name + `: say which plugin`
+    };
+  }
+  let slice = Stdlib_Option.getOr(found, name);
   let match = scheduled[timerName(slice, key)];
   let match$1 = ticks[slice];
   if (match !== undefined) {

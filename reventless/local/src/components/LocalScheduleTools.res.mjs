@@ -11,7 +11,7 @@ let listName = "local_schedules";
 let fireName = "local_fire_schedule_now";
 
 function schedulesText() {
-  return LocalAutomationSchedules$ReventlessLocal.list(undefined).map(s => s.slice + ` ` + s.key + `: ` + Stdlib_Option.mapOr(s.next, "fires no more", at => "next " + new Date(at).toISOString())).join("\n");
+  return LocalAutomationSchedules$ReventlessLocal.list(undefined).map(s => s.slice + ` ` + s.key + Stdlib_Option.mapOr(s.plugin, "", p => ` (plugin ` + p + `)`) + `: ` + Stdlib_Option.mapOr(s.next, "fires no more", at => "next " + new Date(at).toISOString())).join("\n");
 }
 
 function register() {
@@ -31,6 +31,7 @@ function register() {
         "type": "object",
         "properties": {
           "slice": {"type": "string", "description": "The automation, as the schedules list names it."},
+          "plugin": {"type": "string", "description": "The automation's plugin, needed only when several plugins have an automation of that name."},
           "key": {"type": "string", "description": "The schedule's key, as the schedules list names it."}
         },
         "required": ["slice", "key"]
@@ -45,7 +46,7 @@ function register() {
     if (match$1 === undefined) {
       return McpSdk_Helpers.toolError("Give the slice and the key.");
     }
-    let at = await LocalAutomationSchedules$ReventlessLocal.fireNow(match, match$1, undefined);
+    let at = await LocalAutomationSchedules$ReventlessLocal.fireNow(field("plugin"), match, match$1, undefined);
     if (at.TAG === "Ok") {
       return McpSdk_Helpers.toolResult(`Fired ` + match$1 + ` of ` + match + ` at ` + new Date(at._0).toISOString() + `.`);
     } else {
