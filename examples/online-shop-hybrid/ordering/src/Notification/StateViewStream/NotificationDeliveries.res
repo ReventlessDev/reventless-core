@@ -1,6 +1,8 @@
 // NotificationDeliveries StateViewSliceStream.
 //
-// What was decided and what became of it, one row per notification. Trait-owned:
+// What was decided and what became of it: a row per message sent, so a request that
+// goes to email and two devices has three, under one `reference`. One that sends
+// nothing has a single row. Trait-owned:
 // the host contributes no field to it, which is the half of this competency the
 // first two traits do not have — their status lives on the host's own row.
 //
@@ -9,9 +11,8 @@
 // decision, so a notification that was never sent because the recipient said no
 // has a row here and no row there.
 //
-// A notice kept on `Inbox` is not a delivery and has its row in `Notices`. Rows
-// here are keyed by the reference alone, so it would replace the row of the email
-// sent for the same reference.
+// A notice kept on `Inbox` is not a delivery and has its row in `Notices`. Nothing
+// would ever settle one here.
 
 @@reventless.spec
 
@@ -84,6 +85,7 @@ type consumedEvent =
       recipientId: string,
       category: NotificationPreferences.category,
       reference: string,
+      deliveryRef: string,
       channel: NotificationPreferences.channel,
       subjectType: string,
       subjectRef: string,
@@ -105,5 +107,5 @@ type consumedEvent =
       subjectRef: string,
       origin: NotificationPreferences.origin,
     })
-  | NotificationDelivered({recipientId: string, reference: string, providerRef: string})
-  | NotificationFailed({recipientId: string, reference: string, reason: string})
+  | NotificationDelivered({recipientId: string, deliveryRef: string, providerRef: string})
+  | NotificationFailed({recipientId: string, deliveryRef: string, reason: string})

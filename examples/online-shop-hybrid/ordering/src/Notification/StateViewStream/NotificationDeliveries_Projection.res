@@ -27,13 +27,14 @@ let project = ({event, meta}) =>
       recipientId,
       category,
       reference,
+      deliveryRef,
       channel,
       subjectType,
       subjectRef,
       origin,
     }) => [
       Set(
-        reference,
+        deliveryRef,
         {
           reference,
           recipientId,
@@ -94,9 +95,9 @@ let project = ({event, meta}) =>
         },
       ),
     ]
-  | NotificationDelivered({reference, providerRef}) => [
+  | NotificationDelivered({deliveryRef, providerRef}) => [
       Update(
-        reference,
+        deliveryRef,
         state => {
           ...state,
           outcome: Delivered,
@@ -105,9 +106,9 @@ let project = ({event, meta}) =>
         },
       ),
     ]
-  | NotificationFailed({reference, reason}) => [
+  | NotificationFailed({deliveryRef, reason}) => [
       Update(
-        reference,
+        deliveryRef,
         state => {
           ...state,
           outcome: Failed,

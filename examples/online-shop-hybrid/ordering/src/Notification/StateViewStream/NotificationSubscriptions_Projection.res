@@ -61,4 +61,17 @@ let project = ({event, _}) =>
   | NotificationUnsubscribed({recipientId, category, channel}) => [
       Update(recipientId, state => withCell(state, category, channel, false)),
     ]
+  | DeviceAnnounced({recipientId, devices})
+  | DeviceWithdrawn({recipientId, devices})
+  | DeviceFailed({recipientId, devices}) => [
+      Update(
+        recipientId,
+        state => {
+          ...state,
+          subscriptions: state.subscriptions->Array.map(s =>
+            s.channel == Push ? {...s, deliverable: devices > 0} : s
+          ),
+        },
+      ),
+    ]
   }

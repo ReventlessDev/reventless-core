@@ -39,6 +39,14 @@ let needsAddress = channel =>
   | Inbox => false
   }
 
+/** Whether a recipient has several addresses on a channel. A person has one inbox,
+    and a push address for each of their devices. */
+let allowsSeveral = channel =>
+  switch channel {
+  | Push => true
+  | Email | Sms | Inbox => false
+  }
+
 /** A selectable kind of notification, as its host spells it. A key rather than a
     variant for the same reason the attachments trait's `ref` is a string: the
     host's own `category` is a real variant with a schema, and wrapping it here
@@ -63,10 +71,8 @@ type origin =
 
 /** Refolded per decision, never stored — the host's slice state is. */
 type t = {
-  /** One address per channel. An array rather than a single address because the
-      channels differ in kind: an email is one address per person, a device token
-      is one per *install*. A host that only ever announces an inbox holds a
-      one-element list, and the shape does not have to change when it does not. */
+  /** One address per channel, several on one that `allowsSeveral`: an email is one
+      address per person, a push address one per *install*. */
   contacts: array<(channel, string)>,
   /** Only the cells a recipient has an opinion about; the rest is `~posture`. */
   choices: array<(category, channel, bool)>,
@@ -87,6 +93,12 @@ type op =
         Not a client's command: a caller who could announce another person's
         address would be redirecting their mail. */
   | Announce({channel: channel, address: string})
+  /** The recipient is no longer reached there: a device signed out. */
+  | Withdraw({channel: channel, address: string})
+  /** The provider refused this address for good. Reported by the send, and only
+        for a refusal: an outage, or a service this deployment does not run, says
+        nothing about the address. */
+  | RefuseAddress({channel: channel, address: string})
   | Subscribe({category: category, channel: channel})
   | Unsubscribe({category: category, channel: channel})
   /** Something worth telling them about happened. `reference` is the caller's
@@ -107,12 +119,23 @@ type op =
 /** What the competency decided, for the host to name in its own events. */
 type fact =
   | Announced({channel: channel, address: string})
+  | Withdrawn({channel: channel, address: string})
+  /** Taken off the directory because the provider will not deliver to it. Apart
+        from `Withdrawn`, since nobody asked for it. */
+  | AddressFailed({channel: channel, address: string})
   | Subscribed({category: category, channel: channel})
   | Unsubscribed({category: category, channel: channel})
   /** The addressed message. `address` is the snapshot delivery uses, which is
         why it is on the fact and not looked up again later. Empty on `Inbox`,
-        which has none. */
-  | Requested({category: category, reference: string, channel: channel, address: string})
+        which has none. One request can be several messages, so each carries a
+        `deliveryRef` of its own; `reference` is what they have in common. */
+  | Requested({
+      category: category,
+      reference: string,
+      deliveryRef: string,
+      channel: channel,
+      address: string,
+    })
   /** They are reachable and said no. */
   | Suppressed({category: category, reference: string})
   /** They want it and nobody can be reached — no address on file for any
@@ -136,12 +159,38 @@ type fact =
   | Released({source: source})
   | Read({reference: string})
 
-/** Where a channel reaches this recipient, `None` when it cannot. `Inbox` always
-    can, at the empty address. */
-let addressFor = (t, channel) =>
+/** Everywhere a channel reaches this recipient, empty when it cannot. `Inbox`
+    always can, at the empty address. */
+let addressesFor = (t, channel) =>
   needsAddress(channel)
-    ? t.contacts->Array.find(((c, _)) => c == channel)->Option.map(((_, address)) => address)
-    : Some("")
+    ? t.contacts->Array.filterMap(((c, address)) => c == channel ? Some(address) : None)
+    : [""]
+
+let addressFor = (t, channel) => addressesFor(t, channel)->Array.get(0)
+
+/** The key of one addressed message. `position` counts from 1 among a recipient's
+    addresses, and is written only where there can be more than one. */
+let deliveryRef = (~reference, ~channel, ~position) => {
+  let name = switch channel {
+  | Email => "Email"
+  | Sms => "Sms"
+  | Push => "Push"
+  | Inbox => "Inbox"
+  }
+  allowsSeveral(channel) ? `${reference}:${name}:${position->Int.toString}` : `${reference}:${name}`
+}
+
+/** The contacts an announced address takes the place of: the channel's one, or on a
+    channel with several the same install under new keys. */
+let replaces = (~channel, ~address, (c, held)) =>
+  c == channel &&
+    (!allowsSeveral(channel) ||
+    Notification_PushAddress.installOf(held) == Notification_PushAddress.installOf(address))
+
+let without = (t, channel, address) => {
+  ...t,
+  contacts: t.contacts->Array.filter(((c, held)) => !(c == channel && held == address)),
+}
 
 /** Whether this cell is on: the recipient's own choice if they made one, else the
     host's posture for that kind. */
@@ -164,10 +213,13 @@ let evolve = (t, fact) =>
   | Announced({channel, address}) => {
       ...t,
       contacts: Array.concat(
-        t.contacts->Array.filter(((c, _)) => c != channel),
+        t.contacts->Array.filter(contact => !replaces(~channel, ~address, contact)),
         [(channel, address)],
       ),
     }
+  | Withdrawn({channel, address})
+  | AddressFailed({channel, address}) =>
+    without(t, channel, address)
   | Subscribed({category, channel}) => withChoice(t, category, channel, true)
   | Unsubscribed({category, channel}) => withChoice(t, category, channel, false)
   // Claims are per source and not per recipient, so they arrive from outside this
@@ -209,7 +261,19 @@ let unknownOn = (t, channel) => needsAddress(channel) && t.contacts->Array.lengt
 let decide = (t, op, ~posture: (category, channel) => bool): result<array<fact>, refusal> =>
   switch op {
   | Announce({channel, address}) =>
-    addressFor(t, channel) == Some(address) ? Ok([]) : Ok([Announced({channel, address})])
+    addressesFor(t, channel)->Array.includes(address) ? Ok([]) : Ok([Announced({channel, address})])
+
+  | Withdraw({channel, address}) =>
+    needsAddress(channel) && addressesFor(t, channel)->Array.includes(address)
+      ? Ok([Withdrawn({channel, address})])
+      : Ok([])
+
+  // Only where another address may be left. A person's one email stays on file:
+  // what is owed them is then a failure someone can see and put right.
+  | RefuseAddress({channel, address}) =>
+    allowsSeveral(channel) && addressesFor(t, channel)->Array.includes(address)
+      ? Ok([AddressFailed({channel, address})])
+      : Ok([])
 
   | Subscribe({category, channel}) =>
     unknownOn(t, channel)
@@ -251,10 +315,11 @@ let decide = (t, op, ~posture: (category, channel) => bool): result<array<fact>,
 
   | Request({category, reference}) =>
     let wanted = channels->Array.filter(channel => enabled(t, ~posture, category, channel))
-    let addressed = wanted->Array.filterMap(channel =>
-      addressFor(t, channel)->Option.map(address => Requested({
+    let addressed = wanted->Array.flatMap(channel =>
+      addressesFor(t, channel)->Array.mapWithIndex((address, index) => Requested({
         category,
         reference,
+        deliveryRef: deliveryRef(~reference, ~channel, ~position=index + 1),
         channel,
         address,
       }))

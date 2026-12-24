@@ -4,6 +4,7 @@
 // is the mapping onto them plus the two things the trait has no opinion about —
 // which kinds this shop offers, and whether an unheard-from shopper gets them.
 module Rules = TraitNotification.Notification_Rules
+module PushAddress = TraitNotification.Notification_PushAddress
 
 // Whether a recipient who has said nothing should be notified. Per category,
 // never globally: a confirmation is one they asked for by placing the order, and
@@ -53,6 +54,13 @@ let channelOf = (channel: Rules.channel): channel =>
   | Inbox => Inbox
   }
 
+let serviceKey = (service: pushService): PushAddress.service =>
+  switch service {
+  | Apns => Apns
+  | Fcm => Fcm
+  | WebPush => WebPush
+  }
+
 // The trait's own value, refolded per decision. The host stores nothing else:
 // what the shop knows about a recipient's notification preferences IS the trait's
 // directory, so a second record beside it would be a second source of truth.
@@ -72,6 +80,14 @@ let evolve = (state, event: consumedEvent) =>
     state->Rules.evolve(
       Unsubscribed({category: categoryKey(category), channel: channelKey(channel)}),
     )
+  | DeviceAnnounced({device: Value(address)}) =>
+    state->Rules.evolve(Announced({channel: Push, address}))
+  | DeviceWithdrawn({device: Value(address)}) =>
+    state->Rules.evolve(Withdrawn({channel: Push, address}))
+  | DeviceFailed({device: Value(address)}) =>
+    state->Rules.evolve(AddressFailed({channel: Push, address}))
+  // An erased recipient has no device either.
+  | DeviceAnnounced(_) | DeviceWithdrawn(_) | DeviceFailed(_) => state
   // Read across partitions from `NotificationSourceClaims` — see the source field
   // on `RequestNotification`.
   | NotificationSourceClaimed({sourceId, by}) =>
@@ -84,8 +100,18 @@ let evolve = (state, event: consumedEvent) =>
 // `option` because two of the trait's facts belong to the claims slice next door:
 // this component reads them and never writes them, so there is no event of its
 // own to name them with.
-let named = (recipientId, fact: Rules.fact) =>
+let named = (state, recipientId, fact: Rules.fact) => {
+  let devices = () => state->Rules.evolve(fact)->Rules.addressesFor(Push)->Array.length
   switch fact {
+  | Announced({channel: Push, address}) =>
+    Some(DeviceAnnounced({recipientId, device: Value(address), devices: devices()}))
+  | Withdrawn({channel: Push, address}) =>
+    Some(DeviceWithdrawn({recipientId, device: Value(address), devices: devices()}))
+  | AddressFailed({channel: Push, address}) =>
+    Some(DeviceFailed({recipientId, device: Value(address), devices: devices()}))
+  // This shop never withdraws an email, and the trait fails none.
+  | Withdrawn(_)
+  | AddressFailed(_)
   | Claimed(_)
   | Released(_) =>
     None
@@ -109,12 +135,13 @@ let named = (recipientId, fact: Rules.fact) =>
         channel: channelOf(channel),
       }),
     )
-  | Requested({category, reference, channel, address}) =>
+  | Requested({category, reference, deliveryRef, channel, address}) =>
     Some(
       NotificationRequested({
         recipientId,
         category: categoryOf(category),
         reference,
+        deliveryRef,
         channel: channelOf(channel),
         address: Value(address),
         // Composed by the requester and carried through untouched — the trait has
@@ -150,10 +177,11 @@ let named = (recipientId, fact: Rules.fact) =>
       }),
     )
   }
+}
 
 let through = (state, recipientId, op) =>
   switch state->Rules.decide(op, ~posture) {
-  | Ok(facts) => Ok(facts->Array.filterMap(named(recipientId, _)))
+  | Ok(facts) => Ok(facts->Array.filterMap(named(state, recipientId, _)))
   | Error(Rules.RecipientUnknown) => Error(RecipientUnknown)
   }
 
@@ -173,6 +201,20 @@ let decide = (state, command) =>
       recipientId,
       Unsubscribe({category: categoryKey(category), channel: channelKey(channel)}),
     )
+
+  | AnnounceDevice({recipientId, service, address, ?p256dh, ?auth}) =>
+    switch PushAddress.make(~service=serviceKey(service), ~address, ~p256dh?, ~auth?) {
+    | Ok(device) =>
+      through(state, recipientId, Announce({channel: Push, address: device->PushAddress.toString}))
+    | Error(_) => Error(DeviceAddressInvalid)
+    }
+  | WithdrawDevice({recipientId, service, address}) =>
+    switch state
+    ->Rules.addressesFor(Push)
+    ->Array.find(held => held->PushAddress.names(~service=serviceKey(service), ~address)) {
+    | Some(device) => through(state, recipientId, Withdraw({channel: Push, address: device}))
+    | None => Ok([])
+    }
 
   | MarkNotificationRead({recipientId, reference}) =>
     through(state, recipientId, MarkRead({reference: reference}))
@@ -248,8 +290,15 @@ let decide = (state, command) =>
   // Reported by the send slice once the provider has settled. No rule to state —
   // the outcome is whatever the provider said — so these stay here rather than
   // being pushed through a trait that would only pass them along.
-  | RecordDelivery({recipientId, reference, providerRef}) =>
-    Ok([NotificationDelivered({recipientId, reference, providerRef})])
-  | RecordDeliveryFailure({recipientId, reference, reason}) =>
-    Ok([NotificationFailed({recipientId, reference, reason})])
+  | RecordDelivery({recipientId, reference, deliveryRef, providerRef}) =>
+    Ok([NotificationDelivered({recipientId, reference, deliveryRef, providerRef})])
+  | RecordDeliveryFailure({recipientId, reference, deliveryRef, reason, ?refusedDevice}) =>
+    let failed = NotificationFailed({recipientId, reference, deliveryRef, reason})
+    switch refusedDevice {
+    | None => Ok([failed])
+    | Some(address) =>
+      through(state, recipientId, RefuseAddress({channel: Push, address}))->Result.map(facts =>
+        [failed]->Array.concat(facts)
+      )
+    }
   }

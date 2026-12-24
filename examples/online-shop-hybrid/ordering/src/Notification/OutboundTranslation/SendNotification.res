@@ -20,6 +20,7 @@ type consumedEvent =
   | NotificationRequested({
       recipientId: string,
       reference: string,
+      deliveryRef: string,
       channel: NotificationPreferences.channel,
       @pii address: string,
       subject: string,
@@ -30,6 +31,7 @@ type consumedEvent =
 type outboundItem = {
   recipientId: string,
   reference: string,
+  deliveryRef: string,
   channel: NotificationPreferences.channel,
   @pii("recipientId") address: string,
   subject: string,
@@ -38,8 +40,19 @@ type outboundItem = {
 
 @schema
 type inboundCommand =
-  | RecordDelivery({recipientId: string, reference: string, providerRef: string})
-  | RecordDeliveryFailure({recipientId: string, reference: string, reason: string})
+  | RecordDelivery({
+      recipientId: string,
+      reference: string,
+      deliveryRef: string,
+      providerRef: string,
+    })
+  | RecordDeliveryFailure({
+      recipientId: string,
+      reference: string,
+      deliveryRef: string,
+      reason: string,
+      @pii("recipientId") refusedDevice?: string,
+    })
 
 // Retries are for a provider that is down, not one that has refused. The port's
 // own `retriable` rule decides which is which, in the translation next door.

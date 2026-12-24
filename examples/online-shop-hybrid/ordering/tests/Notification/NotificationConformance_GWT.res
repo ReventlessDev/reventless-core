@@ -94,10 +94,17 @@ module Binding = {
     category,
     channel: Decision.channelOf(channel),
   })
-  let requested = (category, reference, channel, address) => Spec.NotificationRequested({
+  let requested = (
+    category,
+    reference,
+    channel,
+    address,
+    ~deliveryRef,
+  ) => Spec.NotificationRequested({
     recipientId,
     category,
     reference,
+    deliveryRef,
     channel: Decision.channelOf(channel),
     address: Value(address),
     subjectType: "Order",
@@ -106,10 +113,17 @@ module Binding = {
     body: Value("body"),
     origin: Default,
   })
-  let requestedConfigured = (category, reference, channel, address) => Spec.NotificationRequested({
+  let requestedConfigured = (
+    category,
+    reference,
+    channel,
+    address,
+    ~deliveryRef,
+  ) => Spec.NotificationRequested({
     recipientId,
     category,
     reference,
+    deliveryRef,
     channel: Decision.channelOf(channel),
     address: Value(address),
     subjectType: "Order",
@@ -155,6 +169,45 @@ module Binding = {
   // can want and not be reached on — which is the state the undeliverable arm
   // exists for.
   let unreachableChannel = Some(TraitNotification.Notification_Rules.Sms)
+
+  let addressOf = token =>
+    TraitNotification.Notification_PushAddress.toString(Fcm({registrationToken: token}))
+  let device = token => Reventless.Pii.Value(addressOf(token))
+  let devices: option<
+    TraitNotification.Notification.devices<Spec.command, Spec.consumedEvent, Spec.event>,
+  > = Some({
+    tokenA: "device-a",
+    tokenB: "device-b",
+    addressOf,
+    announce: token => AnnounceDevice({recipientId, service: Fcm, address: token}),
+    withdraw: token => WithdrawDevice({recipientId, service: Fcm, address: token}),
+    reportRefused: (reference, deliveryRef, token) => RecordDeliveryFailure({
+      recipientId,
+      reference,
+      deliveryRef,
+      reason: "gone",
+      refusedDevice: addressOf(token),
+    }),
+    consumedAnnounced: token => DeviceAnnounced({recipientId, device: device(token)}),
+    consumedFailed: token => DeviceFailed({recipientId, device: device(token)}),
+    announced: (token, ~left) => DeviceAnnounced({
+      recipientId,
+      device: device(token),
+      devices: left,
+    }),
+    withdrawn: (token, ~left) => DeviceWithdrawn({
+      recipientId,
+      device: device(token),
+      devices: left,
+    }),
+    failed: (token, ~left) => DeviceFailed({recipientId, device: device(token), devices: left}),
+    deliveryFailed: (reference, deliveryRef) => NotificationFailed({
+      recipientId,
+      reference,
+      deliveryRef,
+      reason: "gone",
+    }),
+  })
 }
 
 module Conformance = TraitNotification.Notification_Conformance.Make(Binding)

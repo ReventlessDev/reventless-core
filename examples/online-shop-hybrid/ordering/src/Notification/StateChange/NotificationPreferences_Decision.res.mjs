@@ -3,6 +3,7 @@
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Notification_Rules$TraitNotification from "@reventlessdev/trait-notification/src/Notification_Rules.res.mjs";
+import * as Notification_PushAddress$TraitNotification from "@reventlessdev/trait-notification/src/Notification_PushAddress.res.mjs";
 
 function posture(category, channel) {
   switch (category) {
@@ -63,6 +64,17 @@ function channelOf(channel) {
   }
 }
 
+function serviceKey(service) {
+  switch (service) {
+    case "Apns" :
+      return "Apns";
+    case "Fcm" :
+      return "Fcm";
+    case "WebPush" :
+      return "WebPush";
+  }
+}
+
 function evolve(state, event) {
   switch (event.TAG) {
     case "RecipientAnnounced" :
@@ -88,6 +100,39 @@ function evolve(state, event) {
         category: categoryKey(event.category),
         channel: channelKey(event.channel)
       });
+    case "DeviceAnnounced" :
+      let address = event.device;
+      if (typeof address !== "object") {
+        return state;
+      } else {
+        return Notification_Rules$TraitNotification.evolve(state, {
+          TAG: "Announced",
+          channel: "Push",
+          address: address._0
+        });
+      }
+    case "DeviceWithdrawn" :
+      let address$1 = event.device;
+      if (typeof address$1 !== "object") {
+        return state;
+      } else {
+        return Notification_Rules$TraitNotification.evolve(state, {
+          TAG: "Withdrawn",
+          channel: "Push",
+          address: address$1._0
+        });
+      }
+    case "DeviceFailed" :
+      let address$2 = event.device;
+      if (typeof address$2 !== "object") {
+        return state;
+      } else {
+        return Notification_Rules$TraitNotification.evolve(state, {
+          TAG: "AddressFailed",
+          channel: "Push",
+          address: address$2._0
+        });
+      }
     case "NotificationSourceClaimed" :
       return Notification_Rules$TraitNotification.evolve(state, {
         TAG: "Claimed",
@@ -102,17 +147,58 @@ function evolve(state, event) {
   }
 }
 
-function named(recipientId, fact) {
+function named(state, recipientId, fact) {
+  let devices = () => Notification_Rules$TraitNotification.addressesFor(Notification_Rules$TraitNotification.evolve(state, fact), "Push").length;
   switch (fact.TAG) {
     case "Announced" :
-      return {
-        TAG: "RecipientAnnounced",
-        recipientId: recipientId,
-        email: {
-          TAG: "Value",
-          _0: fact.address
-        }
-      };
+      if (fact.channel === "Push") {
+        return {
+          TAG: "DeviceAnnounced",
+          recipientId: recipientId,
+          device: {
+            TAG: "Value",
+            _0: fact.address
+          },
+          devices: devices()
+        };
+      } else {
+        return {
+          TAG: "RecipientAnnounced",
+          recipientId: recipientId,
+          email: {
+            TAG: "Value",
+            _0: fact.address
+          }
+        };
+      }
+    case "Withdrawn" :
+      if (fact.channel === "Push") {
+        return {
+          TAG: "DeviceWithdrawn",
+          recipientId: recipientId,
+          device: {
+            TAG: "Value",
+            _0: fact.address
+          },
+          devices: devices()
+        };
+      } else {
+        return;
+      }
+    case "AddressFailed" :
+      if (fact.channel === "Push") {
+        return {
+          TAG: "DeviceFailed",
+          recipientId: recipientId,
+          device: {
+            TAG: "Value",
+            _0: fact.address
+          },
+          devices: devices()
+        };
+      } else {
+        return;
+      }
     case "Subscribed" :
       return {
         TAG: "NotificationSubscribed",
@@ -133,6 +219,7 @@ function named(recipientId, fact) {
         recipientId: recipientId,
         category: categoryOf(fact.category),
         reference: fact.reference,
+        deliveryRef: fact.deliveryRef,
         channel: channelOf(fact.channel),
         address: {
           TAG: "Value",
@@ -191,7 +278,7 @@ function through(state, recipientId, op) {
   if (facts.TAG === "Ok") {
     return {
       TAG: "Ok",
-      _0: Stdlib_Array.filterMap(facts._0, __x => named(recipientId, __x))
+      _0: Stdlib_Array.filterMap(facts._0, __x => named(state, recipientId, __x))
     };
   } else {
     return {
@@ -221,6 +308,36 @@ function decide(state, command) {
         category: categoryKey(command.category),
         channel: channelKey(command.channel)
       });
+    case "AnnounceDevice" :
+      let device = Notification_PushAddress$TraitNotification.make(serviceKey(command.service), command.address, command.p256dh, command.auth);
+      if (device.TAG === "Ok") {
+        return through(state, command.recipientId, {
+          TAG: "Announce",
+          channel: "Push",
+          address: Notification_PushAddress$TraitNotification.toString(device._0)
+        });
+      } else {
+        return {
+          TAG: "Error",
+          _0: "DeviceAddressInvalid"
+        };
+      }
+    case "WithdrawDevice" :
+      let address = command.address;
+      let service = command.service;
+      let device$1 = Notification_Rules$TraitNotification.addressesFor(state, "Push").find(held => Notification_PushAddress$TraitNotification.names(held, serviceKey(service), address));
+      if (device$1 !== undefined) {
+        return through(state, command.recipientId, {
+          TAG: "Withdraw",
+          channel: "Push",
+          address: device$1
+        });
+      } else {
+        return {
+          TAG: "Ok",
+          _0: []
+        };
+      }
     case "MarkNotificationRead" :
       return through(state, command.recipientId, {
         TAG: "MarkRead",
@@ -279,6 +396,7 @@ function decide(state, command) {
               recipientId: event.recipientId,
               category: event.category,
               reference: event.reference,
+              deliveryRef: event.deliveryRef,
               channel: event.channel,
               address: event.address,
               subjectType: subjectType,
@@ -321,25 +439,43 @@ function decide(state, command) {
             TAG: "NotificationDelivered",
             recipientId: command.recipientId,
             reference: command.reference,
+            deliveryRef: command.deliveryRef,
             providerRef: command.providerRef
           }]
       };
     case "RecordDeliveryFailure" :
-      return {
-        TAG: "Ok",
-        _0: [{
-            TAG: "NotificationFailed",
-            recipientId: command.recipientId,
-            reference: command.reference,
-            reason: command.reason
-          }]
+      let refusedDevice = command.refusedDevice;
+      let recipientId = command.recipientId;
+      let failed_1 = command.reference;
+      let failed_2 = command.deliveryRef;
+      let failed_3 = command.reason;
+      let failed = {
+        TAG: "NotificationFailed",
+        recipientId: recipientId,
+        reference: failed_1,
+        deliveryRef: failed_2,
+        reason: failed_3
       };
+      if (refusedDevice !== undefined) {
+        return Stdlib_Result.map(through(state, recipientId, {
+          TAG: "RefuseAddress",
+          channel: "Push",
+          address: refusedDevice
+        }), facts => [failed].concat(facts));
+      } else {
+        return {
+          TAG: "Ok",
+          _0: [failed]
+        };
+      }
   }
 }
 
 let Spec;
 
 let Rules;
+
+let PushAddress;
 
 let initialState = Notification_Rules$TraitNotification.empty;
 
@@ -348,11 +484,13 @@ let moduleUrl = "@reventlessdev/online-shop-hybrid-ordering/src/Notification/Sta
 export {
   Spec,
   Rules,
+  PushAddress,
   posture,
   categoryKey,
   categoryOf,
   channelKey,
   channelOf,
+  serviceKey,
   initialState,
   evolve,
   named,

@@ -10,6 +10,7 @@ let consumedEventSchema = Sury.$schema(s => ({
   TAG: "NotificationRequested",
   recipientId: s.m(DcbTag$Reventless.string),
   reference: s.m(Sury.string),
+  deliveryRef: s.m(Sury.string),
   channel: s.m(NotificationPreferences$OrderingPlugin.channelSchema),
   address: s.m(Pii$Reventless.marked("$stream", undefined, Sury.string)),
   subject: s.m(Sury.string),
@@ -19,6 +20,7 @@ let consumedEventSchema = Sury.$schema(s => ({
 let outboundItemSchema = Sury.$schema(s => ({
   recipientId: s.m(Sury.string),
   reference: s.m(Sury.string),
+  deliveryRef: s.m(Sury.string),
   channel: s.m(NotificationPreferences$OrderingPlugin.channelSchema),
   address: s.m(Pii$Reventless.mark("recipientId", undefined, Sury.string)),
   subject: s.m(Sury.string),
@@ -30,13 +32,16 @@ let inboundCommandSchema = Sury.union([
     TAG: "RecordDelivery",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     providerRef: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "RecordDeliveryFailure",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
-    reason: s.m(Sury.string)
+    deliveryRef: s.m(Sury.string),
+    reason: s.m(Sury.string),
+    refusedDevice: s.m(Sury.$option(Pii$Reventless.mark("recipientId", undefined, Sury.string)))
   }))
 ]);
 

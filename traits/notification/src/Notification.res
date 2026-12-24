@@ -48,6 +48,27 @@ emitter: a literal buried in generated text is not a fact anything can read.
 */
 let capabilityNeeds: array<Reventless.CapabilityNeed.t> = [Messaging]
 
+/** How a host that takes push addresses spells them, for the suite. `token` is what
+    a device's service issued; the host decides how its commands carry it. */
+type devices<'command, 'consumedEvent, 'event> = {
+  tokenA: string,
+  tokenB: string,
+  /** The address the directory stores for a token. */
+  addressOf: string => string,
+  announce: string => 'command,
+  withdraw: string => 'command,
+  /** The send reports `(reference, deliveryRef)` refused for good by this device. */
+  reportRefused: (string, string, string) => 'command,
+  consumedAnnounced: string => 'consumedEvent,
+  consumedFailed: string => 'consumedEvent,
+  /** `~left` is how many devices are on file after the fact. */
+  announced: (string, ~left: int) => 'event,
+  withdrawn: (string, ~left: int) => 'event,
+  failed: (string, ~left: int) => 'event,
+  /** What the host records of the delivery itself, beside `failed`. */
+  deliveryFailed: (string, string) => 'event,
+}
+
 /** One host, bound.
 
     `category` is abstract: a host's kinds are its own vocabulary, and the rules
@@ -111,7 +132,13 @@ module type Binding = {
   let announced: string => Spec.event
   let subscribed: (category, Notification_Rules.channel) => Spec.event
   let unsubscribed: (category, Notification_Rules.channel) => Spec.event
-  let requested: (category, string, Notification_Rules.channel, string) => Spec.event
+  let requested: (
+    category,
+    string,
+    Notification_Rules.channel,
+    string,
+    ~deliveryRef: string,
+  ) => Spec.event
   let suppressed: (category, string) => Spec.event
   let undeliverable: (category, string) => Spec.event
   /** `(reference, source)` — the request another producer owns. */
@@ -122,7 +149,13 @@ module type Binding = {
   /** `requested` as it comes out for a `Configured` request. A separate member
       because *which* rule asked is the host's own shape — the trait's fact
       carries no origin at all, so it cannot construct this one. */
-  let requestedConfigured: (category, string, Notification_Rules.channel, string) => Spec.event
+  let requestedConfigured: (
+    category,
+    string,
+    Notification_Rules.channel,
+    string,
+    ~deliveryRef: string,
+  ) => Spec.event
 
   /** The refusal for managing preferences for somebody nobody has announced. */
   let recipientUnknown: Spec.error
@@ -137,4 +170,7 @@ module type Binding = {
       "unreachable" apart from "not wanted". `None` for a host that announces
       every channel it offers — the two assertions that need it are skipped. */
   let unreachableChannel: option<Notification_Rules.channel>
+  /** `None` for a host that takes no push address; the assertions about several
+      devices are skipped. */
+  let devices: option<devices<Spec.command, Spec.consumedEvent, Spec.event>>
 }

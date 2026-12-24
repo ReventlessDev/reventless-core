@@ -39,6 +39,13 @@ type channel =
   | Push
   | Inbox
 
+// Who issued a push address. The device's app or browser knows which.
+@schema
+type pushService =
+  | Apns
+  | Fcm
+  | WebPush
+
 // Why a request exists: the compiled table in `NotificationIntake`, or a rule
 // somebody configured on top of it. Recorded on the request that goes out, so
 // "which wording was in force when this was sent" has an answer.
@@ -55,6 +62,9 @@ type consumedEvent =
   | RecipientAnnounced({recipientId: string, @pii("recipientId") email: string})
   | NotificationSubscribed({recipientId: string, category: category, channel: channel})
   | NotificationUnsubscribed({recipientId: string, category: category, channel: channel})
+  | DeviceAnnounced({recipientId: string, @pii("recipientId") device: string})
+  | DeviceWithdrawn({recipientId: string, @pii("recipientId") device: string})
+  | DeviceFailed({recipientId: string, @pii("recipientId") device: string})
   | NotificationSourceClaimed({sourceId: string, by: string})
   | NotificationSourceReleased({sourceId: string})
 
@@ -70,6 +80,23 @@ type command =
   // the field with the authenticated caller before the command is published.
   | Subscribe({@owner recipientId: string, category: category, channel: channel})
   | Unsubscribe({@owner recipientId: string, category: category, channel: channel})
+  // The recipient's phone or browser says where it is reached. A client door, unlike
+  // `AnnounceRecipient`: only the device knows its address, and `@owner` makes it the
+  // caller's own. `address` is the token, or a Web Push subscription's endpoint; the
+  // two keys are the subscription's. Plain fields, since an input holds no union.
+  | AnnounceDevice({
+      @owner recipientId: string,
+      service: pushService,
+      @pii("recipientId") address: string,
+      @pii("recipientId") p256dh?: string,
+      @pii("recipientId") auth?: string,
+    })
+  // Sent as a device signs out, so the next person to use it gets none of these.
+  | WithdrawDevice({
+      @owner recipientId: string,
+      service: pushService,
+      @pii("recipientId") address: string,
+    })
   // The recipient has read one of their kept notices. `@owner` decides whose, so a
   // reference that is somebody else's marks nothing.
   | MarkNotificationRead({@owner recipientId: string, reference: string})
@@ -114,8 +141,22 @@ type command =
     })
   // Reported by the send slice once the provider has settled. Trait-owned state,
   // so this is not a host side effect — the host is never written to at all.
-  | @noApi RecordDelivery({recipientId: string, reference: string, providerRef: string})
-  | @noApi RecordDeliveryFailure({recipientId: string, reference: string, reason: string})
+  | @noApi
+  RecordDelivery({
+      recipientId: string,
+      reference: string,
+      deliveryRef: string,
+      providerRef: string,
+    })
+  // `refusedDevice` when the push service refused the device itself, for good.
+  | @noApi
+  RecordDeliveryFailure({
+      recipientId: string,
+      reference: string,
+      deliveryRef: string,
+      reason: string,
+      @pii("recipientId") refusedDevice?: string,
+    })
 
 @schema
 type error =
@@ -123,6 +164,8 @@ type error =
   // refusal, unlike the relayed commands, which record a fact instead: a person
   // is at the other end of this one and can be told.
   | RecipientUnknown
+  // An empty push address, or a Web Push one without its keys or its https endpoint.
+  | DeviceAddressInvalid
   // An hour outside 0 to 23 or a minute outside 0 to 59.
   | DigestTimeInvalid
   // A digest time for a recipient who does not take marketing by email: every
@@ -135,6 +178,13 @@ type event =
   | RecipientAnnounced({recipientId: string, @pii("recipientId") email: string})
   | NotificationSubscribed({recipientId: string, category: category, channel: channel})
   | NotificationUnsubscribed({recipientId: string, category: category, channel: channel})
+  // `device` is the push address as the trait stores it, naming its service.
+  // `devices` is how many are on file after the fact, so a view can say whether
+  // push reaches anybody without holding the addresses.
+  | DeviceAnnounced({recipientId: string, @pii("recipientId") device: string, devices: int})
+  | DeviceWithdrawn({recipientId: string, @pii("recipientId") device: string, devices: int})
+  // Its service will not deliver to it any more: the app was removed, say.
+  | DeviceFailed({recipientId: string, @pii("recipientId") device: string, devices: int})
   | DigestTimeChosen({recipientId: string, hour: int, minute: int, zone: string})
   // The addressed message. `address` is the snapshot the send slice delivers to,
   // and the reason this event exists rather than the send slice reading state.
@@ -142,6 +192,9 @@ type event =
       recipientId: string,
       category: category,
       reference: string,
+      // This message's own key. One request is a message per channel, and on push
+      // one per device; `reference` is what they have in common.
+      deliveryRef: string,
       channel: channel,
       // Kept on the event and deliberately not on the delivery view: the send
       // slice cannot deliver without it, and this is the record of the address a
@@ -193,8 +246,18 @@ type event =
   // partitions at all. The value is the same; only the fact is descriptive.
   | NotificationDeferred({recipientId: string, reference: string, sourceKey: string})
   | NotificationRead({recipientId: string, reference: string})
-  | NotificationDelivered({recipientId: string, reference: string, providerRef: string})
-  | NotificationFailed({recipientId: string, reference: string, reason: string})
+  | NotificationDelivered({
+      recipientId: string,
+      reference: string,
+      deliveryRef: string,
+      providerRef: string,
+    })
+  | NotificationFailed({
+      recipientId: string,
+      reference: string,
+      deliveryRef: string,
+      reason: string,
+    })
 
 // Grafted, and this is the only record of it that survives into a deployed
 // plugin — every other signal (the dependency, the spread, the rules alias, the

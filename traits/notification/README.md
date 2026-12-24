@@ -8,6 +8,7 @@ the host's own:
 
 | Part | Where |
 |---|---|
+| Push addresses as one string | `src/Notification_PushAddress.res` (`make`, `toString`, `fromString`) |
 | The competency's rules | `src/Notification_Rules.res` (`empty`, `op`, `fact`, `decide`, `evolve`, `addressFor`) |
 | The host contract, as a type | `src/Notification.res` (`module type Binding`) |
 | The conformance suite | `src/Notification_Conformance.res` (`Make(Binding).register()`) |
@@ -51,6 +52,12 @@ onto components that have no opinion about mail at all.
   it, announced or not. A request on it is `Requested` like any other; the send slice
   passes over it, and the emitted `<Noun>Notices` view keeps one row per notice until
   the recipient marks it read.
+- **A person has several devices, and push reaches each.** `Announce` replaces an
+  address on email and SMS and adds one on push, where a request is one message per
+  device. Every message has a `deliveryRef` of its own beside the request's
+  `reference`. `Withdraw` takes an address away; a push address its service refuses for
+  good is taken off as `AddressFailed`. An email is not, because it is the only one: it
+  stays, and its failures can be seen.
 - **Announcing an address already on file appends nothing.** The relay that feeds
   it re-announces on every contact event a host publishes, and its row completes
   on the publish rather than on an event coming back — so the no-op is safe, and
@@ -101,16 +108,24 @@ the range is named by your install as an unmet peer, before anything builds.
    `Inbox` is opt-in until the posture says otherwise.
    Nothing else is left open.
 
-4. **Provision a sender.** The send slice declares `Messaging`, so a deployment
+4. **Let the app announce its devices.** `AnnounceDevice` and `WithdrawDevice` are for
+   the signed-in person's own phone or browser: the token its service issued, or a Web
+   Push subscription's endpoint and two keys. Announce at every start, which is free
+   when nothing changed, and withdraw at sign-out.
+
+5. **Provision a sender.** The send slice declares `Messaging`, so a deployment
    that provisions none fails the deploy rather than queueing every message until
    it is abandoned.
 
 ## What the suite checks, and what it does not
 
-`Notification_Conformance` asserts the directory, the posture fallback, the kept list
-and the three ways to send nothing. It says nothing about your wording, your
+`Notification_Conformance` asserts the directory, the posture fallback, the kept list,
+several devices and the three ways to send nothing. It says nothing about your wording, your
 authorization, or what your views render — those are yours, and a rule the suite
 covers must not also live in your own tests.
+
+A host that takes no push address binds `devices` as `None`, and the assertions about
+devices are skipped.
 
 Two `Binding` members exist for the suite's sake and are worth reading before you
 fill them: `transactional` and `optional` must be kinds whose posture actually
@@ -120,14 +135,15 @@ skipped — which is the honest outcome, not a gap.
 
 ## Limits worth knowing
 
-- **One address per channel.** An email is one address per person; a push token is
-  one per *install*, and a set that churns. The directory's shape allows several
-  channels but the announce path carries one address, so push is expressible and
-  not yet reachable — a recipient who enables it is recorded `Undeliverable`
-  rather than quietly skipped.
-- **A delivery log of your own passes over `Inbox`.** One request can be both sent and
-  kept, and both facts carry the same reference. A view keyed by the reference alone
-  would let the kept notice replace the row of the email.
+- **A push message needs a push transport.** The directory, the fan-out and the send
+  slice carry push, and a platform that provisions no push service answers
+  `UnsupportedChannel`: the delivery is recorded as failed and the device stays.
+- **A push transport answers `Refused` only for the device.** It is what takes a
+  device off the directory, so a message refused for its own sake, one too long say,
+  must not be answered that way.
+- **A delivery log of your own is keyed by `deliveryRef`, and passes over `Inbox`.** The
+  reference is the request's, which several messages share. A kept notice is no
+  delivery, so nothing would ever settle its row.
 - **Marking a notice read twice records it twice.** Knowing it was read would mean
   folding every reference ever kept; the view keeps the first reading.
 - **No dedupe on `reference`.** The relay upstream is a TODO list, which publishes

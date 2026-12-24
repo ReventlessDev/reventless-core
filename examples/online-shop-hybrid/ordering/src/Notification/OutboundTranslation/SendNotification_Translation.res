@@ -1,7 +1,7 @@
 @@reventless.translation
 
-// Keyed by the request's own reference: one message per decision, and a redelivery
-// of the same event lands on the row that is already there.
+// Keyed by the message, not by the request: a request is a message per channel and
+// per device, and each is sent. A redelivery lands on the row already there.
 let collect = (event, ~sourceId as _) =>
   switch event {
   // Kept in the shop by the `Notices` view; there is nothing to send.
@@ -9,11 +9,12 @@ let collect = (event, ~sourceId as _) =>
   | NotificationRequested({
       recipientId,
       reference,
+      deliveryRef,
       channel,
       address: Value(address),
       subject,
       body: Value(body),
-    }) => [(reference, {recipientId, reference, channel, address, subject, body})]
+    }) => [(deliveryRef, {recipientId, reference, deliveryRef, channel, address, subject, body})]
   // The recipient was erased before the message went: nothing to deliver to.
   | NotificationRequested(_) => []
   }
@@ -32,16 +33,21 @@ let recipientFor = (item: outboundItem) =>
     item.address
     ->Reventless.Phone.fromString
     ->Result.map(phone => Reventless.Messaging.ToSms(phone))
-  // The directory stores a channel beside one flat address, and no push address is
-  // one string: two services issue a token, Web Push issues an endpoint with its
-  // encryption keys, and which service issued this one is not recorded either. So
-  // the pair cannot be re-fused, and refusing says so once rather than guessing a
-  // service and failing at whichever provider. A push transport arrives with the
-  // stored shape it needs, in the commit that justifies the columns.
+  // The stored string names its service, so it is one this can take apart.
   | Push =>
-    Error("a push address names its issuing service, and the directory stores one flat address")
+    item.address
+    ->TraitNotification.Notification_PushAddress.fromString
+    ->Result.map(address => Reventless.Messaging.ToPush(address))
   // `collect` opens no row for one, so this is only what the switch requires.
   | Inbox => Error("a kept notice is not sent")
+  }
+
+// The device to take off the directory. Only when the provider refused it: an
+// address this deployment has no service for is as good as it was.
+let refusedDevice = (item: outboundItem, failure: Reventless.Messaging.failure) =>
+  switch (item.channel, failure) {
+  | (Push, Refused(_)) => Some(item.address)
+  | _ => None
   }
 
 let translate = async (_id, item: outboundItem, ~capabilities: Reventless.Capabilities.t) =>
@@ -56,7 +62,9 @@ let translate = async (_id, item: outboundItem, ~capabilities: Reventless.Capabi
         RecordDeliveryFailure({
           recipientId: item.recipientId,
           reference: item.reference,
+          deliveryRef: item.deliveryRef,
           reason: why,
+          refusedDevice: ?(item.channel == Push ? Some(item.address) : None),
         }),
       )),
     )
@@ -72,6 +80,7 @@ let translate = async (_id, item: outboundItem, ~capabilities: Reventless.Capabi
           RecordDelivery({
             recipientId: item.recipientId,
             reference: item.reference,
+            deliveryRef: item.deliveryRef,
             providerRef: ref,
           }),
         )),
@@ -88,7 +97,9 @@ let translate = async (_id, item: outboundItem, ~capabilities: Reventless.Capabi
               RecordDeliveryFailure({
                 recipientId: item.recipientId,
                 reference: item.reference,
+                deliveryRef: item.deliveryRef,
                 reason: Reventless.Messaging.failureReason(failure),
+                refusedDevice: ?refusedDevice(item, failure),
               }),
             )),
           )
@@ -103,6 +114,7 @@ let onExhausted = (_id, item: outboundItem, ~lastError) => Some((
   RecordDeliveryFailure({
     recipientId: item.recipientId,
     reference: item.reference,
+    deliveryRef: item.deliveryRef,
     reason: lastError->Option.getOr("the messaging provider never answered"),
   }),
 ))

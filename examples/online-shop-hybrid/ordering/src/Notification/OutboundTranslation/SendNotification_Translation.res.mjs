@@ -5,10 +5,11 @@ import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as Email$Reventless from "@reventlessdev/reventless-spec/src/semantic/Email.res.mjs";
 import * as Phone$Reventless from "@reventlessdev/reventless-spec/src/semantic/Phone.res.mjs";
 import * as Messaging$Reventless from "@reventlessdev/reventless-spec/src/semantic/Messaging.res.mjs";
+import * as Notification_PushAddress$TraitNotification from "@reventlessdev/trait-notification/src/Notification_PushAddress.res.mjs";
 
 function collect(event, param) {
   let channel = event.channel;
-  let reference = event.reference;
+  let deliveryRef = event.deliveryRef;
   if (channel === "Inbox") {
     return [];
   }
@@ -29,10 +30,11 @@ function collect(event, param) {
     }
   } else {
     return [[
-        reference,
+        deliveryRef,
         {
           recipientId: event.recipientId,
-          reference: reference,
+          reference: event.reference,
+          deliveryRef: deliveryRef,
           channel: channel,
           address: address._0,
           subject: event.subject,
@@ -56,15 +58,22 @@ function recipientFor(item) {
         _0: phone
       }));
     case "Push" :
-      return {
-        TAG: "Error",
-        _0: "a push address names its issuing service, and the directory stores one flat address"
-      };
+      return Stdlib_Result.map(Notification_PushAddress$TraitNotification.fromString(item.address), address => ({
+        TAG: "ToPush",
+        _0: address
+      }));
     case "Inbox" :
       return {
         TAG: "Error",
         _0: "a kept notice is not sent"
       };
+  }
+}
+
+function refusedDevice(item, failure) {
+  let match = item.channel;
+  if (match === "Push" && failure.TAG === "Refused") {
+    return item.address;
   }
 }
 
@@ -79,7 +88,9 @@ async function translate(_id, item, capabilities) {
           TAG: "RecordDeliveryFailure",
           recipientId: item.recipientId,
           reference: item.reference,
-          reason: why._0
+          deliveryRef: item.deliveryRef,
+          reason: why._0,
+          refusedDevice: item.channel === "Push" ? item.address : undefined
         }
       ]
     };
@@ -97,6 +108,7 @@ async function translate(_id, item, capabilities) {
           TAG: "RecordDelivery",
           recipientId: item.recipientId,
           reference: item.reference,
+          deliveryRef: item.deliveryRef,
           providerRef: failure._0.ref
         }
       ]
@@ -117,7 +129,9 @@ async function translate(_id, item, capabilities) {
           TAG: "RecordDeliveryFailure",
           recipientId: item.recipientId,
           reference: item.reference,
-          reason: Messaging$Reventless.failureReason(failure$1)
+          deliveryRef: item.deliveryRef,
+          reason: Messaging$Reventless.failureReason(failure$1),
+          refusedDevice: refusedDevice(item, failure$1)
         }
       ]
     };
@@ -131,6 +145,7 @@ function onExhausted(_id, item, lastError) {
       TAG: "RecordDeliveryFailure",
       recipientId: item.recipientId,
       reference: item.reference,
+      deliveryRef: item.deliveryRef,
       reason: Stdlib_Option.getOr(lastError, "the messaging provider never answered")
     }
   ];
@@ -144,6 +159,7 @@ export {
   Spec,
   collect,
   recipientFor,
+  refusedDevice,
   translate,
   onExhausted,
   moduleUrl,

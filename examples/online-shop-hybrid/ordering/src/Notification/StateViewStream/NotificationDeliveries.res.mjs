@@ -35,6 +35,7 @@ let consumedEventSchema = Sury.union([
     recipientId: s.m(Sury.string),
     category: s.m(NotificationPreferences$OrderingPlugin.categorySchema),
     reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     channel: s.m(NotificationPreferences$OrderingPlugin.channelSchema),
     subjectType: s.m(Sury.string),
     subjectRef: s.m(Sury.string),
@@ -61,13 +62,13 @@ let consumedEventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "NotificationDelivered",
     recipientId: s.m(Sury.string),
-    reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     providerRef: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "NotificationFailed",
     recipientId: s.m(Sury.string),
-    reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     reason: s.m(Sury.string)
   }))
 ]);

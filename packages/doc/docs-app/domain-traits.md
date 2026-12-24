@@ -301,6 +301,9 @@ becomes an addressed message. Delivery is the platform's: the send slice reaches
   push. It needs no address, so nobody is unreachable on it, and the recipient turns a
   kind on or off there as anywhere else. Nothing is sent for it: a view keeps the
   notice, unread until its recipient marks it read.
+- **Push reaches every device a person has.** An email address replaces the one on
+  file; a push address is added beside the others, and a request is one message per
+  device. A device whose service refuses it for good is taken off.
 - **Re-announcing an address already on file appends nothing** — safe because the
   relay's row completes on the publish rather than on an event coming back.
 

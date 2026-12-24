@@ -44,3 +44,7 @@ type consumedEvent =
       category: NotificationPreferences.category,
       channel: NotificationPreferences.channel,
     })
+  // `devices` alone: how many are on file, never where they are.
+  | DeviceAnnounced({recipientId: string, devices: int})
+  | DeviceWithdrawn({recipientId: string, devices: int})
+  | DeviceFailed({recipientId: string, devices: int})

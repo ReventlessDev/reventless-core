@@ -43,6 +43,7 @@ describe("NotificationPreferences StateChangeSlice", () => {
         recipientId: customerRef,
         category: OrderConfirmation,
         reference: confirmReference,
+        deliveryRef: "confirm:o1:Email",
         channel: Email,
         address: Value("buyer@example.com"),
         subjectType: orderSubject,
@@ -92,12 +93,18 @@ describe("NotificationPreferences StateChangeSlice", () => {
   test("an accepted send is recorded with the provider's own id", () =>
     givenEvents(announced)
     ->whenCmd(
-      RecordDelivery({recipientId: customerRef, reference: confirmReference, providerRef: sesRef}),
+      RecordDelivery({
+        recipientId: customerRef,
+        reference: confirmReference,
+        deliveryRef: "confirm:o1:Email",
+        providerRef: sesRef,
+      }),
     )
     ->thenEvent(
       NotificationDelivered({
         recipientId: customerRef,
         reference: confirmReference,
+        deliveryRef: "confirm:o1:Email",
         providerRef: sesRef,
       }),
     )
@@ -110,6 +117,7 @@ describe("NotificationPreferences StateChangeSlice", () => {
       RecordDeliveryFailure({
         recipientId: customerRef,
         reference: confirmReference,
+        deliveryRef: "confirm:o1:Email",
         reason: suppressedReason,
       }),
     )
@@ -117,6 +125,7 @@ describe("NotificationPreferences StateChangeSlice", () => {
       NotificationFailed({
         recipientId: customerRef,
         reference: confirmReference,
+        deliveryRef: "confirm:o1:Email",
         reason: suppressedReason,
       }),
     )
@@ -164,5 +173,81 @@ describe("NotificationPreferences StateChangeSlice", () => {
     givenEvents(announced)
     ->whenCmd(ChooseDigestTime({recipientId: customerRef, hour: 24, minute: 0, zone: ""}))
     ->thenError(DigestTimeInvalid)
+  )
+
+  // A browser may hand out new keys for the subscription it has. Kept beside the old
+  // ones it would be a second device, and the person would be told twice.
+  test("a browser's new keys take the place of its old ones", () =>
+    givenEvents([
+      DeviceAnnounced({
+        recipientId: "c1",
+        device: Value(`webpush:{"endpoint":"https://push.example/1","p256dh":"old","auth":"old"}`),
+      }),
+    ])
+    ->whenCmd(
+      AnnounceDevice({
+        recipientId: customerRef,
+        service: WebPush,
+        address: "https://push.example/1",
+        p256dh: "new",
+        auth: "new",
+      }),
+    )
+    ->thenEvent(
+      DeviceAnnounced({
+        recipientId: customerRef,
+        device: Value(`webpush:{"endpoint":"https://push.example/1","p256dh":"new","auth":"new"}`),
+        devices: 1,
+      }),
+    )
+  )
+
+  test("a browser is withdrawn by its endpoint, without its keys", () =>
+    givenEvents([
+      DeviceAnnounced({
+        recipientId: "c1",
+        device: Value(`webpush:{"endpoint":"https://push.example/1","p256dh":"k","auth":"a"}`),
+      }),
+    ])
+    ->whenCmd(
+      WithdrawDevice({
+        recipientId: customerRef,
+        service: WebPush,
+        address: "https://push.example/1",
+      }),
+    )
+    ->thenEvent(
+      DeviceWithdrawn({
+        recipientId: customerRef,
+        device: Value(`webpush:{"endpoint":"https://push.example/1","p256dh":"k","auth":"a"}`),
+        devices: 0,
+      }),
+    )
+  )
+
+  test("a Web Push address without its keys is refused", () =>
+    givenEvents([])
+    ->whenCmd(
+      AnnounceDevice({
+        recipientId: customerRef,
+        service: WebPush,
+        address: "https://push.example/1",
+      }),
+    )
+    ->thenError(DeviceAddressInvalid)
+  )
+
+  test("a Web Push endpoint that is not https is refused", () =>
+    givenEvents([])
+    ->whenCmd(
+      AnnounceDevice({
+        recipientId: customerRef,
+        service: WebPush,
+        address: "http://169.254.169.254/",
+        p256dh: "k",
+        auth: "a",
+      }),
+    )
+    ->thenError(DeviceAddressInvalid)
   )
 })

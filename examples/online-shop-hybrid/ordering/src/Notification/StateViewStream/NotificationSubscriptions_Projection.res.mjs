@@ -85,6 +85,28 @@ function project(param) {
           _0: event.recipientId,
           _1: state => withCell(state, category$1, channel$1, false)
         }];
+    default:
+      let devices = event.devices;
+      return [{
+          TAG: "Update",
+          _0: event.recipientId,
+          _1: state => {
+            let newrecord = {...state};
+            newrecord.subscriptions = state.subscriptions.map(s => {
+              if (s.channel === "Push") {
+                return {
+                  category: s.category,
+                  channel: s.channel,
+                  enabled: s.enabled,
+                  deliverable: devices > 0
+                };
+              } else {
+                return s;
+              }
+            });
+            return newrecord;
+          }
+        }];
   }
 }
 

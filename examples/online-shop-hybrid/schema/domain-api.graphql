@@ -634,6 +634,7 @@ type Mutation {
   Catalog_SetProductImageAltText(altText: String!, productId: ID!, productImage: String!): CommandResult!
   Catalog_UnarchiveCategory(categoryId: ID!): CommandResult!
   Catalog_UnarchiveProduct(productId: ID!): CommandResult!
+  Ordering_AnnounceDevice(address: String!, auth: String, p256dh: String, recipientId: ID!, service: Ordering_AnnounceDeviceService!): CommandResult!
   Ordering_CancelOrder(orderId: ID!): CommandResult!
   Ordering_ChangeSyncedPrice(price: MoneyInput!, productId: ID!): CommandResult!
   Ordering_ChangeSyncedProductImage(productId: ID!, productImage: String): CommandResult!
@@ -653,6 +654,7 @@ type Mutation {
   Ordering_Subscribe(category: Ordering_SubscribeCategory!, channel: Ordering_SubscribeChannel!, recipientId: ID!): CommandResult!
   Ordering_SyncNewProduct(name: String!, price: MoneyInput!, productId: ID!): CommandResult!
   Ordering_Unsubscribe(category: Ordering_UnsubscribeCategory!, channel: Ordering_UnsubscribeChannel!, recipientId: ID!): CommandResult!
+  Ordering_WithdrawDevice(address: String!, recipientId: ID!, service: Ordering_WithdrawDeviceService!): CommandResult!
   Ordering_WithdrawSyncedProduct(productId: ID!): CommandResult!
   Platform_Plugin_Activate(id: ID!, version: String!): CommandResult!
   Platform_Plugin_Deactivate(id: ID!, version: String!): CommandResult!
@@ -676,6 +678,12 @@ type OrderingEventLogEvent {
   eventType: String!
   payload: AWSJSON!
   position: String!
+}
+
+enum Ordering_AnnounceDeviceService {
+  Apns
+  Fcm
+  WebPush
 }
 
 type Ordering_AnnounceRecipientContactTodo implements Node {
@@ -1764,6 +1772,7 @@ type Ordering_SendNotificationTodoItem {
   address: String!
   body: String!
   channel: Ordering_SendNotificationTodoItemChannel!
+  deliveryRef: String!
   recipientId: ID!
   reference: String!
   subject: String!
@@ -1920,6 +1929,12 @@ enum Ordering_VerifyCustomerEmailTodoStatus {
   Failed
   Pending
   Processing
+}
+
+enum Ordering_WithdrawDeviceService {
+  Apns
+  Fcm
+  WebPush
 }
 
 type PageInfo {
@@ -2782,6 +2797,7 @@ type Subscription {
   onCatalog_UnarchiveProduct(id: ID): CommandResult
   onCustomerEventLog_eventAppended: CustomerEventLogEvent
   onOrderingEventLog_eventAppended: OrderingEventLogEvent
+  onOrdering_AnnounceDevice(id: ID): CommandResult
   onOrdering_CancelOrder(id: ID): CommandResult
   onOrdering_ChangeSyncedPrice(id: ID): CommandResult
   onOrdering_ChangeSyncedProductImage(id: ID): CommandResult
@@ -2801,6 +2817,7 @@ type Subscription {
   onOrdering_Subscribe(id: ID): CommandResult
   onOrdering_SyncNewProduct(id: ID): CommandResult
   onOrdering_Unsubscribe(id: ID): CommandResult
+  onOrdering_WithdrawDevice(id: ID): CommandResult
   onOrdering_WithdrawSyncedProduct(id: ID): CommandResult
   onRegistrationEventLog_eventAppended: RegistrationEventLogEvent
   onRegistration_CloseRegistration(id: ID): CommandResult

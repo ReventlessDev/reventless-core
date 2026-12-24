@@ -23,6 +23,9 @@ let referenceOf = ruleId =>
 let confirm = referenceOf("confirm")
 let ship = referenceOf("ship")
 
+let confirmEmail = `${confirm}:Email`
+let shipEmail = `${ship}:Email`
+
 let row = (category, reference, outcome, detail, settledAt): state => {
   reference,
   recipientId: "c1",
@@ -52,6 +55,7 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
         recipientId: customerRef,
         category: NotificationPreferences.OrderConfirmation,
         reference: confirm,
+        deliveryRef: confirmEmail,
         channel: NotificationPreferences.Email,
         subjectType: orderSubject,
         subjectRef: orderRef,
@@ -61,6 +65,7 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
         recipientId: customerRef,
         category: NotificationPreferences.ShippingUpdate,
         reference: ship,
+        deliveryRef: shipEmail,
         channel: NotificationPreferences.Email,
         subjectType: orderSubject,
         subjectRef: orderRef,
@@ -70,10 +75,10 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
     ->thenAllStates(
       Dict.fromArray([
         (
-          "confirm:o1",
+          "confirm:o1:Email",
           [row(NotificationPreferences.OrderConfirmation, confirm, Requested, "", None)],
         ),
-        ("ship:o1", [row(NotificationPreferences.ShippingUpdate, ship, Requested, "", None)]),
+        ("ship:o1:Email", [row(NotificationPreferences.ShippingUpdate, ship, Requested, "", None)]),
       ]),
     )
   )
@@ -88,6 +93,7 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
         recipientId: customerRef,
         category: NotificationPreferences.OrderConfirmation,
         reference: confirm,
+        deliveryRef: confirmEmail,
         channel: NotificationPreferences.Email,
         subjectType: orderSubject,
         subjectRef: orderRef,
@@ -97,6 +103,7 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
         recipientId: customerRef,
         category: NotificationPreferences.ShippingUpdate,
         reference: ship,
+        deliveryRef: shipEmail,
         channel: NotificationPreferences.Email,
         subjectType: orderSubject,
         subjectRef: orderRef,
@@ -106,14 +113,14 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
     ->whenEvent(
       NotificationDelivered({
         recipientId: customerRef,
-        reference: confirm,
+        deliveryRef: confirmEmail,
         providerRef: "provider-1",
       }),
     )
     ->thenAllStates(
       Dict.fromArray([
         (
-          confirm,
+          confirmEmail,
           [
             row(
               NotificationPreferences.OrderConfirmation,
@@ -124,19 +131,20 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
             ),
           ],
         ),
-        (ship, [row(NotificationPreferences.ShippingUpdate, ship, Requested, "", None)]),
+        (shipEmail, [row(NotificationPreferences.ShippingUpdate, ship, Requested, "", None)]),
       ]),
     )
   )
 
-  // One request on email and on the inbox is two facts under one reference, and
-  // only the email is a delivery.
+  // One request on email and on the inbox is two facts, and only the email is a
+  // delivery.
   test("a notice also kept in the shop leaves the email's row alone", () =>
     givenEvents([
       NotificationRequested({
         recipientId: customerRef,
         category: NotificationPreferences.OrderConfirmation,
         reference: confirm,
+        deliveryRef: confirmEmail,
         channel: NotificationPreferences.Email,
         subjectType: orderSubject,
         subjectRef: orderRef,
@@ -148,6 +156,7 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
         recipientId: customerRef,
         category: NotificationPreferences.OrderConfirmation,
         reference: confirm,
+        deliveryRef: `${confirm}:Inbox`,
         channel: NotificationPreferences.Inbox,
         subjectType: orderSubject,
         subjectRef: orderRef,
@@ -156,8 +165,50 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
     )
     ->thenAllStates(
       Dict.fromArray([
-        (confirm, [row(NotificationPreferences.OrderConfirmation, confirm, Requested, "", None)]),
+        (
+          confirmEmail,
+          [row(NotificationPreferences.OrderConfirmation, confirm, Requested, "", None)],
+        ),
       ]),
     )
   )
+
+  // Keyed by the request they would share a row, and the phone that failed would be
+  // hidden behind the one that rang.
+  test("two devices settle on rows of their own", () => {
+    let toDevice = deliveryRef => NotificationRequested({
+      recipientId: customerRef,
+      category: NotificationPreferences.OrderConfirmation,
+      reference: confirm,
+      deliveryRef,
+      channel: NotificationPreferences.Push,
+      subjectType: orderSubject,
+      subjectRef: orderRef,
+      origin: NotificationPreferences.Default,
+    })
+    let settled = Some("1970-01-01T00:00:00Z")
+    let pushed = (outcome, detail) => {
+      ...row(NotificationPreferences.OrderConfirmation, confirm, outcome, detail, settled),
+      channel: "Push",
+    }
+    givenEvents([toDevice("confirm:o1:Push:1"), toDevice("confirm:o1:Push:2")])
+    ->whenEvents([
+      NotificationDelivered({
+        recipientId: customerRef,
+        deliveryRef: "confirm:o1:Push:1",
+        providerRef: "fcm-1",
+      }),
+      NotificationFailed({
+        recipientId: customerRef,
+        deliveryRef: "confirm:o1:Push:2",
+        reason: "unregistered",
+      }),
+    ])
+    ->thenAllStates(
+      Dict.fromArray([
+        ("confirm:o1:Push:1", [pushed(Delivered, "fcm-1")]),
+        ("confirm:o1:Push:2", [pushed(Failed, "unregistered")]),
+      ]),
+    )
+  })
 })

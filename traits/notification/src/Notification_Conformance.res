@@ -16,6 +16,18 @@ module Make = (B: Notification.Binding) => {
   module G = ReventlessGwt.Decision_GWT.Make(B.Spec, B.Decision)
   module R = Notification_Rules
 
+  let refOf = (reference, channel) => R.deliveryRef(~reference, ~channel, ~position=1)
+  let requested = (category, reference, channel, address) =>
+    B.requested(category, reference, channel, address, ~deliveryRef=refOf(reference, channel))
+  let requestedConfigured = (category, reference, channel, address) =>
+    B.requestedConfigured(
+      category,
+      reference,
+      channel,
+      address,
+      ~deliveryRef=refOf(reference, channel),
+    )
+
   // A host's posture may keep a kind by default, and then every request below would
   // carry a second fact. Off by choice, the address channels are asserted alone.
   let created = Array.concat(
@@ -86,13 +98,13 @@ module Make = (B: Notification.Binding) => {
       G.test("a transactional request goes out with no explicit subscription", () =>
         G.givenEvents(announced)
         ->G.whenCmd(B.request(B.transactional, "ref-1"))
-        ->G.thenEvent(B.requested(B.transactional, "ref-1", B.announcedChannel, B.addressA))
+        ->G.thenEvent(requested(B.transactional, "ref-1", B.announcedChannel, B.addressA))
       )
 
       G.test("the address on the request is the one currently on file", () =>
         G.givenEvents(Array.concat(announced, [B.Consumed.announced(B.addressB)]))
         ->G.whenCmd(B.request(B.transactional, "ref-1"))
-        ->G.thenEvent(B.requested(B.transactional, "ref-1", B.announcedChannel, B.addressB))
+        ->G.thenEvent(requested(B.transactional, "ref-1", B.announcedChannel, B.addressB))
       )
 
       G.test("an optional request is suppressed with no explicit subscription", () =>
@@ -121,7 +133,7 @@ module Make = (B: Notification.Binding) => {
       G.test("a kind enabled on the inbox is kept, with no address", () =>
         G.givenEvents(Array.concat(announced, [B.Consumed.subscribed(B.optional, Inbox)]))
         ->G.whenCmd(B.request(B.optional, "ref-11"))
-        ->G.thenEvent(B.requested(B.optional, "ref-11", Inbox, ""))
+        ->G.thenEvent(requested(B.optional, "ref-11", Inbox, ""))
       )
 
       G.test("a kind disabled on the inbox is suppressed", () =>
@@ -134,8 +146,8 @@ module Make = (B: Notification.Binding) => {
         G.givenEvents(Array.concat(announced, [B.Consumed.subscribed(B.transactional, Inbox)]))
         ->G.whenCmd(B.request(B.transactional, "ref-13"))
         ->G.thenEvents([
-          B.requested(B.transactional, "ref-13", B.announcedChannel, B.addressA),
-          B.requested(B.transactional, "ref-13", Inbox, ""),
+          requested(B.transactional, "ref-13", B.announcedChannel, B.addressA),
+          requested(B.transactional, "ref-13", Inbox, ""),
         ])
       )
 
@@ -150,12 +162,89 @@ module Make = (B: Notification.Binding) => {
       G.test("a recipient nobody announced is still reached on the inbox", () =>
         G.givenEvents(Array.concat(created, [B.Consumed.subscribed(B.transactional, Inbox)]))
         ->G.whenCmd(B.request(B.transactional, "ref-14"))
-        ->G.thenEvent(B.requested(B.transactional, "ref-14", Inbox, ""))
+        ->G.thenEvent(requested(B.transactional, "ref-14", Inbox, ""))
       )
 
       G.test("marking a notice read is recorded", () =>
         G.givenEvents(announced)->G.whenCmd(B.markRead("ref-11"))->G.thenEvent(B.read("ref-11"))
       )
+
+      // ── Several devices ─────────────────────────────────────────────────────
+
+      switch B.devices {
+      | None => ()
+      | Some(d) =>
+        let one = Array.concat(announced, [d.consumedAnnounced(d.tokenA)])
+        let two = Array.concat(one, [d.consumedAnnounced(d.tokenB)])
+        // Push alone, so each assertion below is about the devices.
+        let wanted = history =>
+          Array.concat(
+            history,
+            [
+              B.Consumed.subscribed(B.transactional, Push),
+              B.Consumed.unsubscribed(B.transactional, B.announcedChannel),
+            ],
+          )
+        let push = (reference, token, position) =>
+          B.requested(
+            B.transactional,
+            reference,
+            Push,
+            d.addressOf(token),
+            ~deliveryRef=R.deliveryRef(~reference, ~channel=Push, ~position),
+          )
+
+        G.test("a second device is added beside the first", () =>
+          G.givenEvents(one)
+          ->G.whenCmd(d.announce(d.tokenB))
+          ->G.thenEvent(d.announced(d.tokenB, ~left=2))
+        )
+
+        G.test("announcing a device already on file is a no-op", () =>
+          G.givenEvents(two)->G.whenCmd(d.announce(d.tokenA))->G.thenNoEvent
+        )
+
+        G.test("a request goes to every device, each message under its own key", () =>
+          G.givenEvents(wanted(two))
+          ->G.whenCmd(B.request(B.transactional, "ref-20"))
+          ->G.thenEvents([push("ref-20", d.tokenA, 1), push("ref-20", d.tokenB, 2)])
+        )
+
+        G.test("a device that is withdrawn is taken off", () =>
+          G.givenEvents(two)
+          ->G.whenCmd(d.withdraw(d.tokenA))
+          ->G.thenEvent(d.withdrawn(d.tokenA, ~left=1))
+        )
+
+        G.test("withdrawing a device nobody announced is a no-op", () =>
+          G.givenEvents(one)->G.whenCmd(d.withdraw(d.tokenB))->G.thenNoEvent
+        )
+
+        G.test("a device its service refuses is taken off", () =>
+          G.givenEvents(two)
+          ->G.whenCmd(d.reportRefused("ref-21", "ref-21:Push:1", d.tokenA))
+          ->G.thenEvents([d.deliveryFailed("ref-21", "ref-21:Push:1"), d.failed(d.tokenA, ~left=1)])
+        )
+
+        // Two messages were on their way when the device went.
+        G.test("a second refusal of the same device records the delivery alone", () =>
+          G.givenEvents(Array.concat(two, [d.consumedFailed(d.tokenA)]))
+          ->G.whenCmd(d.reportRefused("ref-22", "ref-22:Push:1", d.tokenA))
+          ->G.thenEvent(d.deliveryFailed("ref-22", "ref-22:Push:1"))
+        )
+
+        G.test("the device that is left still gets the next request", () =>
+          G.givenEvents(wanted(Array.concat(two, [d.consumedFailed(d.tokenA)])))
+          ->G.whenCmd(B.request(B.transactional, "ref-23"))
+          ->G.thenEvent(push("ref-23", d.tokenB, 1))
+        )
+
+        G.test("push with no device left is undeliverable", () =>
+          G.givenEvents(wanted(Array.concat(one, [d.consumedFailed(d.tokenA)])))
+          ->G.whenCmd(B.request(B.transactional, "ref-24"))
+          ->G.thenEvent(B.undeliverable(B.transactional, "ref-24"))
+        )
+      }
 
       // ── The handover ────────────────────────────────────────────────────────
       //
@@ -169,7 +258,7 @@ module Make = (B: Notification.Binding) => {
         ->G.whenCmd(
           B.requestFrom(B.transactional, "ref-6", ~source=B.defaultSource, ~origin=Default),
         )
-        ->G.thenEvent(B.requested(B.transactional, "ref-6", B.announcedChannel, B.addressA))
+        ->G.thenEvent(requested(B.transactional, "ref-6", B.announcedChannel, B.addressA))
       )
 
       G.test("a default request for a claimed source is deferred", () =>
@@ -192,7 +281,7 @@ module Make = (B: Notification.Binding) => {
         ->G.whenCmd(
           B.requestFrom(B.transactional, "ref-8", ~source=B.defaultSource, ~origin=Default),
         )
-        ->G.thenEvent(B.requested(B.transactional, "ref-8", B.announcedChannel, B.addressA))
+        ->G.thenEvent(requested(B.transactional, "ref-8", B.announcedChannel, B.addressA))
       )
 
       // The producer that owns the source is the one that must get through, or
@@ -204,9 +293,7 @@ module Make = (B: Notification.Binding) => {
         ->G.whenCmd(
           B.requestFrom(B.transactional, "ref-9", ~source="other:Source", ~origin=Configured),
         )
-        ->G.thenEvent(
-          B.requestedConfigured(B.transactional, "ref-9", B.announcedChannel, B.addressA),
-        )
+        ->G.thenEvent(requestedConfigured(B.transactional, "ref-9", B.announcedChannel, B.addressA))
       )
 
       G.test("a released source stops deferring", () =>
@@ -222,7 +309,7 @@ module Make = (B: Notification.Binding) => {
         ->G.whenCmd(
           B.requestFrom(B.transactional, "ref-10", ~source="other:Source", ~origin=Default),
         )
-        ->G.thenEvent(B.requested(B.transactional, "ref-10", B.announcedChannel, B.addressA))
+        ->G.thenEvent(requested(B.transactional, "ref-10", B.announcedChannel, B.addressA))
       )
 
       // Wanted, and unreachable — the distinction the whole `Undeliverable` arm

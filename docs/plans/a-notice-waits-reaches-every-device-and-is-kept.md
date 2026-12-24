@@ -1,7 +1,7 @@
 # Plan: a notice waits, reaches every device, and is kept
 
-> **Status:** In progress. [NWS1](#nws1-the-kept-list) built 2026-12-23, not yet released;
-> [NWS2 to NWS5](#5-steps) not started.
+> **Status:** In progress. [NWS1](#nws1-the-kept-list) and [NWS2](#nws2-several-devices) built
+> 2026-12-23, not yet released; [NWS3 to NWS5](#5-steps) not started.
 >
 > **Questions and short answers:**
 >
@@ -126,6 +126,24 @@ that a kind enabled on `Inbox` is kept and one disabled is `Suppressed`.
 address; `AddressFailed` from the send slice's permanent refusal ([NWQ5](#4-decisions)). The README's
 *Limits* lose their first entry. The suite asserts a two-device person gets two requests and keeps
 one after the other fails.
+
+**Built 2026-12-23.** What the build settled:
+
+- **Each message has a key of its own**, `deliveryRef` (`confirm:o1:Email`,
+  `confirm:o1:Push:2`). The send slice's rows and the delivery view were keyed by the request's
+  reference, so of two devices one would never have been sent to. It is a required field on the
+  request, delivered and failed facts: a log written before this has no value for it.
+- **The stored push address names its service**, `fcm:<token>` or `webpush:<subscription>`, so it
+  can be sent to. [A push channel is not one provider](done/a-push-channel-is-not-one-provider.md)
+  left that to the first push transport; several devices needed it sooner. No transport exists yet,
+  so on every platform today a push is recorded as failed and its device stays.
+- **A device announces itself**, through a client command stamped with the caller. The relay stays
+  the way in for an email: a person's app is the only one that knows its push address.
+- **A browser's new keys replace its old ones.** A Web Push address is told apart by its endpoint.
+- **Only `Refused` takes a device off** ([NWQ5](#4-decisions)). That a deployment runs no such
+  service says nothing about the device. A refused email stays on file.
+- **The settings matrix says whether push reaches anybody** from the number of devices each device
+  fact carries, so no view holds a push address.
 
 ### NWS3: the wait
 

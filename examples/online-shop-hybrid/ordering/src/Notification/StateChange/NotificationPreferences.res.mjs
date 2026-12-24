@@ -20,6 +20,12 @@ let channelSchema = Sury.union([
   Sury.literal("Inbox")
 ]);
 
+let pushServiceSchema = Sury.union([
+  Sury.literal("Apns"),
+  Sury.literal("Fcm"),
+  Sury.literal("WebPush")
+]);
+
 let originSchema = Sury.union([
   Sury.literal("Default"),
   Sury.$schema(s => ({
@@ -46,6 +52,21 @@ let consumedEventSchema = Sury.union([
     recipientId: s.m(DcbTag$Reventless.string),
     category: s.m(categorySchema),
     channel: s.m(channelSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceAnnounced",
+    recipientId: s.m(DcbTag$Reventless.string),
+    device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string))
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceWithdrawn",
+    recipientId: s.m(DcbTag$Reventless.string),
+    device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string))
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceFailed",
+    recipientId: s.m(DcbTag$Reventless.string),
+    device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string))
   })),
   Sury.$schema(s => ({
     TAG: "NotificationSourceClaimed",
@@ -77,6 +98,20 @@ let commandSchema = Sury.union([
     channel: s.m(channelSchema)
   })),
   Sury.$schema(s => ({
+    TAG: "AnnounceDevice",
+    recipientId: s.m(Owner$Reventless.mark(DcbTag$Reventless.string)),
+    service: s.m(pushServiceSchema),
+    address: s.m(Pii$Reventless.mark("recipientId", undefined, Sury.string)),
+    p256dh: s.m(Sury.$option(Pii$Reventless.mark("recipientId", undefined, Sury.string))),
+    auth: s.m(Sury.$option(Pii$Reventless.mark("recipientId", undefined, Sury.string)))
+  })),
+  Sury.$schema(s => ({
+    TAG: "WithdrawDevice",
+    recipientId: s.m(Owner$Reventless.mark(DcbTag$Reventless.string)),
+    service: s.m(pushServiceSchema),
+    address: s.m(Pii$Reventless.mark("recipientId", undefined, Sury.string))
+  })),
+  Sury.$schema(s => ({
     TAG: "MarkNotificationRead",
     recipientId: s.m(Owner$Reventless.mark(DcbTag$Reventless.string)),
     reference: s.m(Sury.string)
@@ -104,18 +139,22 @@ let commandSchema = Sury.union([
     TAG: "RecordDelivery",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     providerRef: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "RecordDeliveryFailure",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
-    reason: s.m(Sury.string)
+    deliveryRef: s.m(Sury.string),
+    reason: s.m(Sury.string),
+    refusedDevice: s.m(Sury.$option(Pii$Reventless.mark("recipientId", undefined, Sury.string)))
   }))
 ]);
 
 let errorSchema = Sury.union([
   Sury.literal("RecipientUnknown"),
+  Sury.literal("DeviceAddressInvalid"),
   Sury.literal("DigestTimeInvalid"),
   Sury.literal("MarketingNotSubscribed")
 ]);
@@ -139,6 +178,24 @@ let eventSchema = Sury.union([
     channel: s.m(channelSchema)
   })),
   Sury.$schema(s => ({
+    TAG: "DeviceAnnounced",
+    recipientId: s.m(DcbTag$Reventless.string),
+    device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string)),
+    devices: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceWithdrawn",
+    recipientId: s.m(DcbTag$Reventless.string),
+    device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string)),
+    devices: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceFailed",
+    recipientId: s.m(DcbTag$Reventless.string),
+    device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string)),
+    devices: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
     TAG: "DigestTimeChosen",
     recipientId: s.m(DcbTag$Reventless.string),
     hour: s.m(Sury.int32),
@@ -150,6 +207,7 @@ let eventSchema = Sury.union([
     recipientId: s.m(DcbTag$Reventless.string),
     category: s.m(categorySchema),
     reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     channel: s.m(channelSchema),
     address: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string)),
     subjectType: s.m(Sury.string),
@@ -191,12 +249,14 @@ let eventSchema = Sury.union([
     TAG: "NotificationDelivered",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     providerRef: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "NotificationFailed",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string),
+    deliveryRef: s.m(Sury.string),
     reason: s.m(Sury.string)
   }))
 ]);
@@ -231,6 +291,7 @@ export {
   Id,
   categorySchema,
   channelSchema,
+  pushServiceSchema,
   originSchema,
   consumedEventSchema,
   errorSchema,

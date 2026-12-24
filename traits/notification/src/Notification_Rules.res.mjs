@@ -3,6 +3,7 @@
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
+import * as Notification_PushAddress$TraitNotification from "./Notification_PushAddress.res.mjs";
 
 let channels = [
   "Email",
@@ -13,6 +14,10 @@ let channels = [
 
 function needsAddress(channel) {
   return channel !== "Inbox";
+}
+
+function allowsSeveral(channel) {
+  return channel === "Push";
 }
 
 let empty_contacts = [];
@@ -31,12 +36,63 @@ function claimedBy(t, source) {
   return Stdlib_Option.map(t.claims.find(param => param[0] === source), param => param[1]);
 }
 
-function addressFor(t, channel) {
+function addressesFor(t, channel) {
   if (needsAddress(channel)) {
-    return Stdlib_Option.map(t.contacts.find(param => param[0] === channel), param => param[1]);
+    return Stdlib_Array.filterMap(t.contacts, param => {
+      if (param[0] === channel) {
+        return param[1];
+      }
+    });
   } else {
-    return "";
+    return [""];
   }
+}
+
+function addressFor(t, channel) {
+  return addressesFor(t, channel)[0];
+}
+
+function deliveryRef(reference, channel, position) {
+  let name;
+  switch (channel) {
+    case "Email" :
+      name = "Email";
+      break;
+    case "Sms" :
+      name = "Sms";
+      break;
+    case "Push" :
+      name = "Push";
+      break;
+    case "Inbox" :
+      name = "Inbox";
+      break;
+  }
+  if (allowsSeveral(channel)) {
+    return reference + `:` + name + `:` + position.toString();
+  } else {
+    return reference + `:` + name;
+  }
+}
+
+function replaces(channel, address, param) {
+  if (param[0] === channel) {
+    if (allowsSeveral(channel)) {
+      return Notification_PushAddress$TraitNotification.installOf(param[1]) === Notification_PushAddress$TraitNotification.installOf(address);
+    } else {
+      return true;
+    }
+  } else {
+    return false;
+  }
+}
+
+function without(t, channel, address) {
+  return {
+    contacts: t.contacts.filter(param => param[0] !== channel || param[1] !== address),
+    choices: t.choices,
+    claims: t.claims
+  };
 }
 
 function enabled(t, posture, category, channel) {
@@ -69,15 +125,19 @@ function withChoice(t, category, channel, isEnabled) {
 function evolve(t, fact) {
   switch (fact.TAG) {
     case "Announced" :
+      let address = fact.address;
       let channel = fact.channel;
       return {
-        contacts: t.contacts.filter(param => param[0] !== channel).concat([[
+        contacts: t.contacts.filter(contact => !replaces(channel, address, contact)).concat([[
             channel,
-            fact.address
+            address
           ]]),
         choices: t.choices,
         claims: t.claims
       };
+    case "Withdrawn" :
+    case "AddressFailed" :
+      return without(t, fact.channel, fact.address);
     case "Subscribed" :
       return withChoice(t, fact.category, fact.channel, true);
     case "Unsubscribed" :
@@ -117,7 +177,7 @@ function decide(t, op, posture) {
     case "Announce" :
       let address = op.address;
       let channel = op.channel;
-      if (Primitive_object.equal(addressFor(t, channel), address)) {
+      if (addressesFor(t, channel).includes(address)) {
         return {
           TAG: "Ok",
           _0: []
@@ -132,15 +192,51 @@ function decide(t, op, posture) {
             }]
         };
       }
-    case "Subscribe" :
+    case "Withdraw" :
+      let address$1 = op.address;
       let channel$1 = op.channel;
+      if (needsAddress(channel$1) && addressesFor(t, channel$1).includes(address$1)) {
+        return {
+          TAG: "Ok",
+          _0: [{
+              TAG: "Withdrawn",
+              channel: channel$1,
+              address: address$1
+            }]
+        };
+      } else {
+        return {
+          TAG: "Ok",
+          _0: []
+        };
+      }
+    case "RefuseAddress" :
+      let address$2 = op.address;
+      let channel$2 = op.channel;
+      if (allowsSeveral(channel$2) && addressesFor(t, channel$2).includes(address$2)) {
+        return {
+          TAG: "Ok",
+          _0: [{
+              TAG: "AddressFailed",
+              channel: channel$2,
+              address: address$2
+            }]
+        };
+      } else {
+        return {
+          TAG: "Ok",
+          _0: []
+        };
+      }
+    case "Subscribe" :
+      let channel$3 = op.channel;
       let category = op.category;
-      if (unknownOn(t, channel$1)) {
+      if (unknownOn(t, channel$3)) {
         return {
           TAG: "Error",
           _0: "RecipientUnknown"
         };
-      } else if (enabled(t, posture, category, channel$1)) {
+      } else if (enabled(t, posture, category, channel$3)) {
         return {
           TAG: "Ok",
           _0: []
@@ -151,25 +247,25 @@ function decide(t, op, posture) {
           _0: [{
               TAG: "Subscribed",
               category: category,
-              channel: channel$1
+              channel: channel$3
             }]
         };
       }
     case "Unsubscribe" :
-      let channel$2 = op.channel;
+      let channel$4 = op.channel;
       let category$1 = op.category;
-      if (unknownOn(t, channel$2)) {
+      if (unknownOn(t, channel$4)) {
         return {
           TAG: "Error",
           _0: "RecipientUnknown"
         };
-      } else if (enabled(t, posture, category$1, channel$2)) {
+      } else if (enabled(t, posture, category$1, channel$4)) {
         return {
           TAG: "Ok",
           _0: [{
               TAG: "Unsubscribed",
               category: category$1,
-              channel: channel$2
+              channel: channel$4
             }]
         };
       } else {
@@ -193,10 +289,11 @@ function decide(t, op, posture) {
         };
       }
       let wanted = channels.filter(channel => enabled(t, posture, category$2, channel));
-      let addressed = Stdlib_Array.filterMap(wanted, channel => Stdlib_Option.map(addressFor(t, channel), address => ({
+      let addressed = wanted.flatMap(channel => addressesFor(t, channel).map((address, index) => ({
         TAG: "Requested",
         category: category$2,
         reference: reference,
+        deliveryRef: deliveryRef(reference, channel, index + 1 | 0),
         channel: channel,
         address: address
       })));
@@ -273,9 +370,14 @@ function decide(t, op, posture) {
 export {
   channels,
   needsAddress,
+  allowsSeveral,
   empty,
   claimedBy,
+  addressesFor,
   addressFor,
+  deliveryRef,
+  replaces,
+  without,
   enabled,
   withChoice,
   evolve,

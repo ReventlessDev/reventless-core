@@ -28,15 +28,14 @@ function project(param) {
   switch (event.TAG) {
     case "NotificationRequested" :
       let channel = event.channel;
-      let reference = event.reference;
       if (channel === "Inbox") {
         return [];
       } else {
         return [{
             TAG: "Set",
-            _0: reference,
+            _0: event.deliveryRef,
             _1: {
-              reference: reference,
+              reference: event.reference,
               recipientId: event.recipientId,
               category: event.category,
               outcome: "Requested",
@@ -50,12 +49,12 @@ function project(param) {
           }];
       }
     case "NotificationSuppressed" :
-      let reference$1 = event.reference;
+      let reference = event.reference;
       return [{
           TAG: "Set",
-          _0: reference$1,
+          _0: reference,
           _1: {
-            reference: reference$1,
+            reference: reference,
             recipientId: event.recipientId,
             category: event.category,
             outcome: "Suppressed",
@@ -69,12 +68,12 @@ function project(param) {
           }
         }];
     case "NotificationUndeliverable" :
-      let reference$2 = event.reference;
+      let reference$1 = event.reference;
       return [{
           TAG: "Set",
-          _0: reference$2,
+          _0: reference$1,
           _1: {
-            reference: reference$2,
+            reference: reference$1,
             recipientId: event.recipientId,
             category: event.category,
             outcome: "Undeliverable",
@@ -91,7 +90,7 @@ function project(param) {
       let providerRef = event.providerRef;
       return [{
           TAG: "Update",
-          _0: event.reference,
+          _0: event.deliveryRef,
           _1: state => {
             let newrecord = {...state};
             newrecord.settledAt = meta.time;
@@ -104,7 +103,7 @@ function project(param) {
       let reason = event.reason;
       return [{
           TAG: "Update",
-          _0: event.reference,
+          _0: event.deliveryRef,
           _1: state => {
             let newrecord = {...state};
             newrecord.settledAt = meta.time;

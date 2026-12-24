@@ -43,6 +43,21 @@ let consumedEventSchema = Sury.union([
     recipientId: s.m(Sury.string),
     category: s.m(NotificationPreferences$OrderingPlugin.categorySchema),
     channel: s.m(NotificationPreferences$OrderingPlugin.channelSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceAnnounced",
+    recipientId: s.m(Sury.string),
+    devices: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceWithdrawn",
+    recipientId: s.m(Sury.string),
+    devices: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
+    TAG: "DeviceFailed",
+    recipientId: s.m(Sury.string),
+    devices: s.m(Sury.int32)
   }))
 ]);
 

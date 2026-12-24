@@ -392,13 +392,13 @@ answer `UnsupportedChannel` for. Nothing is wrong with that: the record is a
 preference, and the guard is reading `provider.channels` at the point a choice is
 offered.
 
-The trait's recipient directory also shows what un-fusing a recipient costs. It
-stores a channel beside one flat `address: string` and re-fuses them on send, which
-round-trips for email and SMS and cannot round-trip push at all — one string names
-neither the issuing service nor a Web Push subscription's keys. So the generated
-`recipientFor` refuses `Push` and records a delivery failure saying why, rather than
-guessing a service. A push transport arrives with the stored shape it needs, in the
-commit that justifies the columns.
+The trait's recipient directory stores a channel beside one flat `address: string` and
+re-fuses them on send. For email and SMS the address is that string already. A push
+address is not one string, so the directory stores it with its service named first
+(`fcm:<token>`, `webpush:<subscription>`), and the generated `recipientFor` takes it
+apart again through the trait's `Notification_PushAddress`. A platform with no push
+transport still answers `UnsupportedChannel`, which says nothing about the device: only
+`Refused` takes one off the directory.
 
 ## The server's words
 
