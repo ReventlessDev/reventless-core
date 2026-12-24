@@ -9,11 +9,18 @@ import * as Notification_PushAddress$TraitNotification from "@reventlessdev/trai
 function posture(category, channel) {
   switch (category) {
     case "OrderConfirmation" :
-      return channel === "Email";
     case "ShippingUpdate" :
-      return channel === "Email";
+      break;
     default:
       return false;
+  }
+  switch (channel) {
+    case "Sms" :
+    case "Push" :
+      return false;
+    case "Email" :
+    case "Inbox" :
+      return true;
   }
 }
 

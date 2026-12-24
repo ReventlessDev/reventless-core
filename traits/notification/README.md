@@ -166,6 +166,9 @@ skipped — which is the honest outcome, not a gap.
   does not add them.
 - **The whole notice waits, its `Inbox` copy too.** A kept notice appears when the
   others are sent, and one that was seen first is not kept.
+- **A kind kept by default has no `Undeliverable`.** A recipient with no email is still
+  reached in `Inbox`, so the request is kept there and nothing records that the email had
+  nowhere to go. Leave `Inbox` off in the posture for a kind where that gap must show.
 - **Seen before it was held does not count.** A recipient who is looking at the subject
   as the request comes in is told after the wait, unless the host says seen again.
 - **A push message needs a push transport.** The directory, the fan-out and the send

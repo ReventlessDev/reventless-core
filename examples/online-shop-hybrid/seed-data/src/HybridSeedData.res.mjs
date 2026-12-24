@@ -70,9 +70,8 @@ let views = [
     _0: "Ordering_NotificationDeliveries"
   },
   {
-    TAG: "Unfillable",
-    _0: "Ordering_Notices",
-    _1: "a notice is kept only for a recipient who chose the inbox, and no seeded one has"
+    TAG: "Seeded",
+    _0: "Ordering_Notices"
   },
   {
     TAG: "Seeded",
@@ -464,7 +463,11 @@ async function verifyOwnerScopedRead(connection, owner, orderCount) {
     TAG: "Exactly",
     _0: 1
   }, who, ownerId);
-  return await expectOwned(client, "Ordering_NotificationDeliveries", {
+  await expectOwned(client, "Ordering_NotificationDeliveries", {
+    TAG: "AtLeast",
+    _0: 1
+  }, who, ownerId);
+  return await expectOwned(client, "Ordering_Notices", {
     TAG: "AtLeast",
     _0: 1
   }, who, ownerId);

@@ -12,12 +12,11 @@ module PushAddress = TraitNotification.Notification_PushAddress
 // opposite, and one global default forces both onto whichever answer is worse for
 // the other.
 //
-// Email only. A channel a shopper has not chosen is not a channel they gave an
-// address for, so defaulting SMS on would mean guessing where to send.
+// By email and in the shop's own list, which needs no address. SMS and push wait
+// to be chosen: until then there is no address to send to.
 let posture = (category: string, channel: Rules.channel) =>
   switch (category, channel) {
-  | ("OrderConfirmation", Email)
-  | ("ShippingUpdate", Email) => true
+  | ("OrderConfirmation" | "ShippingUpdate", Email | Inbox) => true
   | _ => false
   }
 

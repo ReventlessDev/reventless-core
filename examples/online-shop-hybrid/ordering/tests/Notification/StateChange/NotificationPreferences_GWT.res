@@ -38,7 +38,7 @@ describe("NotificationPreferences StateChangeSlice", () => {
         origin: Default,
       }),
     )
-    ->thenEvent(
+    ->thenEvents([
       NotificationRequested({
         recipientId: customerRef,
         category: OrderConfirmation,
@@ -50,6 +50,59 @@ describe("NotificationPreferences StateChangeSlice", () => {
         subjectRef: orderRef,
         subject: confirmationSubject,
         body: Value(confirmationBody),
+        origin: Default,
+      }),
+      NotificationRequested({
+        recipientId: customerRef,
+        category: OrderConfirmation,
+        reference: confirmReference,
+        deliveryRef: "confirm:o1:Inbox",
+        channel: Inbox,
+        address: Value(""),
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        subject: confirmationSubject,
+        body: Value(confirmationBody),
+        origin: Default,
+      }),
+    ])
+  )
+
+  test("a shopper who wants shipping updates by email alone gets no kept one", () =>
+    givenEvents(
+      announced->Array.concat([
+        NotificationUnsubscribed({
+          recipientId: customerRef,
+          category: ShippingUpdate,
+          channel: Inbox,
+        }),
+      ]),
+    )
+    ->whenCmd(
+      RequestNotification({
+        recipientId: customerRef,
+        category: ShippingUpdate,
+        reference: "shipped:o1",
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        subject: "Your order o1 is on its way",
+        body: "It left our warehouse.",
+        sourceId: orderPlacedSource,
+        origin: Default,
+      }),
+    )
+    ->thenEvent(
+      NotificationRequested({
+        recipientId: customerRef,
+        category: ShippingUpdate,
+        reference: "shipped:o1",
+        deliveryRef: "shipped:o1:Email",
+        channel: Email,
+        address: Value("buyer@example.com"),
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        subject: "Your order o1 is on its way",
+        body: Value("It left our warehouse."),
         origin: Default,
       }),
     )

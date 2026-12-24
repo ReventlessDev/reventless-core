@@ -321,6 +321,54 @@ what it says. A host with a held rule writes a third, saying when somebody has s
 thing. Those are printed, not written — what a host's events mean is the one
 thing a trait cannot be told in names. It writes nothing back into the host at all.
 
+#### When to let a notice wait
+
+Choose `Held` when the recipient is likely to see the thing in the app by themselves, and
+a message about something they have just looked at would be noise. A reply in a
+conversation is the usual case. Choose `Immediate` when the message is worth having
+anyway: an order confirmation is a receipt, and a password reset is being waited for.
+`Digest` is for many occurrences told as one, and nothing gathers those yet.
+
+| The notice is about | Delivery | Why |
+|---|---|---|
+| a message in a conversation | `Held({seconds: 300})` | someone in the conversation reads it within minutes |
+| a comment on something the person is working on | `Held({seconds: 900})` | they may open it soon, and several comments become one notice |
+| a placed order | `Immediate` | it is the receipt |
+| a sign-in from a new device | `Immediate` | waiting defeats its purpose |
+
+The wait is a trade: longer drops more notices, and makes the ones that do go out later.
+A notice is late by up to another minute, because one sweep a minute releases them. The
+whole notice waits, the copy in the app's own list too.
+
+**What counts as seen is yours to say.** The trait never reads your state; your seen
+relay sends `MarkSubjectSeen` when an event of yours says somebody looked:
+
+- **Relay the look at the thing itself**, a conversation opened or an order's page shown.
+  Opening the app, or reading the notice in the list, says nothing about the thing.
+- **Name the subject as the rule does**: the same `subjectType`, and the id its
+  `subjectPath` reads. A name that differs drops nothing, and no error says so.
+- **Take the person from the event, never from what a client claims.** Someone who could
+  mark another person's things seen could silence their mail.
+- **Give each look its own value**, a time say. An item whose key was relayed before is
+  not relayed again, so without one only the first look would count.
+- **Say it again while they keep looking.** Only what is waiting at that moment is
+  dropped; a notice that arrives a second later waits for the next look.
+
+If nothing in your application records that somebody looked, `Held` only makes notices
+late. Use `Immediate`, and delete the emitted release automation.
+
+#### Keeping notices in the app
+
+Turn `Inbox` on in your posture for the kinds a person would look for later. The
+[online shop](#how-the-online-shop-example-uses-them) keeps order confirmations and
+shipping updates there beside the email, and leaves marketing to be chosen. The emitted
+`Notices` view is the list: each caller reads their own rows, the unread ones first, and
+`MarkNotificationRead` marks one read. An application that names the views its shell shows
+adds this one to them.
+
+One consequence to weigh: a person is always reachable in `Inbox`, so a kind kept there is
+never recorded `Undeliverable`, even when there was no email address to send to.
+
 ## How the online-shop example uses them
 
 The hybrid example (`examples/online-shop-hybrid`) is the specimen host of all three.

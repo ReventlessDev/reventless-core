@@ -41,10 +41,7 @@ let views = [
   Seed.Runner.Seeded("Ordering_NotificationIntakeTodos"),
   Seed.Runner.Seeded("Ordering_NotificationSubscriptions"),
   Seed.Runner.Seeded("Ordering_NotificationDeliveries"),
-  Seed.Runner.Unfillable(
-    "Ordering_Notices",
-    "a notice is kept only for a recipient who chose the inbox, and no seeded one has",
-  ),
+  Seed.Runner.Seeded("Ordering_Notices"),
   // Seeded, not `Unfillable`: a send TODO row is opened when the request is
   // collected, before any provider is asked. A platform with no mailer leaves
   // those rows Pending rather than leaving the view empty, which is the outcome
@@ -679,6 +676,7 @@ let verifyOwnerScopedRead = async (
       ~who,
       ~ownerId,
     )
+    await expectOwned(client, ~field="Ordering_Notices", ~expected=AtLeast(1), ~who, ~ownerId)
   }
 
 // Every owner-scoped account, each under its own token. `admin` is checked too

@@ -1,9 +1,9 @@
 # Plan: a notice waits, reaches every device, and is kept
 
-> **Status:** In progress. [NWS1](#nws1-the-kept-list) and [NWS2](#nws2-several-devices) built
-> 2026-12-23, [NWS3](#nws3-the-wait) and
-> [NWS4](#nws4-what-releases-a-held-notice) built 2026-12-24, none of them released yet;
-> [NWS5](#nws5-the-guide-and-an-example) not started.
+> **Status:** Built, not released yet. [NWS1](#nws1-the-kept-list) and
+> [NWS2](#nws2-several-devices) 2026-12-23, [NWS3](#nws3-the-wait),
+> [NWS4](#nws4-what-releases-a-held-notice) and [NWS5](#nws5-the-guide-and-an-example)
+> 2026-12-24.
 >
 > **Questions and short answers:**
 >
@@ -21,9 +21,9 @@
 >    driven by time, which the digest needs too ([§5](#5-steps)).
 >
 > **Relates to:** the trait's README and its decision-gated backlog
-> [notification-trait-decision-gated-items.md](Backlog/notification-trait-decision-gated-items.md),
+> [notification-trait-decision-gated-items.md](../Backlog/notification-trait-decision-gated-items.md),
 > whose digest components share the time-driven part with the wait here; the analysis of
-> automations that run on a time [automations-that-run-on-a-time.md](../analysis/automations-that-run-on-a-time.md).
+> automations that run on a time [automations-that-run-on-a-time.md](../../analysis/automations-that-run-on-a-time.md).
 >
 > **Ids:** `NWQ` (notice waits, question) for decisions in [§4](#4-decisions), `NWS` (step) for the
 > steps in [§5](#5-steps).
@@ -90,7 +90,7 @@ The decisions are numbered **NWQ1 to NWQ5**. **NWQ** stands for *notice waits, q
 | NWQ1 | Is the kept list a channel, or a view beside the channels? | A channel: the person's choices then cover it like the others, and a kind they do not want there is `Suppressed`, as on email |
 | NWQ2 | What makes two notices one while they wait? | The same recipient and the same subject (the rule's `subjectType` and the subject id); the kind does not matter, since a mention and a message about one conversation are one thing to look at |
 | NWQ3 | Who says a notice was seen? | The host, through a relay, as with `Announce`: a client that could mark another person's notices seen would silence their mail. Not the trait reading the host's state |
-| NWQ4 | What releases a held notice? | A time-driven component shared with the digest's gatherer ([the backlog's digest item](Backlog/notification-trait-decision-gated-items.md#what-is-left-and-the-question-each-one-waits-on)), one sweep a minute; a notice is late by at most the sweep |
+| NWQ4 | What releases a held notice? | A time-driven component shared with the digest's gatherer ([the backlog's digest item](../Backlog/notification-trait-decision-gated-items.md#what-is-left-and-the-question-each-one-waits-on)), one sweep a minute; a notice is late by at most the sweep |
 | NWQ5 | When is a push address dropped? | On the first refusal the platform's sender calls permanent; a refusal it calls retriable keeps it |
 
 ## 5. Steps
@@ -136,7 +136,7 @@ one after the other fails.
   reference, so of two devices one would never have been sent to. It is a required field on the
   request, delivered and failed facts: a log written before this has no value for it.
 - **The stored push address names its service**, `fcm:<token>` or `webpush:<subscription>`, so it
-  can be sent to. [A push channel is not one provider](done/a-push-channel-is-not-one-provider.md)
+  can be sent to. [A push channel is not one provider](a-push-channel-is-not-one-provider.md)
   left that to the first push transport; several devices needed it sooner. No transport exists yet,
   so on every platform today a push is recorded as failed and its device stays.
 - **A device announces itself**, through a client command stamped with the caller. The relay stays
@@ -182,8 +182,8 @@ Built with the digest item of the backlog if that is pulled first, or before it.
 
 - **It is an ordinary automation**, `HeldNotificationRelease`: an item per held request with the
   time it is due, and a declared schedule that sweeps every minute
-  ([a due time](../../packages/doc/docs-app/components/automationslice.md#a-due-time) and
-  [a declared schedule](../../packages/doc/docs-app/components/automationslice.md#a-declared-schedule)).
+  ([a due time](../../../packages/doc/docs-app/components/automationslice.md#a-due-time) and
+  [a declared schedule](../../../packages/doc/docs-app/components/automationslice.md#a-declared-schedule)).
   Nothing was added to the framework.
 - **What the digest's gatherer shares is the way it works**, and `Notification_Rule.dueAt`. It
   cannot be the same slice, since an automation has one target. No gatherer is built.
@@ -197,6 +197,18 @@ Built with the digest item of the backlog if that is pulled first, or before it.
 
 The trait's guide page says when to choose `Held` and what the host relays as seen; the online
 shop's hybrid example uses `Inbox` for its order updates, so a host shows the kept list.
+
+**Built 2026-12-24.** What the build settled:
+
+- **The guide is a part of the traits page**,
+  [when to let a notice wait](../../../packages/doc/docs-app/domain-traits.md#when-to-let-a-notice-wait)
+  and [keeping notices in the app](../../../packages/doc/docs-app/domain-traits.md#keeping-notices-in-the-app).
+- **Both order kinds are kept by default**, the confirmation and the shipping update, beside the
+  email. Marketing stays a choice.
+- **A kind kept by default is never `Undeliverable`**, since everybody is reachable on `Inbox`. A
+  missing email address no longer shows for these kinds. The README says so under its limits.
+- **A settings row projected before this shows `Inbox` off, or not at all**, while the decision
+  has it on. Rebuilding the subscriptions view puts it right.
 
 ## 6. Verification
 

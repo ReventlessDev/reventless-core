@@ -55,6 +55,19 @@ describe("A held notification — wait → release or drop", () => {
         body: Value("Thanks for your order."),
         origin: Default,
       }),
+      NotificationRequested({
+        recipientId: "c1",
+        category: OrderConfirmation,
+        reference: "confirm:o1",
+        deliveryRef: "confirm:o1:Inbox",
+        channel: Inbox,
+        address: Value(""),
+        subjectType: "Order",
+        subjectRef: "o1",
+        subject: "Your order o1 is confirmed",
+        body: Value("Thanks for your order."),
+        origin: Default,
+      }),
     ])
     // Released once: the next sweep asks for nothing.
     ->Flow.HeldNotificationRelease.whenReacts(~at=at("11"))
