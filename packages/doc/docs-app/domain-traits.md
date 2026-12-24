@@ -305,6 +305,9 @@ becomes an addressed message. Delivery is the platform's: the send slice reaches
 - **Push reaches every device a person has.** An email address replaces the one on
   file; a push address is added beside the others, and a request is one message per
   device. A device whose service refuses it for good is taken off.
+  This part is ready ahead of its sender: no platform sends push yet, so a push message
+  is recorded as failed and the device stays on file
+  ([messaging channels](platform-capabilities.md#messaging-channels)).
 - **A notice can wait, and is dropped when it was seen.** A rule delivered as
   `Held({seconds})` sends nothing until its time is up. If the host says the recipient has
   seen the thing before then, nothing is sent. Another held notice about the same thing
