@@ -114,6 +114,12 @@ let holdSeconds = (rule: t) =>
   | Immediate | Digest(_) => None
   }
 
+/** When something that waits `seconds` is due, in milliseconds, counted from when its
+    event was recorded: a held request's release, or the end of a digest's window. With
+    no recorded time it is due at once, since early is better than never. */
+let dueAt = (~recordedAt: option<float>, ~seconds: int) =>
+  recordedAt->Option.mapOr(0., at => at +. seconds->Int.toFloat *. 1000.)
+
 /** Every rule answering to one occurrence. Two rules on one event type are two
     notifications, which is what makes adding one a table change and not a code
     change. */

@@ -1131,6 +1131,145 @@ enum Ordering_GeocodeCustomerAddressTodoStatus {
   Processing
 }
 
+type Ordering_HeldNotificationReleaseSchedule implements Node {
+  _change: RowChange
+  id: ID!
+  key: String!
+  setAt: String!
+  setBy: String!
+  time: String
+}
+
+type Ordering_HeldNotificationReleaseScheduleConnection {
+  edges: [Ordering_HeldNotificationReleaseScheduleEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Ordering_HeldNotificationReleaseScheduleEdge {
+  cursor: String!
+  node: Ordering_HeldNotificationReleaseSchedule!
+}
+
+input Ordering_HeldNotificationReleaseScheduleFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+input Ordering_HeldNotificationReleaseScheduleOrderBy {
+  direction: SortOrder!
+  field: Ordering_HeldNotificationReleaseScheduleOrderField!
+}
+
+enum Ordering_HeldNotificationReleaseScheduleOrderField {
+  key
+  setAt
+  setBy
+  time
+}
+
+type Ordering_HeldNotificationReleaseScheduleRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+type Ordering_HeldNotificationReleaseTodo implements Node {
+  _change: RowChange
+  answered: [String!]
+  completedAt: String
+  createdAt: String!
+  id: ID!
+  inFlight: [Ordering_HeldNotificationReleaseTodoInFlight!]
+  item: Ordering_HeldNotificationReleaseTodoItem!
+  lastError: String
+  maxRetries: Int
+  openUntil: Float
+  processedAt: String
+  retryCount: Int!
+  source: Ordering_HeldNotificationReleaseTodoSource
+  status: Ordering_HeldNotificationReleaseTodoStatus!
+}
+
+type Ordering_HeldNotificationReleaseTodoConnection {
+  edges: [Ordering_HeldNotificationReleaseTodoEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Ordering_HeldNotificationReleaseTodoEdge {
+  cursor: String!
+  node: Ordering_HeldNotificationReleaseTodo!
+}
+
+input Ordering_HeldNotificationReleaseTodoFilter {
+  ids: [ID!]
+  search: String
+  searchPrefix: String
+}
+
+type Ordering_HeldNotificationReleaseTodoInFlight {
+  sentAt: String
+  target: String!
+  tries: Int!
+}
+
+type Ordering_HeldNotificationReleaseTodoItem {
+  body: String!
+  configuredRule: Ordering_HeldNotificationReleaseTodoItemConfiguredRule
+  dueAt: Float!
+  recipientId: ID!
+  reference: String!
+  subject: String!
+  subjectRef: String!
+  subjectType: String!
+}
+
+type Ordering_HeldNotificationReleaseTodoItemConfiguredRule {
+  ruleId: ID!
+  ruleVersion: String!
+}
+
+input Ordering_HeldNotificationReleaseTodoOrderBy {
+  direction: SortOrder!
+  field: Ordering_HeldNotificationReleaseTodoOrderField!
+}
+
+enum Ordering_HeldNotificationReleaseTodoOrderField {
+  completedAt
+  createdAt
+  lastError
+  maxRetries
+  openUntil
+  processedAt
+  retryCount
+  status
+}
+
+type Ordering_HeldNotificationReleaseTodoRef {
+  id: ID!
+  image: String
+  label: String!
+  retired: Boolean!
+  retiredState: String
+}
+
+type Ordering_HeldNotificationReleaseTodoSource {
+  correlationId: ID!
+  msgId: ID!
+  traceparent: String
+  user: String
+}
+
+enum Ordering_HeldNotificationReleaseTodoStatus {
+  Abandoned
+  Completed
+  Failed
+  Pending
+  Processing
+}
+
 type Ordering_MarketingDigestSchedule implements Node {
   _change: RowChange
   id: ID!
@@ -2160,6 +2299,14 @@ type Query {
   Ordering_GeocodeCustomerAddressTodos(after: String, before: String, filter: Ordering_GeocodeCustomerAddressTodoFilter, first: Int, includeRetired: Boolean, last: Int): Ordering_GeocodeCustomerAddressTodoConnection!
   Ordering_GeocodeCustomerAddressTodosByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_GeocodeCustomerAddressTodo!]!
   Ordering_GeocodeCustomerAddressTodosRefs(ids: [ID!]!): [Ordering_GeocodeCustomerAddressTodoRef!]!
+  Ordering_HeldNotificationReleaseSchedule(id: ID!, includeRetired: Boolean): Ordering_HeldNotificationReleaseSchedule
+  Ordering_HeldNotificationReleaseSchedules(after: String, before: String, filter: Ordering_HeldNotificationReleaseScheduleFilter, first: Int, includeRetired: Boolean, last: Int): Ordering_HeldNotificationReleaseScheduleConnection!
+  Ordering_HeldNotificationReleaseSchedulesByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_HeldNotificationReleaseSchedule!]!
+  Ordering_HeldNotificationReleaseSchedulesRefs(ids: [ID!]!): [Ordering_HeldNotificationReleaseScheduleRef!]!
+  Ordering_HeldNotificationReleaseTodo(id: ID!, includeRetired: Boolean): Ordering_HeldNotificationReleaseTodo
+  Ordering_HeldNotificationReleaseTodos(after: String, before: String, filter: Ordering_HeldNotificationReleaseTodoFilter, first: Int, includeRetired: Boolean, last: Int): Ordering_HeldNotificationReleaseTodoConnection!
+  Ordering_HeldNotificationReleaseTodosByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_HeldNotificationReleaseTodo!]!
+  Ordering_HeldNotificationReleaseTodosRefs(ids: [ID!]!): [Ordering_HeldNotificationReleaseTodoRef!]!
   Ordering_MarketingDigestSchedule(id: ID!, includeRetired: Boolean): Ordering_MarketingDigestSchedule
   Ordering_MarketingDigestSchedules(after: String, before: String, filter: Ordering_MarketingDigestScheduleFilter, first: Int, includeRetired: Boolean, last: Int): Ordering_MarketingDigestScheduleConnection!
   Ordering_MarketingDigestSchedulesByIds(ids: [String!]!, includeRetired: Boolean): [Ordering_MarketingDigestSchedule!]!

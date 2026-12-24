@@ -7,7 +7,7 @@ own vocabulary, in files it owns. Those cannot come from a functor: a host binds
 the source module, so the constructor names are the host's, not the trait's.
 
 This is the trait that packages most, because its graft is a set of new
-components rather than arms on something the host already had. Nine files are
+components rather than arms on something the host already had. Eleven files are
 written whole; the three **relays** are printed, because what a host's events mean
 is the one thing a trait cannot be told in names.
 
@@ -109,6 +109,7 @@ type names = {
   seenCmd: string,
   releaseHeldCmd: string,
   seenRelay: string,
+  heldRelease: string,
   delivered: string,
   failed: string,
   unknownError: string,
@@ -153,6 +154,7 @@ let namesOf = (c: config): names => {
     seenCmd: "MarkSubjectSeen",
     releaseHeldCmd: "ReleaseHeldNotification",
     seenRelay: "Relay" ++ n ++ "Seen",
+    heldRelease: "Held" ++ n ++ "NotificationRelease",
     delivered: "NotificationDelivered",
     failed: "NotificationFailed",
     unknownError: n ++ "Unknown",
@@ -1125,6 +1127,190 @@ let sendTranslation = (c: config): string => {
   ])
 }
 
+// ── What releases a held request ─────────────────────────────────────────────
+
+let heldReleaseSpec = (c: config): string => {
+  let n = namesOf(c)
+  let id = n.recipientId
+  lines([
+    `// ${n.heldRelease} AutomationSlice: releases a notification that waits once its`,
+    `// time is up. One item per waiting notification, with the time it is due and the`,
+    `// wording to send; the recipient looking at the subject first completes it, and`,
+    `// nothing is sent.`,
+    `//`,
+    `// The tick sweeps every minute, sooner than the plugin's heartbeat, so a`,
+    `// notification is late by at most that. With no rule delivered as \`Held\`, this`,
+    `// slice can go: it would only wake every minute to find nothing.`,
+    `//`,
+    `// Emitted by the trait; ordinary source from here on.`,
+    ``,
+    `@@reventless.spec`,
+    ``,
+    `// The rule somebody configured, where one asked. An \`origin\` is a string or an`,
+    `// object, which the item's public list could only show as text.`,
+    `@schema`,
+    `type configuredRule = {ruleId: string, ruleVersion: string}`,
+    ``,
+    `@schema`,
+    `type todoItem = {`,
+    `  ${id}: string,`,
+    `  reference: string,`,
+    `  subjectType: string,`,
+    `  subjectRef: string,`,
+    `  subject: string,`,
+    `  body: string,`,
+    `  configuredRule?: configuredRule,`,
+    `  dueAt: float,`,
+    `}`,
+    ``,
+    `@schema`,
+    `type command =`,
+    `  | ${n.releaseHeldCmd}({`,
+    `      ${id}: string,`,
+    `      reference: string,`,
+    `      subjectType: string,`,
+    `      subjectRef: string,`,
+    `      subject: string,`,
+    `      body: string,`,
+    `      origin: ${n.slice}.origin,`,
+    `    })`,
+    ``,
+    `// An hour of sweeps. One given up on would wait for good, and every later one about`,
+    `// the same subject would join it.`,
+    `let maxRetries = 60`,
+    `let targetName = "${n.slice}"`,
+    `let schedule = Some(Reventless.Schedule.Every(Minutes(1)))`,
+    ``,
+  ])
+}
+
+let heldReleaseAutomation = (c: config): string => {
+  let n = namesOf(c)
+  let id = n.recipientId
+  lines([
+    `@@reventless.automation`,
+    ``,
+    `module DcbSource = {`,
+    `  // MUST equal "<pluginName>DcbEventLog".`,
+    `  let name = "TODO(graft)DcbEventLog"`,
+    ``,
+    `  @schema`,
+    `  type event =`,
+    `    | ${n.held}({`,
+    `        ${id}: string,`,
+    `        reference: string,`,
+    `        subjectType: string,`,
+    `        subjectRef: string,`,
+    `        subject: string,`,
+    `        body: string,`,
+    `        origin: ${n.slice}.origin,`,
+    `        holdSeconds: int,`,
+    `      })`,
+    `    // The two ways a wait ends.`,
+    `    | ${n.dropped}({${id}: string, reference: string})`,
+    `    | ${n.cameDue}({${id}: string, reference: string})`,
+    `}`,
+    ``,
+    `// Two recipients told about one thing share its reference.`,
+    `let itemId = (~${id}, ~reference) => \`\${${id}}:\${reference}\``,
+    ``,
+    `let configuredRuleOf = (origin: ${n.slice}.origin) =>`,
+    `  switch origin {`,
+    `  | Default => None`,
+    `  | Configured({ruleId, ruleVersion}) => Some({${n.heldRelease}.ruleId, ruleVersion})`,
+    `  }`,
+    ``,
+    `let originOf = (item: ${n.heldRelease}.todoItem): ${n.slice}.origin =>`,
+    `  switch item.configuredRule {`,
+    `  | None => Default`,
+    `  | Some({ruleId, ruleVersion}) => Configured({ruleId, ruleVersion})`,
+    `  }`,
+    ``,
+    `module FromDcb = Mapping.Make(`,
+    `  DcbSource,`,
+    `  ${n.heldRelease},`,
+    `  {`,
+    `    open DcbSource`,
+    ``,
+    `    let collect = (event, ~sourceId as _, ctx: Reventless.AutomationSlice.context) =>`,
+    `      switch event {`,
+    `      | ${n.held}({`,
+    `          ${id},`,
+    `          reference,`,
+    `          subjectType,`,
+    `          subjectRef,`,
+    `          subject,`,
+    `          body,`,
+    `          origin,`,
+    `          holdSeconds,`,
+    `        }) => [`,
+    `          (`,
+    `            itemId(~${id}, ~reference),`,
+    `            (`,
+    `              {`,
+    `                ${id}: ${id},`,
+    `                reference,`,
+    `                subjectType,`,
+    `                subjectRef,`,
+    `                subject,`,
+    `                body,`,
+    `                configuredRule: ?configuredRuleOf(origin),`,
+    `                dueAt: TraitNotification.Notification_Rule.dueAt(`,
+    `                  ~recordedAt=ctx.recordedAt,`,
+    `                  ~seconds=holdSeconds,`,
+    `                ),`,
+    `              }: ${n.heldRelease}.todoItem`,
+    `            ),`,
+    `          ),`,
+    `        ]`,
+    `      | ${n.dropped}(_)`,
+    `      | ${n.cameDue}(_) => []`,
+    `      }`,
+    ``,
+    `    let resolve = event =>`,
+    `      switch event {`,
+    `      | ${n.dropped}({${id}, reference})`,
+    `      | ${n.cameDue}({${id}, reference}) =>`,
+    `        Some(itemId(~${id}, ~reference))`,
+    `      | ${n.held}(_) => None`,
+    `      }`,
+    `  },`,
+    `)`,
+    ``,
+    `// The tick makes no item: it only wakes the sweep.`,
+    `module FromClock = Mapping.Make(`,
+    `  Reventless.Clock,`,
+    `  ${n.heldRelease},`,
+    `  {`,
+    `    let collect = (_tick, ~sourceId as _, _ctx) => []`,
+    `    let resolve = _ => None`,
+    `  },`,
+    `)`,
+    ``,
+    `let mappings: array<module(Mapping)> = [module(FromDcb), module(FromClock)]`,
+    ``,
+    `let process = (_id, item: ${n.heldRelease}.todoItem, ~now) =>`,
+    `  now >= item.dueAt`,
+    `    ? Some((`,
+    `        item.${id},`,
+    `        ${n.releaseHeldCmd}({`,
+    `          ${id}: item.${id},`,
+    `          reference: item.reference,`,
+    `          subjectType: item.subjectType,`,
+    `          subjectRef: item.subjectRef,`,
+    `          subject: item.subject,`,
+    `          body: item.body,`,
+    `          origin: originOf(item),`,
+    `        }),`,
+    `      ))`,
+    `    : None`,
+    ``,
+    `// A delivery view still shows it waiting.`,
+    `let onExhausted = (_id, _item) => None`,
+    ``,
+  ])
+}
+
 // ── The kept list ────────────────────────────────────────────────────────────
 
 let noticesSpec = (c: config): string => {
@@ -1837,7 +2023,7 @@ let seenRelayPatch = (c: config): patch => {
 /**
 Emit a graft.
 
-Nine files written, three relays printed. The files are the host's from the moment
+Eleven files written, three relays printed. The files are the host's from the moment
 they land — nothing regenerates them, and nothing compares against them later.
 */
 let emit = (~config: config, ~into: string, ~tests: string): output => {
@@ -1855,6 +2041,11 @@ let emit = (~config: config, ~into: string, ~tests: string): output => {
       {
         path: `${into}/OutboundTranslation/${n.send}_Translation.res`,
         contents: sendTranslation(config),
+      },
+      {path: `${into}/Automation/${n.heldRelease}.res`, contents: heldReleaseSpec(config)},
+      {
+        path: `${into}/Automation/${n.heldRelease}_Automation.res`,
+        contents: heldReleaseAutomation(config),
       },
       {path: `${into}/StateViewStream/${n.notices}.res`, contents: noticesSpec(config)},
       {

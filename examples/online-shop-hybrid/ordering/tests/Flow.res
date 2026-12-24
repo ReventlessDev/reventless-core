@@ -52,6 +52,10 @@ module CancelUnshippedOrder = ReventlessGwt.Flow_GWT.AutomationStep(
   CancelUnshippedOrder,
   CancelUnshippedOrder_Automation,
 )
+module HeldNotificationRelease = ReventlessGwt.Flow_GWT.AutomationStep(
+  HeldNotificationRelease,
+  HeldNotificationRelease_Automation,
+)
 module MarketingDigest = ReventlessGwt.Flow_GWT.AutomationStep(
   MarketingDigest,
   MarketingDigest_Automation,
@@ -92,6 +96,7 @@ let parts: ReventlessGwt.Flow_GWT.parts = {
   reacting: [
     AutoShipOrder.reacting,
     CancelUnshippedOrder.reacting,
+    HeldNotificationRelease.reacting,
     MarketingDigest.reacting,
     NotificationIntake.reacting,
     Products_Extension.reacting,

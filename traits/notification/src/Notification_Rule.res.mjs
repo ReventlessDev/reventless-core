@@ -123,6 +123,10 @@ function holdSeconds(rule) {
   }
 }
 
+function dueAt(recordedAt, seconds) {
+  return Stdlib_Option.mapOr(recordedAt, 0, at => at + seconds * 1000);
+}
+
 function forEvent(rules, log, eventType) {
   return rules.filter(rule => {
     if (rule.source.log === log) {
@@ -367,6 +371,7 @@ export {
   byId,
   isRelayed,
   holdSeconds,
+  dueAt,
   forEvent,
   compare,
   matches,

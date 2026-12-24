@@ -1,9 +1,9 @@
 # Plan: a notice waits, reaches every device, and is kept
 
 > **Status:** In progress. [NWS1](#nws1-the-kept-list) and [NWS2](#nws2-several-devices) built
-> 2026-12-23, [NWS3](#nws3-the-wait) built 2026-12-24, none of them released yet;
-> [NWS4](#nws4-what-releases-a-held-notice) and [NWS5](#nws5-the-guide-and-an-example) not
-> started.
+> 2026-12-23, [NWS3](#nws3-the-wait) and
+> [NWS4](#nws4-what-releases-a-held-notice) built 2026-12-24, none of them released yet;
+> [NWS5](#nws5-the-guide-and-an-example) not started.
 >
 > **Questions and short answers:**
 >
@@ -177,6 +177,21 @@ with nothing that releases it, as it does for a digest.
 
 The time-driven component of [NWQ4](#4-decisions), written so the digest's gatherer can use it.
 Built with the digest item of the backlog if that is pulled first, or before it.
+
+**Built 2026-12-24.** What the build settled:
+
+- **It is an ordinary automation**, `HeldNotificationRelease`: an item per held request with the
+  time it is due, and a declared schedule that sweeps every minute
+  ([a due time](../../packages/doc/docs-app/components/automationslice.md#a-due-time) and
+  [a declared schedule](../../packages/doc/docs-app/components/automationslice.md#a-declared-schedule)).
+  Nothing was added to the framework.
+- **What the digest's gatherer shares is the way it works**, and `Notification_Rule.dueAt`. It
+  cannot be the same slice, since an automation has one target. No gatherer is built.
+- **The emitter writes it**, since it names nothing of the host's but its event log. A host with no
+  held rule deletes it, because it wakes once a minute for nothing.
+- **It retries 60 times, not three.** At one sweep a minute three tries are over in three minutes,
+  and a request given up on would wait for good, with later ones joining it.
+- **A person erased while a notice waits is not written to**: the wording is gone with them.
 
 ### NWS5: the guide and an example
 

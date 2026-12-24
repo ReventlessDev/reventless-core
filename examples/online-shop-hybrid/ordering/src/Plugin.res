@@ -109,6 +109,10 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     CancelUnshippedOrder,
     CancelUnshippedOrder_Automation,
   )
+  module HeldNotificationReleaseSlice = Platform.AutomationSlice.Make(
+    HeldNotificationRelease,
+    HeldNotificationRelease_Automation,
+  )
   module MarketingDigestSlice = Platform.AutomationSlice.Make(
     MarketingDigest,
     MarketingDigest_Automation,
@@ -176,6 +180,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
     ~automationSlices=[
       module(AutoShipOrderSlice),
       module(CancelUnshippedOrderSlice),
+      module(HeldNotificationReleaseSlice),
       module(MarketingDigestSlice),
       module(NotificationIntakeSlice),
     ],
@@ -197,6 +202,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ("Customers", "Customer"),
       ("EmailVerificationChallenges", "Customer"),
       ("GeocodeCustomerAddress", "Customer"),
+      ("HeldNotificationRelease", "Notification"),
       ("MarketingDigest", "Notification"),
       ("Notices", "Notification"),
       ("NotificationDeliveries", "Notification"),
@@ -244,6 +250,7 @@ module Make = (Platform: ReventlessInfra.Platform.T) => {
       ~automationSlices=[
         module(AutoShipOrderSlice),
         module(CancelUnshippedOrderSlice),
+        module(HeldNotificationReleaseSlice),
         module(MarketingDigestSlice),
         module(NotificationIntakeSlice),
       ],

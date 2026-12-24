@@ -35,6 +35,7 @@ import * as Products_ExtensionPoint$CatalogSpec from "@reventlessdev/online-shop
 import * as Customers_Projections$OrderingPlugin from "./Customer/ReadModelStream/Customers_Projections.res.mjs";
 import * as GeocodeCustomerAddress$OrderingPlugin from "./Customer/OutboundTranslation/GeocodeCustomerAddress.res.mjs";
 import * as NotificationDeliveries$OrderingPlugin from "./Notification/StateViewStream/NotificationDeliveries.res.mjs";
+import * as HeldNotificationRelease$OrderingPlugin from "./Notification/Automation/HeldNotificationRelease.res.mjs";
 import * as NotificationPreferences$OrderingPlugin from "./Notification/StateChange/NotificationPreferences.res.mjs";
 import * as SetShippingFee_Decision$OrderingPlugin from "./Shipping/StateChange/SetShippingFee_Decision.res.mjs";
 import * as AnnounceRecipientContact$OrderingPlugin from "./Notification/OutboundTranslation/AnnounceRecipientContact.res.mjs";
@@ -54,6 +55,7 @@ import * as NotificationPreferences_Decision$OrderingPlugin from "./Notification
 import * as NotificationDeliveries_Projection$OrderingPlugin from "./Notification/StateViewStream/NotificationDeliveries_Projection.res.mjs";
 import * as NotificationSourceClaims_Decision$OrderingPlugin from "./Notification/StateChange/NotificationSourceClaims_Decision.res.mjs";
 import * as GeocodeCustomerAddress_Translation$OrderingPlugin from "./Customer/OutboundTranslation/GeocodeCustomerAddress_Translation.res.mjs";
+import * as HeldNotificationRelease_Automation$OrderingPlugin from "./Notification/Automation/HeldNotificationRelease_Automation.res.mjs";
 import * as AnnounceRecipientContact_Translation$OrderingPlugin from "./Notification/OutboundTranslation/AnnounceRecipientContact_Translation.res.mjs";
 import * as EmailVerificationChallenges_Decision$OrderingPlugin from "./Customer/StateChange/EmailVerificationChallenges_Decision.res.mjs";
 import * as NotificationSubscriptions_Projection$OrderingPlugin from "./Notification/StateViewStream/NotificationSubscriptions_Projection.res.mjs";
@@ -374,6 +376,22 @@ function Make(Platform) {
     moduleUrl: CancelUnshippedOrder_Automation$OrderingPlugin.moduleUrl,
     mappings: CancelUnshippedOrder_Automation$OrderingPlugin.mappings
   });
+  let HeldNotificationReleaseSlice = Platform.AutomationSlice.Make({
+    name: HeldNotificationRelease$OrderingPlugin.name,
+    moduleUrl: HeldNotificationRelease$OrderingPlugin.moduleUrl,
+    todoItemSchema: HeldNotificationRelease$OrderingPlugin.todoItemSchema,
+    commandSchema: HeldNotificationRelease$OrderingPlugin.commandSchema,
+    maxRetries: HeldNotificationRelease$OrderingPlugin.maxRetries,
+    targetName: HeldNotificationRelease$OrderingPlugin.targetName,
+    schedule: HeldNotificationRelease$OrderingPlugin.schedule
+  })({
+    process: HeldNotificationRelease_Automation$OrderingPlugin.process,
+    onExhausted: HeldNotificationRelease_Automation$OrderingPlugin.onExhausted,
+    openUntil: HeldNotificationRelease_Automation$OrderingPlugin.openUntil,
+    worksThrough: undefined,
+    moduleUrl: HeldNotificationRelease_Automation$OrderingPlugin.moduleUrl,
+    mappings: HeldNotificationRelease_Automation$OrderingPlugin.mappings
+  });
   let MarketingDigestSlice = Platform.AutomationSlice.Make({
     name: MarketingDigest$OrderingPlugin.name,
     moduleUrl: MarketingDigest$OrderingPlugin.moduleUrl,
@@ -581,6 +599,7 @@ function Make(Platform) {
   ], [
     AutoShipOrderSlice,
     CancelUnshippedOrderSlice,
+    HeldNotificationReleaseSlice,
     MarketingDigestSlice,
     NotificationIntakeSlice
   ], [
@@ -648,6 +667,10 @@ function Make(Platform) {
     [
       "GeocodeCustomerAddress",
       "Customer"
+    ],
+    [
+      "HeldNotificationRelease",
+      "Notification"
     ],
     [
       "MarketingDigest",
@@ -727,6 +750,7 @@ function Make(Platform) {
   ], [
     AutoShipOrderSlice,
     CancelUnshippedOrderSlice,
+    HeldNotificationReleaseSlice,
     MarketingDigestSlice,
     NotificationIntakeSlice
   ], [
@@ -777,6 +801,7 @@ function Make(Platform) {
     OrdersStreamSlice: OrdersStreamSlice,
     AutoShipOrderSlice: AutoShipOrderSlice,
     CancelUnshippedOrderSlice: CancelUnshippedOrderSlice,
+    HeldNotificationReleaseSlice: HeldNotificationReleaseSlice,
     MarketingDigestSlice: MarketingDigestSlice,
     NotificationIntakeSlice: NotificationIntakeSlice,
     AnnounceRecipientContactSlice: AnnounceRecipientContactSlice,

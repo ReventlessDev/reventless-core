@@ -27,7 +27,7 @@ describe("NotificationIntake AutomationSlice", () => {
   // added with a broken template would otherwise ship in silence.
   // scenario-id: 3f9ee458-3540-4c09-b2f8-e3d02b5814ee
   test("the whole table is sound — every template parses and every path resolves", () =>
-    switch Rule.validate(NotificationIntake_Automation.defaultRules, ~sample) {
+    switch Rule.validate(NotificationIntake_Automation.defaultRules, ~heldReleased=true, ~sample) {
     | [] => ReventlessGwt.Outcome.pass
     | problems =>
       ReventlessGwt.Outcome.fail(
@@ -67,14 +67,6 @@ describe("NotificationIntake AutomationSlice", () => {
       )
     }
   })
-
-  // Nothing in this shop releases a held notification, so a rule that holds one
-  // back would send nothing, ever.
-  test("the shop's own rules never wait", () =>
-    NotificationIntake_Automation.defaultRules->Array.every(rule => Rule.holdSeconds(rule) == None)
-      ? ReventlessGwt.Outcome.pass
-      : ReventlessGwt.Outcome.fail(EventsMismatch({expected: [], actual: []}))
-  )
 
   test("the table refuses a held rule where nothing releases one, and takes it otherwise", () => {
     let heldRule = {

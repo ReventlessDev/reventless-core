@@ -20,9 +20,9 @@ is a behavior change for every host: version it `fix:`/`feat:` accordingly.
 ## What makes this one different
 
 The first two traits add arms to something the host already had. This one **brings
-its own components**: two StateChangeSlices, an outbound send, and the view of kept
-notices, none of which the host had before. So the emitter writes more than either of
-the others — nine files whole — and the host's part shrinks to its **relays**, which are printed
+its own components**: two StateChangeSlices, an outbound send, the automation that
+releases a notice that waits, and the view of kept notices, none of which the host had before. So the emitter writes more than either of
+the others — eleven files whole — and the host's part shrinks to its **relays**, which are printed
 rather than written because what a host's events *mean* is the one thing a trait
 cannot be told in names. There are two, and a third for a host that lets a notice wait.
 
@@ -62,7 +62,8 @@ onto components that have no opinion about mail at all.
   `Held({seconds})` is recorded as `Held` and sends nothing yet. If the host says the
   recipient has `Seen` the subject, it is `Dropped`. While it waits, another held request
   about the same subject is `Joined` to it, whatever its kind, and sends nothing of its
-  own. When its time is up it `CameDue`, and what follows is decided then: by what the
+  own. When its time is up, the emitted `Held<Noun>NotificationRelease` asks for it, it
+  `CameDue`, and what follows is decided then: by what the
   recipient wants and where they are reached at that moment. Only a request that would be
   sent waits; one nobody wants, or that reaches nobody, is recorded as that at once.
 - **Announcing an address already on file appends nothing.** The relay that feeds
@@ -117,7 +118,13 @@ the range is named by your install as an unmet peer, before anything builds.
    relayed again. Name the subject exactly as the rule does, by its `subjectType` and
    the id its `subjectPath` reads.
 
-3. **Fill the emitted `TODO(graft)` markers.** The posture table, and the wording.
+   Without a `Held` rule, delete `Held<Noun>NotificationRelease` too. It wakes once a
+   minute to look for a notice whose time is up. With it in place, pass
+   `~heldReleased=true` to `Notification_Rule.validate`, which otherwise refuses a
+   `Held` rule.
+
+3. **Fill the emitted `TODO(graft)` markers.** The posture table, the wording, and the
+   name of your plugin's event log, which the release automation reads.
    `Inbox` is opt-in until the posture says otherwise.
    Nothing else is left open.
 
@@ -148,10 +155,12 @@ skipped — which is the honest outcome, not a gap.
 
 ## Limits worth knowing
 
-- **Nothing releases a held request yet.** The decision to release is here
-  (`ReleaseHeldNotification`), and the component that asks for it at the right time is
-  not, so `Notification_Rule.validate` refuses a `Held` rule unless you pass
-  `~heldReleased=true`.
+- **A held notice is late by up to a minute.** One sweep a minute releases them. If the
+  release cannot be sent, it is tried again at each sweep, 60 times.
+- **Nothing gathers a digest yet.** `Digest` is a field the relay passes over, so
+  `validate` refuses such a rule unless you pass `~digestRouted=true`. A component you
+  write for it can work as the release does: an item whose due time comes from
+  `Notification_Rule.dueAt`, and a sweep every minute.
 - **Joined notices go out as the first one.** Its wording and its kind are used, and so
   the channels chosen for that kind. A joined request of a kind wanted on more channels
   does not add them.
