@@ -1,8 +1,8 @@
-// The local platform's automation sweep. As on AWS, one sweep serves every
-// automation: each interval it runs every slice's `processPending`, one after
-// another, so an item `process` left pending or one whose command failed is tried
-// again without waiting for the next event. The interval is five minutes, as on
-// AWS; REVENTLESS_LOCAL_SWEEP_SECONDS shortens it for development.
+// The local platform's sweep. As on AWS, one serves every automation and outbound
+// translation: each interval it runs every slice's phase 2, so an item left pending or
+// one that failed is tried again without waiting for the next event. Automations run one
+// after another; an outbound translation is started and not waited for. The interval is
+// five minutes, as on AWS; REVENTLESS_LOCAL_SWEEP_SECONDS shortens it for development.
 
 let defaultIntervalSeconds = 300
 

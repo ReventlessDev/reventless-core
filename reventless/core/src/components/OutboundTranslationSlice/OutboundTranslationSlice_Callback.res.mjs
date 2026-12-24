@@ -3,6 +3,7 @@
 import * as Sury from "sury";
 import * as Effect from "@reventlessdev/rescript-effect/src/Effect.res.mjs";
 import * as Stdlib_Dict from "@rescript/runtime/lib/es6/Stdlib_Dict.js";
+import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
@@ -68,6 +69,31 @@ function claimRanOut(row, now) {
 function Make(Spec) {
   return Translation => {
     let todoItems = {};
+    let restoreItems = rows => Stdlib_Array.reduce(rows, 0, (count, json) => {
+      let id = Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), d => d["id"]), Stdlib_JSON.Decode.string);
+      if (id === undefined) {
+        return count;
+      }
+      if (!Stdlib_Option.isNone(todoItems[id])) {
+        return count;
+      }
+      let row;
+      try {
+        row = Util_Sury$Reventless.fromJson(json, todoRowSchema);
+      } catch (raw_exn) {
+        let exn = Primitive_exceptions.internalToException(raw_exn);
+        Effect.runSync(EffectLogger$ReventlessCore.logError(`OutboundTranslationSlice(` + Spec.name + `)`, undefined, undefined, `a stored row could not be read back and is left out: ` + Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), "unknown")));
+        return count;
+      }
+      switch (row.status) {
+        case "Completed" :
+        case "Abandoned" :
+          return count;
+        default:
+          todoItems[id] = row;
+          return count + 1 | 0;
+      }
+    });
     let makeMeta = row => {
       let service = Stdlib_Option.getOr(Spec.targetName, `OutboundTranslationSlice:` + Spec.name);
       let source = row.source;
@@ -216,9 +242,30 @@ function Make(Spec) {
         newrecord.claimedUntil = new Date(Date.now() + claimMs).toISOString();
         newrecord.processedAt = new Date().toISOString();
         newrecord.status = "Processing";
-        let ours = claim !== undefined ? await claim(id, newrecord) : true;
-        if (ours) {
+        let current = todoItems[id];
+        let free = current !== undefined ? current === read : false;
+        if (free) {
           todoItems[id] = newrecord;
+        }
+        let ours;
+        if (claim !== undefined && free) {
+          try {
+            ours = await claim(id, newrecord);
+          } catch (raw_err) {
+            let err = Primitive_exceptions.internalToException(raw_err);
+            if (err.RE_EXN_ID === "JsExn") {
+              todoItems[id] = read;
+              throw err._1;
+            }
+            throw err;
+          }
+        } else {
+          ours = true;
+        }
+        if (!free) {
+          return;
+        }
+        if (ours) {
           let data = read.item;
           let opened;
           if (typeof data === "object" && data !== null && !Array.isArray(data) && Primitive_object.notequal(personalFields, [])) {
@@ -427,7 +474,8 @@ function Make(Spec) {
       Spec: Spec,
       todoItems: todoItems,
       phase1: phase1,
-      phase2: phase2
+      phase2: phase2,
+      restoreItems: restoreItems
     };
   };
 }

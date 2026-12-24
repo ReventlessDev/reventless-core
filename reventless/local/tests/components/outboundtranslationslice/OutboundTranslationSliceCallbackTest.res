@@ -729,6 +729,37 @@ describe("OutboundTranslationSlice Callback", () => {
       },
     )
 
+    testPromise(
+      "of two passes at once, only one translates each row",
+      async () => {
+        await CommandBackCallback.phase1(
+          [
+            ("evt", PaymentReceived({orderId: "ord-6", amount: 5.0})),
+            ("evt", PaymentReceived({orderId: "ord-7", amount: 5.0})),
+          ],
+          ~capabilities=Reventless.Capabilities.none,
+        )
+        let translated = []
+        ProcessPaymentSpec.translateFn :=
+          (
+            async (id, _item) => {
+              translated->Array.push(id)
+              await Promise.make(
+                (resolve, _) => {
+                  let _ = setTimeout(() => resolve(), 5)
+                },
+              )
+              Ok(None)
+            }
+          )
+
+        let pass = () =>
+          CommandBackCallback.phase2(publish, ~capabilities=Reventless.Capabilities.none)
+        let _ = await Promise.all([pass(), pass()])
+        expect(translated->Array.toSorted(String.compare))->toEqual(["ord-6", "ord-7"])
+      },
+    )
+
     // The in-process bus handles the command a translation sends before the
     // send returns, so the slice is invoked again while its row is in flight.
     // That pass must see the claim: a row without one reads as abandoned, and

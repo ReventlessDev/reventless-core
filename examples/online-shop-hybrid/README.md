@@ -122,8 +122,9 @@ narrows the token, so the menu, the data and what the server accepts all agree.
 with their points. The local platform has no real geocoder, so this list is what
 answers the `Customer` aggregate's geocoding slice. An address ending in a listed
 city, such as `12 Elm Row, Delft`, is located and shows on the `Customers` map. Any
-other address stays pending rather than getting a made-up point. Add a line to the
-file to locate more places. See
+other address gets no made-up point: it is tried three times, at most five minutes apart, and
+then recorded as one that could not be located. Add a line to the file to locate more
+places. See
 [Places the local geocoder knows](../../docs/guides/local-dev.md#places-the-local-geocoder-knows).
 
 Via the UI, use the LoginPage; against the backend directly:

@@ -1,7 +1,8 @@
 // How an automation that works through a view reads its rows on the local platform: the
 // view's equality lookup on the first field, the rest compared on the rows it returns.
 // The view is the one of the automation's own system (`ReadModelKey`), else the one view
-// of that name. And how an automation reads back its own stores when the platform starts.
+// of that name. And how an automation or an outbound translation reads back its own
+// stores when the platform starts.
 
 module Make = (Bus: LocalBus.T) => {
   let holds = (row, (field, value)) =>

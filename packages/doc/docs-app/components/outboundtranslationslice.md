@@ -472,7 +472,8 @@ Aggregate target is not waited on: the row is `Completed` as soon as it is sent.
 
 A sweep runs **Phase 2 only**, every five minutes, for every automation and outbound
 translation slice of the deployment (one schedule for all of them, not one per
-slice). It catches:
+slice), on AWS and locally (where `REVENTLESS_LOCAL_SWEEP_SECONDS` shortens it). It
+catches:
 
 - Failed items eligible for retry (`retryCount < maxRetries`)
 - Items collected in a previous batch but not yet translated
@@ -492,7 +493,20 @@ translate a row, and an outside service is never asked twice:
 - **A runtime writes back only the rows it changed.** Its copy of a row someone else
   has since translated is never written over theirs.
 
-Locally one process holds the list, and nothing is claimed.
+Locally one process holds the list. A row is stored as `Processing` with its
+`claimedUntil` all the same, so a restart can tell a call that was under way from one
+that never started.
+
+### After a restart
+
+Unfinished rows are read back from the store when the slice starts again, with the
+tries they have used: on AWS in each new container, and locally on SQLite. In memory,
+and locally on Postgres, whose to-do lists are kept in memory, a restart loses them.
+
+- A `Pending` or `Failed` row is translated on the next pass.
+- **A `Processing` row waits until its claim runs out, and is then translated again.**
+  Nobody knows whether that call went through, so the outside service may be asked
+  twice. Give it a key it can recognize a repeat by, where it takes one.
 
 ## TODO List Storage
 

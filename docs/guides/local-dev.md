@@ -511,8 +511,9 @@ and a slice that geocodes an address is answered from it:
   `12 Elm Row, Delft` lands on Delft's point. A place inside an address but not
   at its end does not match.
 - **Nothing else is resolved.** An address that names no listed place is answered
-  *unavailable*, as with no file at all: its item is retried, stays queued, and is
-  never given a made-up point.
+  *unavailable*, as with no file at all, and never given a made-up point: its item is
+  retried at each five-minute sweep, across restarts, until its tries are spent. The
+  hybrid example's customer is then marked as having an address nobody could locate.
 - **The file is read at start**, and the log says how many places it gave. A file
   that does not parse, or holds a point out of range, is not used, and the log
   says why. Without the file the platform logs nothing about geocoding.

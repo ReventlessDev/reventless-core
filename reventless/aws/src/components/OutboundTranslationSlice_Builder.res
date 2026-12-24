@@ -28,6 +28,11 @@ module DeployTimeCapabilities = {
   let capabilities = () => Reventless.Capabilities.none
 }
 
+// Its Lambda reads back its own rows (AutomationSliceEntryPoint_Ops).
+module DeployTimeRows = {
+  let storedRows = (~store as _) => None
+}
+
 module Make = (
   Api: {
     let api: unit => Types.AppSync.api
@@ -42,6 +47,7 @@ module Make = (
     EventCollectorRuntimeBuilder,
     Api,
     DeployTimeCapabilities,
+    DeployTimeRows,
   )
 
   module Make = (

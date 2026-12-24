@@ -31,7 +31,7 @@ import * as OutboundTranslationSlice$ReventlessCore from "./OutboundTranslationS
 import * as OutboundTranslationSlice_Callback$ReventlessCore from "./OutboundTranslationSlice_Callback.res.mjs";
 
 function Make(RuntimeEnvironment) {
-  return QueryDbStorage => (QueryDbResolvers => (EventCollectorChannel => (EventCollectorRuntimeBuilder => (Api => (Capabilities => {
+  return QueryDbStorage => (QueryDbResolvers => (EventCollectorChannel => (EventCollectorRuntimeBuilder => (Api => (Capabilities => (Rows => {
     let Make = Spec => (Translation => {
       let Callback = OutboundTranslationSlice_Callback$ReventlessCore.Make(Spec)(Translation);
       let queryDbName = Spec.name + "Todo";
@@ -85,6 +85,25 @@ function Make(RuntimeEnvironment) {
             Stdlib_JsError.throwWithMessage(`OutboundTranslationSlice "` + Spec.name + `" declares sourceName "` + sourceName + `", but no EventTopic with that key exists. ` + (`Available source names: [` + availableNames + `]. `) + `A source is an Aggregate Spec.name or a DCB source name (typically "<pluginName>DcbEventLog"); \`[]\` means this plugin's own DCB log.`);
           });
           let eventTopics = EventTopic$ReventlessCore.filter(availableTopics, Belt_SetString.fromArray(sourceNames));
+          let storedItemRows = Rows.storedRows(queryDbName);
+          let restored = {
+            contents: false
+          };
+          let restoreOnce = () => {
+            if (!restored.contents) {
+              restored.contents = true;
+              return Stdlib_Option.forEach(storedItemRows, read => {
+                let count = Callback.restoreItems(read());
+                if (count > 0) {
+                  return Effect.runSync(EffectLogger$ReventlessCore.logInfo(`OutboundTranslationSlice(` + Spec.name + `)`, undefined, undefined, `read back ` + count.toString() + ` unfinished item(s)`));
+                }
+              });
+            }
+          };
+          let claimIn = queryDbOps => (async (id, row) => {
+            await queryDbOps.save(Id$Reventless.$$String.makeFromString(id), row, "Overwrite", undefined);
+            return true;
+          });
           let eventCollector = Pulumi.all([
             Component$ReventlessCore.operations(queryDb),
             publishJsons,
@@ -113,12 +132,13 @@ function Make(RuntimeEnvironment) {
                 return [];
               }
             })), events => Stream$1.fromIterable(events))), eventsArr => Effect$1.promise(async () => {
+              restoreOnce();
               await Callback.phase1(eventsArr.map(param => [
                 param[0],
                 param[1]
               ]), eventsArr.map(param => param[2]), Capabilities.capabilities());
               await syncToQueryDb(queryDbOps);
-              Stdlib_Promise.$$catch(Callback.phase2(publishJsonsFn, Capabilities.capabilities(), publishJsonsAndWait, undefined).then(() => syncToQueryDb(queryDbOps)), exn => {
+              Stdlib_Promise.$$catch(Callback.phase2(publishJsonsFn, Capabilities.capabilities(), publishJsonsAndWait, claimIn(queryDbOps)).then(() => syncToQueryDb(queryDbOps)), exn => {
                 let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), "unknown");
                 Effect.runSync(EffectLogger$ReventlessCore.logError(`OutboundTranslationSlice(` + Spec.name + `)`, undefined, undefined, `detached phase 2 error: ` + errMsg));
                 return Promise.resolve();
@@ -132,13 +152,19 @@ function Make(RuntimeEnvironment) {
           Component$ReventlessCore.setOperations(extra, Pulumi.all([
             Output$Pulumi.flatMap(eventCollector, Component$ReventlessCore.operations),
             publishJsons,
-            publishJsonsAndWait
+            publishJsonsAndWait,
+            Component$ReventlessCore.operations(queryDb)
           ]).apply(param => {
+            let queryDbOps = param[3];
             let publishJsonsAndWait = param[2];
             let publishJsonsFn = param[1];
             return {
               enqueueEvent: param[0].enqueueEvent,
-              translatePending: async () => await Callback.phase2(publishJsonsFn, Capabilities.capabilities(), publishJsonsAndWait, undefined)
+              translatePending: async () => {
+                restoreOnce();
+                await Callback.phase2(publishJsonsFn, Capabilities.capabilities(), publishJsonsAndWait, claimIn(queryDbOps));
+                return await syncToQueryDb(queryDbOps);
+              }
             };
           }));
           let aggregatedResources = Object.values(eventTopics).flatMap(t => t.resources);
@@ -161,7 +187,7 @@ function Make(RuntimeEnvironment) {
       finish: EventCollectorRuntimeBuilder.finish,
       Make: Make
     };
-  })))));
+  }))))));
 }
 
 export {

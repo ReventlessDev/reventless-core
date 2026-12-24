@@ -28,6 +28,12 @@ module Make = (
   Capabilities: {
     let capabilities: unit => Reventless.Capabilities.t
   },
+  // Every row of the slice's own store, for a runtime that starts over rows an earlier
+  // one left, asked while the slice is built. `None` where this builder's operations do
+  // not run.
+  Rows: {
+    let storedRows: (~store: string) => option<unit => array<JSON.t>>
+  },
 ) => {
   let finish = EventCollectorRuntimeBuilder.finish
   module Make = (
@@ -138,6 +144,39 @@ module Make = (
 
       let eventTopics = availableTopics->EventTopic.filter(sourceNames->Belt.Set.String.fromArray)
 
+      // The to-do list lives in memory and is written to its store, so what an earlier
+      // runtime left is read back before anything else happens here.
+      let storedItemRows = Rows.storedRows(~store=queryDbName)
+      let restored = ref(false)
+      let restoreOnce = () =>
+        if !restored.contents {
+          restored := true
+          storedItemRows->Option.forEach(read => {
+            let count = Callback.restoreItems(read())
+            if count > 0 {
+              EffectLogger.logInfo(
+                ~comp=`OutboundTranslationSlice(${Spec.name})`,
+                `read back ${count->Int.toString} unfinished item(s)`,
+              )->Effect.runSync
+            }
+          })
+        }
+
+      // Stored before the call goes out, so a runtime that starts after this one stopped
+      // mid-call finds the row `Processing` and waits for its claim to run out.
+      let claimIn = (
+        queryDbOps: SpecificQueryDb.operations,
+      ): OutboundTranslationSlice_Callback.claim =>
+        async (id, row) => {
+          let _ = await queryDbOps.save(
+            id->Reventless.Id.String.makeFromString,
+            row,
+            QueryDb.Overwrite,
+            None,
+          )
+          true
+        }
+
       // Build the EventCollector inside an Output.all2 so both `queryDbOps` and
       // `publishJsonsFn` are captured in the same closure. The jsonEventsHandler
       // then has direct access to `publishJsonsFn` — avoids racing a
@@ -189,6 +228,7 @@ module Make = (
             ->Effect.flatMap(eventsArr =>
               Effect.promise(
                 async () => {
+                  restoreOnce()
                   // Phase 1: collect outbound items
                   await Callback.phase1(
                     eventsArr->Array.map(((sourceId, event, _)) => (sourceId, event)),
@@ -207,6 +247,7 @@ module Make = (
                       publishJsonsFn,
                       ~capabilities=Capabilities.capabilities(),
                       ~publishJsonsAndWait?,
+                      ~claim=claimIn(queryDbOps),
                     )
                     ->Promise.then(() => syncToQueryDb(queryDbOps))
                     ->Promise.catch(
@@ -244,17 +285,23 @@ module Make = (
           eventCollector->Pulumi.Output.flatMap(ec => ec->Component.operations),
           publishJsons,
           publishJsonsAndWait,
+          queryDb->Component.operations,
         )
-        ->Pulumi.Output.all3
-        ->Pulumi.Output.apply(((ecOps, publishJsonsFn, publishJsonsAndWait)) => {
+        ->Pulumi.Output.all4
+        ->Pulumi.Output.apply(((ecOps, publishJsonsFn, publishJsonsAndWait, queryDbOps)) => {
           let ops: OutboundTranslationSlice.operations = {
             enqueueEvent: ecOps.enqueueEvent,
-            translatePending: async () =>
+            // As the AWS sweep does: the rows phase 2 moved are written back.
+            translatePending: async () => {
+              restoreOnce()
               await Callback.phase2(
                 publishJsonsFn,
                 ~capabilities=Capabilities.capabilities(),
                 ~publishJsonsAndWait?,
-              ),
+                ~claim=claimIn(queryDbOps),
+              )
+              await syncToQueryDb(queryDbOps)
+            },
           }
           ops
         }),

@@ -252,7 +252,8 @@ the host aggregate — two public (`UpdateAddress`, `SetAddressLocation`) and tw
 `Geolocation.t` field on the read model. The public pair's lifecycle guard is yours,
 in `commandTransition`; everything else about them is the trait's. Requires the `geocode` capability from the
 platform (`Capability_Geocoding_AwsLocation` on AWS; the local platform answers
-`Unavailable`, which keeps the work queued and visible).
+`Unavailable` for a place it was not told of, which is retried and then recorded as
+unresolvable).
 
 ### `@reventlessdev/trait-attachments`
 

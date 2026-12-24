@@ -150,6 +150,10 @@ module type T = {
 
   /** Phase 2: translate all pending items, optionally publishing commands via publishJsons. */
   let phase2: phase2
+
+  /** Takes in the rows a store held when this runtime started, each with its `id`:
+      the unfinished ones, unless the list has the id already. Returns how many. */
+  let restoreItems: array<JSON.t> => int
 }
 
 module Make = (
@@ -162,6 +166,36 @@ module Make = (
   let todoItems: Dict.t<todoRow> = Dict.make()
 
   let now = () => Date.make()->Date.toISOString
+
+  // A `Processing` row comes in too: phase 2 leaves it until its claim runs out. One
+  // row that cannot be read is reported, and the others still come in.
+  let restoreItems = (rows: array<JSON.t>) =>
+    rows->Array.reduce(0, (count, json) => {
+      let id =
+        json
+        ->JSON.Decode.object
+        ->Option.flatMap(d => d->Dict.get("id"))
+        ->Option.flatMap(JSON.Decode.string)
+      switch id {
+      | Some(id) if todoItems->Dict.get(id)->Option.isNone =>
+        switch json->Reventless.Util_Sury.fromJson(todoRowSchema) {
+        | {status: Pending | Processing | Failed} as row =>
+          todoItems->Dict.set(id, row)
+          count + 1
+        | {status: Completed | Abandoned} => count
+        | exception exn =>
+          EffectLogger.logError(
+            ~comp=`OutboundTranslationSlice(${Spec.name})`,
+            `a stored row could not be read back and is left out: ${exn
+              ->JsExn.fromException
+              ->Option.flatMap(JsExn.message)
+              ->Option.getOr("unknown")}`,
+          )->Effect.runSync
+          count
+        }
+      | _ => count
+      }
+    })
 
   // Meta for a command emitted for a row: derived from the event that created
   // the row, so the command continues its flow (its correlation id, the event's
@@ -391,11 +425,28 @@ module Make = (
         processedAt: now(),
         claimedUntil: Date.fromTime(Date.now() +. claimMs)->Date.toISOString,
       }
-      let ours = switch claim {
-      | None => true
-      | Some(claim) => await claim(id, claimed)
+      // Taken in this runtime's own list at once: another pass of it, started while an
+      // earlier row was translated, may have taken this one since it was listed.
+      let free = switch todoItems->Dict.get(id) {
+      | Some(current) => current === read
+      | None => false
       }
-      if !ours {
+      if free {
+        todoItems->Dict.set(id, claimed)
+      }
+      let ours = switch claim {
+      | Some(claim) if free =>
+        switch await claim(id, claimed) {
+        | ours => ours
+        | exception JsExn(err) =>
+          todoItems->Dict.set(id, read)
+          JsExn.throw(err)
+        }
+      | _ => true
+      }
+      if !free {
+        ()
+      } else if !ours {
         EffectLogger.logInfo(
           ~comp=`OutboundTranslationSlice(${Spec.name})`,
           ~ids=?read.source->Option.map(EffectLogger.idsOfSource),
@@ -403,7 +454,6 @@ module Make = (
         )->Effect.runSync
         todoItems->Dict.delete(id)
       } else {
-        todoItems->Dict.set(id, claimed)
         let row = read
 
         // Opened first: a personal field is sealed in the row, and one whose

@@ -27,6 +27,14 @@ let DeployTimeCapabilities = {
   capabilities: capabilities
 };
 
+function storedRows(param) {
+  
+}
+
+let DeployTimeRows = {
+  storedRows: storedRows
+};
+
 function Make(Api) {
   let Inner = OutboundTranslationSlice_Builder$ReventlessCore.Make({
     make: RuntimeEnvironment_Lambda$ReventlessAws.make,
@@ -51,7 +59,7 @@ function Make(Api) {
     },
     forEventCollector: AutomationSliceRuntime_Builder_Single$ReventlessAws.forEventCollector,
     finish: AutomationSliceRuntime_Builder_Single$ReventlessAws.finish
-  })(Api)(DeployTimeCapabilities);
+  })(Api)(DeployTimeCapabilities)(DeployTimeRows);
   let Make$1 = Spec => (Translation => {
     let InnerMake = Inner.Make(Spec)(Translation);
     let make = (dcbEventLog, allEventTopicsOpt, publishJsons, publishJsonsAndWait, runtime, opts) => {
@@ -90,6 +98,7 @@ export {
   RuntimeEnvironment,
   EventCollectorRuntimeBuilder,
   DeployTimeCapabilities,
+  DeployTimeRows,
   Make,
 }
 /* Capabilities-Reventless Not a pure module */
