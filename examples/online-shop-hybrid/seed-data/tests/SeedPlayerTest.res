@@ -148,7 +148,8 @@ let state = async (client: Seed.Client.t) => {
   ]
 }
 
-let port = 47000 + Math.Int.random(0, 400) * 10
+// Below 32768: ports from there up are given to outgoing connections, and one may be taken.
+let port = 27000 + Math.Int.random(0, 400) * 10
 let paced = ref(None)
 let unpaced = ref(None)
 let platform = r =>

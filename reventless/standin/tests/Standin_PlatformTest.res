@@ -6,7 +6,7 @@ open ReventlessSeed
 // refuses or accepts, carries a translation's tell to the twin, and starts
 // quiet with REVENTLESS_STANDINS=off.
 
-let port = 48500 + Math.Int.random(0, 300) * 10
+let port = 21000 + Math.Int.random(0, 300) * 10
 let on = ref(None)
 let off = ref(None)
 let it = r => r.contents->Option.getOrThrow

@@ -6,7 +6,7 @@ open ReventlessSeed
 // metering without a restart, and a reading can be sent by hand. Everything the
 // stand-ins need is read from the platform's registry entry.
 
-let port = 48000 + Math.Int.random(0, 300) * 10
+let port = 24000 + Math.Int.random(0, 300) * 10
 let platform = ref(None)
 let client = ref(None)
 let doors = ref([])

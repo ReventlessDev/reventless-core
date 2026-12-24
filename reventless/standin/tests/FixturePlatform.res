@@ -1,6 +1,8 @@
 // Starts the fixture app's local platform as a child process, on spare ports,
 // with a copy of the accounts template and a pinned door secret, so platforms
-// started at once in this directory never write different secrets.
+// started at once in this directory never write different secrets. Ports are picked below
+// 32768: from there up, Linux and macOS give them to outgoing connections, and one may
+// be taken.
 
 open ReventlessSeed
 
@@ -21,6 +23,8 @@ type t = {
   port: int,
   child: NodeChildProcess.childProcess,
   output: ref<string>,
+  /** Set when the process has ended. */
+  ended: ref<bool>,
   entry: string,
   scratch: string,
 }
@@ -33,6 +37,12 @@ let rec waitFor = async (check: unit => promise<bool>, ~until: float, ~what: str
   } else {
     await Seed.Client.sleep(200)
     await waitFor(check, ~until, ~what)
+  }
+
+/** Fails with what the platform printed once its process has ended: nothing will answer. */
+let assertRunning = (~port, ~ended: ref<bool>, ~output: ref<string>) =>
+  if ended.contents {
+    failwith(`the fixture platform on ${port->Int.toString} ended:\n${output.contents}`)
   }
 
 let start = async (~port: int, ~vars: array<(string, string)>=[]): t => {
@@ -67,13 +77,14 @@ let start = async (~port: int, ~vars: array<(string, string)>=[]): t => {
     | None => ()
     }
   )
+  let ended = ref(false)
+  child->NodeChildProcess.onClose((_, _) => ended := true)->ignore
   let entry = NodePath.join([dir, ".reventless", "running", `${port->Int.toString}.json`])
-  await waitFor(
-    async () => NodeFs.existsSync(entry),
-    ~until=Date.now() +. 90_000.,
-    ~what=`the fixture platform on ${port->Int.toString}`,
-  )
-  {port, child, output, entry, scratch}
+  await waitFor(async () => {
+    assertRunning(~port, ~ended, ~output)
+    NodeFs.existsSync(entry)
+  }, ~until=Date.now() +. 90_000., ~what=`the fixture platform on ${port->Int.toString}`)
+  {port, child, output, ended, entry, scratch}
 }
 
 let base = (p: t) => `http://localhost:${p.port->Int.toString}`
@@ -88,12 +99,13 @@ let admin = async (p: t): Seed.Client.t => {
       password: "admin",
     },
   )
-  await waitFor(async () =>
+  await waitFor(async () => {
+    assertRunning(~port=p.port, ~ended=p.ended, ~output=p.output)
     switch await client->Seed.Client.login {
     | () => true
     | exception _ => false
     }
-  , ~until=Date.now() +. 30_000., ~what="a login")
+  }, ~until=Date.now() +. 30_000., ~what="a login")
   client
 }
 
