@@ -35,9 +35,14 @@ function Make(Bus) {
       return candidates.filter(row => where.every(pair => holds(row, pair)));
     };
   };
+  let storedRows = store => {
+    let key = ReadModelKey$ReventlessCore.current(store);
+    return () => Stdlib_Option.mapOr(Bus.getQueryDbScan(key), [], scan => scan());
+  };
   return {
     holds: holds,
-    readerFor: readerFor
+    readerFor: readerFor,
+    storedRows: storedRows
   };
 }
 

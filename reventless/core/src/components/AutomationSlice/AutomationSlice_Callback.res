@@ -184,6 +184,12 @@ module type T = {
   let schedules: Dict.t<AutomationSlice_Schedules.row>
   let takeScheduleChanges: unit => array<AutomationSlice_Schedules.platformChange>
   let rebuildSchedules: array<JSON.t> => unit
+
+  /** Takes in the rows a store held when this runtime started, each with its `id`:
+      the unfinished ones, unless the list has the id already. Returns how many. */
+  let restoreItems: array<JSON.t> => int
+  /** Takes in the schedule rows a store held when this runtime started. */
+  let restoreSchedules: array<JSON.t> => unit
 }
 
 module Make = (
@@ -210,6 +216,49 @@ module Make = (
     )
 
   let now = () => Date.make()->Date.toISOString
+
+  // One row that cannot be read is reported, and the others still come in.
+  let readStored = (json, schema) =>
+    switch json->Reventless.Util_Sury.fromJson(schema) {
+    | row => Some(row)
+    | exception exn =>
+      EffectLogger.logError(
+        ~comp=`AutomationSlice(${Spec.name})`,
+        `a stored row could not be read back and is left out: ${exn
+          ->JsExn.fromException
+          ->Option.flatMap(JsExn.message)
+          ->Option.getOr("unknown")}`,
+      )->Effect.runSync
+      None
+    }
+
+  let restoreItems = (rows: array<JSON.t>) =>
+    rows->Array.reduce(0, (count, json) => {
+      let id =
+        json
+        ->JSON.Decode.object
+        ->Option.flatMap(d => d->Dict.get("id"))
+        ->Option.flatMap(JSON.Decode.string)
+      switch id {
+      | Some(id) if todoItems->Dict.get(id)->Option.isNone =>
+        switch json->readStored(todoRowSchema) {
+        | Some({status: Pending | Processing | Failed} as row) =>
+          todoItems->Dict.set(id, row)
+          count + 1
+        | Some({status: Completed | Abandoned}) | None => count
+        }
+      | _ => count
+      }
+    })
+
+  let restoreSchedules = (rows: array<JSON.t>) =>
+    rows->Array.forEach(json =>
+      switch json->readStored(AutomationSlice_Schedules.rowSchema) {
+      | Some(row) if schedules->Dict.get(row.key)->Option.isNone =>
+        schedules->Dict.set(row.key, row)
+      | _ => ()
+      }
+    )
 
   // Meta for a command emitted for a row: derived from the event that created
   // the row, so the command continues its flow (its correlation id, the event's

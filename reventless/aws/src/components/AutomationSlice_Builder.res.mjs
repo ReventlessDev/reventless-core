@@ -33,8 +33,13 @@ function readerFor(param) {
   
 }
 
+function storedRows(param) {
+  
+}
+
 let DeployTimeRows = {
-  readerFor: readerFor
+  readerFor: readerFor,
+  storedRows: storedRows
 };
 
 function Make(Api) {

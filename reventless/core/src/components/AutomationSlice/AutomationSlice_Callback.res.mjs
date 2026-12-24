@@ -105,6 +105,47 @@ function Make(Spec) {
       return changes;
     };
     let readsClock = Automation.mappings.some(M => M.sourceName === Clock$Reventless.name);
+    let readStored = (json, schema) => {
+      let row;
+      try {
+        row = Util_Sury$Reventless.fromJson(json, schema);
+      } catch (raw_exn) {
+        let exn = Primitive_exceptions.internalToException(raw_exn);
+        Effect.runSync(EffectLogger$ReventlessCore.logError(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, `a stored row could not be read back and is left out: ` + Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(exn), Stdlib_JsExn.message), "unknown")));
+        return;
+      }
+      return Primitive_option.some(row);
+    };
+    let restoreItems = rows => Stdlib_Array.reduce(rows, 0, (count, json) => {
+      let id = Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), d => d["id"]), Stdlib_JSON.Decode.string);
+      if (id === undefined) {
+        return count;
+      }
+      if (!Stdlib_Option.isNone(todoItems[id])) {
+        return count;
+      }
+      let row = readStored(json, todoRowSchema);
+      if (row === undefined) {
+        return count;
+      }
+      switch (row.status) {
+        case "Completed" :
+        case "Abandoned" :
+          return count;
+        default:
+          todoItems[id] = row;
+          return count + 1 | 0;
+      }
+    });
+    let restoreSchedules = rows => {
+      rows.forEach(json => {
+        let row = readStored(json, AutomationSlice_Schedules$ReventlessCore.rowSchema);
+        if (row !== undefined && Stdlib_Option.isNone(schedules[row.key])) {
+          schedules[row.key] = row;
+          return;
+        }
+      });
+    };
     let makeMeta = row => {
       let source = row.source;
       if (source !== undefined) {
@@ -789,7 +830,9 @@ function Make(Spec) {
       phase2: phase2,
       schedules: schedules,
       takeScheduleChanges: takeScheduleChanges,
-      rebuildSchedules: rebuildSchedules
+      rebuildSchedules: rebuildSchedules,
+      restoreItems: restoreItems,
+      restoreSchedules: restoreSchedules
     };
   };
 }

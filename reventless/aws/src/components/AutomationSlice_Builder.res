@@ -22,9 +22,11 @@ module DeployTimeSchedules = {
   }
 }
 
-// Its Lambda reads the rows an automation works through (AutomationSliceEntryPoint_Ops).
+// Its Lambda reads the rows an automation works through, and reads back its own
+// (AutomationSliceEntryPoint_Ops).
 module DeployTimeRows = {
   let readerFor = (~slice as _) => None
+  let storedRows = (~store as _) => None
 }
 
 module Make = (

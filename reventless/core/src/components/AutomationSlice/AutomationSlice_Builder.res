@@ -37,6 +37,9 @@ module Make = (
   // builder's operations do not run.
   Rows: {
     let readerFor: (~slice: string) => option<AutomationSlice_Callback.readRows>
+    // Every row of one of the slice's own stores, for a runtime that starts over rows
+    // an earlier one left; asked while the slice is built, like `readerFor`.
+    let storedRows: (~store: string) => option<unit => array<JSON.t>>
   },
 ) => {
   let finish = EventCollectorRuntimeBuilder.finish
@@ -213,6 +216,31 @@ module Make = (
       let readRows = Automation.worksThrough->Option.flatMap(_ => Rows.readerFor(~slice=Spec.name))
       let storedSchedules = ref([])
 
+      // The to-do list and the schedules live in memory and are written to their
+      // stores, so what an earlier runtime left is read back before anything else
+      // happens here: an event for an item already stored must find it, and a
+      // reconcile must know the times events set.
+      let storedItemRows = Rows.storedRows(~store=queryDbName)
+      let storedScheduleRows = schedulesDbName->Option.flatMap(store => Rows.storedRows(~store))
+      let restored = ref(false)
+      let restoreOnce = () =>
+        if !restored.contents {
+          restored := true
+          storedItemRows->Option.forEach(read => {
+            let count = Callback.restoreItems(read())
+            if count > 0 {
+              EffectLogger.logInfo(
+                ~comp=`AutomationSlice(${Spec.name})`,
+                `read back ${count->Int.toString} unfinished item(s)`,
+              )->Effect.runSync
+            }
+          })
+          storedScheduleRows->Option.forEach(read => {
+            Callback.restoreSchedules(read())
+            storedSchedules := Callback.schedules->Dict.keysToArray
+          })
+        }
+
       // Filter to only the topics this slice consumes from.
       let sourceSet = sourceNames->Belt.Set.String.fromArray
       let eventTopics = allEventTopics->EventTopic.filter(sourceSet)
@@ -240,6 +268,7 @@ module Make = (
             ->Effect.flatMap(jsons =>
               Effect.promise(
                 async () => {
+                  restoreOnce()
                   // Phase 1: per-source decode + collect/resolve, threaded with context
                   await Callback.phase1(jsons, context, ~capabilities=Capabilities.capabilities())
                   // Sync the post-phase-1 TODO state so consumers awaiting the
@@ -310,10 +339,12 @@ module Make = (
           publishJsonsAndWait,
         )) => {
           let processPending = async () => {
+            restoreOnce()
             await Callback.phase2(publishJsonsFn, ~publishJsonsAndWait?, ~readRows?)
             await syncToQueryDb(queryDbOps)
           }
-          let reconcileSchedules = async () =>
+          let reconcileSchedules = async () => {
+            restoreOnce()
             if readsClock {
               await AutomationSlice_Schedules.reconcile(
                 Callback.schedules,
@@ -323,11 +354,13 @@ module Make = (
               )
               await syncSchedules(schedulesOps, ~stored=storedSchedules)
             }
+          }
           let ops: AutomationSlice.operations = {
             enqueueEvent: ecOps.enqueueEvent,
             // As the AWS sweep does: the rows phase 2 moved are written back.
             processPending,
             tick: async (~key, ~at) => {
+              restoreOnce()
               await Callback.phase1(
                 [AutomationSlice_Callback.tickEvent(~key, ~at)],
                 context,
@@ -342,6 +375,7 @@ module Make = (
             },
             reconcileSchedules,
             rebuildSchedules: async events => {
+              restoreOnce()
               Callback.rebuildSchedules(events)
               await reconcileSchedules()
             },

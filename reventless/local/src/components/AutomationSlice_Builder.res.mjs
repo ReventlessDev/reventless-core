@@ -48,7 +48,8 @@ function Make(Bus) {
   })({
     capabilities: LocalCapabilities$ReventlessLocal.capabilities
   })({
-    readerFor: $$let.readerFor
+    readerFor: $$let.readerFor,
+    storedRows: $$let.storedRows
   });
   let Make$1 = Spec => (Automation => {
     let Inner = CoreMaker.Make(Spec)(Automation);

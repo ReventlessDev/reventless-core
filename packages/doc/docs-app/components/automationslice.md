@@ -325,6 +325,15 @@ An item whose command was published but whose resolving event never came is sent
 again once it has been `Processing` for 15 minutes; that counts as a failed attempt,
 so it ends `Abandoned` like any other once `maxRetries` is spent.
 
+### After a restart
+
+Unfinished items (`Pending`, `Processing` and `Failed`) are read back from the store
+when the slice starts again, with the tries they have used, and so are its schedules.
+An item whose time came while nothing ran is sent at the first sweep. This holds for
+each new Lambda container on AWS and for a restart of the local platform on SQLite. In
+memory, and locally on Postgres, whose to-do lists are kept in memory, a restart loses
+them.
+
 ## When an item runs out of retries
 
 `process` producing a command that cannot be published, or that the target

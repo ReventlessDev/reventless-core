@@ -120,6 +120,26 @@ function Make(RuntimeEnvironment) {
           let storedSchedules = {
             contents: []
           };
+          let storedItemRows = Rows.storedRows(queryDbName);
+          let storedScheduleRows = Stdlib_Option.flatMap(schedulesDbName, store => Rows.storedRows(store));
+          let restored = {
+            contents: false
+          };
+          let restoreOnce = () => {
+            if (!restored.contents) {
+              restored.contents = true;
+              Stdlib_Option.forEach(storedItemRows, read => {
+                let count = Callback.restoreItems(read());
+                if (count > 0) {
+                  return Effect.runSync(EffectLogger$ReventlessCore.logInfo(`AutomationSlice(` + Spec.name + `)`, undefined, undefined, `read back ` + count.toString() + ` unfinished item(s)`));
+                }
+              });
+              return Stdlib_Option.forEach(storedScheduleRows, read => {
+                Callback.restoreSchedules(read());
+                storedSchedules.contents = Object.keys(Callback.schedules);
+              });
+            }
+          };
           let sourceSet = Belt_SetString.fromArray(sourceNames);
           let eventTopics = EventTopic$ReventlessCore.filter(allEventTopics, sourceSet);
           let eventCollector = Pulumi.all([
@@ -137,6 +157,7 @@ function Make(RuntimeEnvironment) {
               name: Spec.name
             }, opts);
             let jsonEventsHandler = stream => Effect$1.flatMap(Stream.runCollect(stream), jsons => Effect$1.promise(async () => {
+              restoreOnce();
               await Callback.phase1(jsons, context, Capabilities.capabilities());
               await syncToQueryDb(queryDbOps);
               let changes = Callback.takeScheduleChanges();
@@ -167,10 +188,12 @@ function Make(RuntimeEnvironment) {
             let queryDbOps = param[2];
             let publishJsonsFn = param[1];
             let processPending = async () => {
+              restoreOnce();
               await Callback.phase2(publishJsonsFn, publishJsonsAndWait, readRows);
               return await syncToQueryDb(queryDbOps);
             };
             let reconcileSchedules = async () => {
+              restoreOnce();
               if (readsClock) {
                 await AutomationSlice_Schedules$ReventlessCore.reconcile(Callback.schedules, platform, Spec.schedule, Date.now());
                 return await syncSchedules(schedulesOps, storedSchedules);
@@ -180,6 +203,7 @@ function Make(RuntimeEnvironment) {
               enqueueEvent: param[0].enqueueEvent,
               processPending: processPending,
               tick: async (key, at) => {
+                restoreOnce();
                 await Callback.phase1([AutomationSlice_Callback$ReventlessCore.tickEvent(key, at)], context, Capabilities.capabilities());
                 await syncToQueryDb(queryDbOps);
                 await syncSchedules(schedulesOps, storedSchedules);
@@ -188,6 +212,7 @@ function Make(RuntimeEnvironment) {
               },
               reconcileSchedules: reconcileSchedules,
               rebuildSchedules: async events => {
+                restoreOnce();
                 Callback.rebuildSchedules(events);
                 return await reconcileSchedules();
               }
