@@ -21,7 +21,7 @@ function Make(MappingSpec) {
     let mapOutgoingEvent = (eventJson$p, pluginDef) => {
       let Mapping = findOutgoingMapping(Message$ReventlessCore.serviceNameOfMsg(eventJson$p), Mappings.mappings);
       if (Mapping === undefined) {
-        return Stdlib_JsError.throwWithMessage("ExtensionPoint.Mapping: Missing mapping for " + JSON.stringify(eventJson$p));
+        return Stdlib_JsError.throwWithMessage("ExtensionPoint.Mapping: Missing mapping for " + LogFormat$ReventlessCore.jsonForLog(eventJson$p));
       }
       let mapOutgoingEvent$1 = Mapping.mapOutgoingEvent;
       if (mapOutgoingEvent$1 !== undefined) {
@@ -122,7 +122,7 @@ function Make(MappingSpec) {
       } catch (raw_err) {
         let err = Primitive_exceptions.internalToException(raw_err);
         let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(err), Stdlib_JsExn.message), "unknown");
-        return Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, EffectLogger$ReventlessCore.idsOfJson(eventJson$p), `Could not decode event': ` + JSON.stringify(eventJson$p) + ` ` + errMsg));
+        return Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, EffectLogger$ReventlessCore.idsOfJson(eventJson$p), `Could not decode event': ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg));
       }
       let commandActions = mapIncomingEvent(event$p, pluginDef, Ops.queryEngine);
       let apply = async commandActions => await Util_Promise$ReventlessCore.toUnit(Promise.all(commandActions.map(applyIncomingCommandAction)));

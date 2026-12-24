@@ -19,6 +19,7 @@ import * as Logger$ReventlessCore from "./util/Logger.res.mjs";
 import * as DisplayName$Reventless from "@reventlessdev/reventless-spec/src/components/DisplayName.res.mjs";
 import * as Message$ReventlessCore from "./Message.res.mjs";
 import * as QueryDb$ReventlessCore from "./components/QueryDb/QueryDb.res.mjs";
+import * as LogRedaction$Reventless from "@reventlessdev/reventless-spec/src/util/LogRedaction.res.mjs";
 import * as QueryDb$ReventlessInfra from "@reventlessdev/reventless-infra/src/components/QueryDb.res.mjs";
 import * as LogFormat$ReventlessCore from "./util/LogFormat.res.mjs";
 import * as RowChange$ReventlessCore from "./RowChange.res.mjs";
@@ -172,6 +173,7 @@ function rewriteActionWith(action, overlays, toDict, fromDict, at) {
 }
 
 function rewriteAction(action, at, stateSchema) {
+  LogRedaction$Reventless.register(stateSchema);
   let overlays = overlaysFor(stateSchema);
   if (overlays !== undefined) {
     return rewriteActionWith(action, overlays, state => Stdlib_JSON.Decode.object(Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, stateSchema))), stateDict => Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(stateDict, stateSchema)), at);
@@ -202,6 +204,7 @@ function rewriteTrail(action, at, stateSchema) {
 }
 
 function rewriteJsonAction(action, at, stateSchema) {
+  Stdlib_Option.forEach(stateSchema, LogRedaction$Reventless.register);
   let overlays = trailOverlays(stateSchema);
   if (overlays !== undefined) {
     return rewriteActionWith(action, overlays, Stdlib_JSON.Decode.object, prim => prim, at);
@@ -331,7 +334,17 @@ async function applyChanges(action, id, beforeStates, afterStates, param, param$
 }
 
 function stateToString(state) {
-  return LogFormat$ReventlessCore.truncate(Stdlib_Option.getOr(JSON.stringify(state), "<unserializable>"));
+  let json;
+  try {
+    json = Stdlib_Option.map(JSON.stringify(state), __x => JSON.parse(__x));
+  } catch (exn) {
+    return "<unserializable>";
+  }
+  if (json !== undefined) {
+    return LogFormat$ReventlessCore.truncate(JSON.stringify(LogRedaction$Reventless.redactJson(json)));
+  } else {
+    return "<unserializable>";
+  }
 }
 
 function statesToString(states) {
@@ -685,7 +698,7 @@ function mergeActions(lastAction, action) {
           switch (action.TAG) {
             case "Create" :
               if (id1 === action._0) {
-                log.warn("Projection", undefined, `optimizing 2 sequential Create for id=` + id1 + `, ignoring second: ` + Stdlib_Option.getOr(JSON.stringify(action._1), "?"));
+                log.warn("Projection", undefined, `optimizing 2 sequential Create for id=` + id1 + `, ignoring second: ` + stateToString(action._1));
                 return {
                   TAG: "Create",
                   _0: id1,
@@ -713,7 +726,7 @@ function mergeActions(lastAction, action) {
               break;
             case "Set" :
               if (id1 === action._0) {
-                log.warn("Projection", undefined, `optimizing Set after Create for id=` + id1 + `, ignoring Create: ` + Stdlib_Option.getOr(JSON.stringify(state1), "?"));
+                log.warn("Projection", undefined, `optimizing Set after Create for id=` + id1 + `, ignoring Create: ` + stateToString(state1));
                 return {
                   TAG: "Set",
                   _0: id1,
@@ -723,7 +736,7 @@ function mergeActions(lastAction, action) {
               break;
             case "Delete" :
               if (id1 === action._0) {
-                log.warn("Projection", undefined, `optimizing Delete after Create for id=` + id1 + `, ignoring Create: ` + Stdlib_Option.getOr(JSON.stringify(state1), "?"));
+                log.warn("Projection", undefined, `optimizing Delete after Create for id=` + id1 + `, ignoring Create: ` + stateToString(state1));
                 return {
                   TAG: "Delete",
                   _0: id1
@@ -870,7 +883,7 @@ function mergeActions(lastAction, action) {
         break;
     }
   }
-  log.warn("Projection", undefined, `actions not optimized: ` + Stdlib_Option.getOr(JSON.stringify(lastAction), "?") + ` + ` + Stdlib_Option.getOr(JSON.stringify(action), "?"));
+  log.warn("Projection", undefined, `actions not optimized: ` + stateToString(lastAction) + ` + ` + stateToString(action));
 }
 
 function optimizeSourced(actions) {

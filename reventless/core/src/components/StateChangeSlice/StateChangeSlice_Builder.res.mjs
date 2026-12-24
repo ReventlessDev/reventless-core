@@ -9,6 +9,7 @@ import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_excep
 import * as Logger$ReventlessCore from "../../util/Logger.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as Component$ReventlessCore from "../Component.res.mjs";
+import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as CommandTopic$ReventlessCore from "../CommandTopic/CommandTopic.res.mjs";
 import * as ComponentType$ReventlessCore from "../../ComponentType.res.mjs";
 import * as StateChangeSlice$ReventlessCore from "./StateChangeSlice.res.mjs";
@@ -29,7 +30,7 @@ function Make(Spec) {
             command$p = Message$ReventlessCore.decodeCommand$p(json, Id$Reventless.$$String.schema, Spec.commandSchema);
           } catch (raw_err) {
             let err = Primitive_exceptions.internalToException(raw_err);
-            let commandStr = JSON.stringify(json);
+            let commandStr = LogFormat$ReventlessCore.jsonForLog(json);
             log.error(`StateChangeSlice(` + Spec.name + `)`, Stdlib_Option.getOr(JSON.stringify(err), ""), `Couldn't decode command ` + commandStr);
             return;
           }

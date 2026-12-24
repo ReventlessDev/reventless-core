@@ -149,6 +149,21 @@ let metaForLog = (meta: JSON.t): JSON.t =>
   | other => other
   }
 
+/** A payload or an envelope a line prints whole, such as one that could not be
+    decoded: personal values withheld, `meta` as `metaForLog` prints it. */
+let jsonForLog = (json: JSON.t): string => {
+  let json = switch json {
+  | Object(obj) =>
+    obj
+    ->Dict.toArray
+    ->Array.map(((k, v)) => (k, k == "meta" ? v->metaForLog : v))
+    ->Dict.fromArray
+    ->JSON.Encode.object
+  | other => other
+  }
+  json->Reventless.LogRedaction.redactJson->JSON.stringify
+}
+
 let cmdFull = (msg: Message.commandJson): string => {
   let commandStr = msg.commandJson->Reventless.LogRedaction.redactJson->JSON.stringify
   let metaStr = msg.meta->Message.encode(Message.metaSchema)->metaForLog->JSON.stringify

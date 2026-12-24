@@ -64,7 +64,7 @@ module MakeCounterHandler = (
       | None =>
         EffectLogger.logError(
           ~comp="EventMapper",
-          `findMapping: Invalid JSON object: ${eventJson'->JSON.stringify}`,
+          `findMapping: Invalid JSON object: ${eventJson'->LogFormat.jsonForLog}`,
         )->Effect.runSync
         None
       | exception err =>
@@ -170,7 +170,7 @@ module MakeCounterHandler = (
                 EffectLogger.logError(
                   ~comp="EventMapper",
                   ~ids=EffectLogger.idsOf(eventMeta),
-                  `map: Invalid event: ${eventJson'->JSON.stringify}`,
+                  `map: Invalid event: ${eventJson'->LogFormat.jsonForLog}`,
                 )->Effect.runSync
                 None
               }
@@ -181,7 +181,7 @@ module MakeCounterHandler = (
               EffectLogger.logError(
                 ~comp="EventMapper",
                 ~ids=EffectLogger.idsOf(eventMeta),
-                `map: Couldn't decode event: ${eventJson'->JSON.stringify} ${errMsg}`,
+                `map: Couldn't decode event: ${eventJson'->LogFormat.jsonForLog} ${errMsg}`,
               )->Effect.runSync
               None
             }
@@ -316,8 +316,8 @@ module MakeEventCollectorHandler = (Ops: EventCollectorOps): EventCollectorHandl
             EffectLogger.logInfo(
               ~comp="EventMapper",
               `eventCollectorEventsHandler: addToCounterTargetActions: ${addToCounterTargetActions
-                ->JSON.stringifyAny
-                ->Option.getOr("[]")}`,
+                ->Array.length
+                ->Int.toString}`,
             ),
         )
         ->Effect.flatMap(

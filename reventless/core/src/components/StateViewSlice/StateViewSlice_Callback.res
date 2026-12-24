@@ -67,7 +67,11 @@ module Make = (
             ~entityId=?tag->Option.map(t => t.value),
             ~entityType=?tag->Option.map(t => t.key),
           ),
-          ~detail=raw.data,
+          // With its event type: marked fields are withheld by variant.
+          ~detail=Message.combineMessage(
+            raw.eventType,
+            raw.data->JSON.Decode.object->Option.getOr(Dict.make()),
+          ),
           `handling event ${idx.contents->Int.toString}/${count}: ${LogFormat.bold(
               raw.eventType,
             )}(${id}) ${actionsStr}`,

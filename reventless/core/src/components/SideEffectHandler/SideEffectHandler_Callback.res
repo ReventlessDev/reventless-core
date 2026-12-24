@@ -80,7 +80,7 @@ module Make = (Spec: Spec): T => {
           Effect.trySync(
             ~catch=err => {
               let errMsg = Util.Error.messageFromUnknown(err, "unknown")
-              `SideEffectHandler.eventHandler: Couldn't decode event: ${eventJson'->JSON.stringify} ${errMsg}`
+              `SideEffectHandler.eventHandler: Couldn't decode event: ${eventJson'->LogFormat.jsonForLog} ${errMsg}`
             },
             () => {
               let idDecoded =
@@ -108,7 +108,7 @@ module Make = (Spec: Spec): T => {
               EffectLogger.logError(
                 ~comp="SideEffectHandler",
                 ~ids=EffectLogger.idsOf(eventMeta),
-                `eventHandler: Invalid event ${eventJson'->JSON.stringify}`,
+                `eventHandler: Invalid event ${eventJson'->LogFormat.jsonForLog}`,
               )
             }
           )

@@ -19,7 +19,7 @@ function Make(MappingSpec) {
     let mapOutgoingEvent = (eventJson$p, mappings, scheduler, queue, queryEngine, resourceNaming) => {
       let Mapping = findOutgoingMapping(Message$ReventlessCore.serviceNameOfMsg(eventJson$p), mappings);
       if (Mapping === undefined) {
-        return Stdlib_JsError.throwWithMessage("ExtensionPoint.Mapping: Missing mapping for " + JSON.stringify(eventJson$p));
+        return Stdlib_JsError.throwWithMessage("ExtensionPoint.Mapping: Missing mapping for " + LogFormat$ReventlessCore.jsonForLog(eventJson$p));
       }
       let mapOutgoingEvent$1 = Mapping.mapOutgoingEvent;
       if (mapOutgoingEvent$1 !== undefined) {

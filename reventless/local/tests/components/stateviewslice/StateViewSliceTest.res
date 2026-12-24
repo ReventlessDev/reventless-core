@@ -56,4 +56,28 @@ describe("StateViewSlice E2E", () => {
     let states = await loadState("no-such-item")
     expect(states->Array.length)->toBe(0)
   })
+
+  testPromise("the line for an event withholds its marked fields and prints the rest", async () => {
+    let lines = []
+    let remove = ReventlessCore.Logger.addSink(r => lines->Array.push(r))
+    let _ = await appendEvent(
+      ItemEventLog.ItemContacted({id: "item-5", contact: "ada@example.com", city: "London"}),
+    )
+    remove()
+    let handled =
+      lines->Array.filter(
+        r =>
+          r.comp == Some("StateViewSlice(ItemsView)") &&
+            r.message->String.includes("ItemContacted"),
+      )
+    let printed =
+      handled
+      ->Array.map(r => r.message ++ r.detail->Option.mapOr("", d => d->JSON.stringify))
+      ->Array.join("\n")
+    expect((
+      handled->Array.length,
+      printed->String.includes("ada@example.com"),
+      printed->String.includes("London"),
+    ))->toEqual((1, false, true))
+  })
 })

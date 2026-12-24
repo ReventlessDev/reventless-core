@@ -163,22 +163,13 @@ module Make = (
                     }
                     let idxStr = (i + 1)->Int.toString
                     let actionsStr = LogFormat.actionNames(actions)
-                    let eventData = dataDict->JSON.Encode.object
-                    let fieldsStr = {
-                      let f =
-                        dataDict
-                        ->Dict.toArray
-                        ->Array.map(((k, v)) => `${k}:${v->JSON.stringify}`)
-                        ->Array.join(",")
-                      f == "" ? "" : `({${f}})`
-                    }
                     EffectLogger.logInfo(
                       ~comp,
                       ~ids=EffectLogger.idsOf(meta),
-                      ~detail=eventData,
-                      `handling event ${idxStr}/${total}: ${LogFormat.bold(
-                          eventType,
-                        )}${fieldsStr} ${actionsStr}`,
+                      ~detail=rawEvent,
+                      `handling event ${idxStr}/${total}: ${LogFormat.cmdLabelOfJson(
+                          rawEvent,
+                        )} ${actionsStr}`,
                     )->Effect.runSync
                     // A slice's state carries the same synthetic `displayName` the
                     // ppx injects for a read model's, and the same lifecycle trail.

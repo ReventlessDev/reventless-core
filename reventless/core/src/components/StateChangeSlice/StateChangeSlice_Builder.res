@@ -25,7 +25,7 @@ module Make = (
             switch json->Message.decodeCommand'(Reventless.Id.String.schema, Spec.commandSchema) {
             | command' => Some({ReventlessInfra.CommandTopic.reference, command: command'})
             | exception err =>
-              let commandStr = json->JSON.stringify
+              let commandStr = json->LogFormat.jsonForLog
               log.error(
                 ~comp=`StateChangeSlice(${Spec.name})`,
                 ~data=err->JSON.stringifyAny->Option.getOr("")->JSON.Encode.string,

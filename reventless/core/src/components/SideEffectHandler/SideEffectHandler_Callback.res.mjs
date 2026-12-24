@@ -61,7 +61,7 @@ function Make(Spec) {
     let sourceName = sideEffect.Source.name;
     return Effect$1.andThen(EffectLogger$ReventlessCore.logInfo("SideEffectHandler", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `eventsHandler: handling event from source ` + sourceName + `: ` + LogFormat$ReventlessCore.event$pJsonToLogMessage(eventJson$p)), Effect$1.catch(Effect$1.flatMap(Effect.trySync(err => {
       let errMsg = Util_Error$ReventlessCore.messageFromUnknown(err, "unknown");
-      return `SideEffectHandler.eventHandler: Couldn't decode event: ` + JSON.stringify(eventJson$p) + ` ` + errMsg;
+      return `SideEffectHandler.eventHandler: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg;
     }, () => {
       let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, sideEffect.Source.Id.schema));
       let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decodeEvent(json, sideEffect.Source.eventSchema));
@@ -82,7 +82,7 @@ function Make(Spec) {
           }, () => sideEffect.execute(eventId$1, eventMeta, event$1, Spec.queryEngine)), errMsg => EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, undefined, errMsg));
         }
       }
-      return EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `eventHandler: Invalid event ` + JSON.stringify(eventJson$p));
+      return EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `eventHandler: Invalid event ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p));
     }), errMsg => EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, undefined, errMsg)));
   }));
   return {

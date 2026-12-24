@@ -54,7 +54,7 @@ function MakeCounterHandler(Target) {
         Effect.runSync(EffectLogger$ReventlessCore.logInfo("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: No mapping ` + source + ` -> ` + target + ` found`));
         return;
       }
-      Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, undefined, `findMapping: Invalid JSON object: ` + JSON.stringify(eventJson$p)));
+      Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, undefined, `findMapping: Invalid JSON object: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p)));
     });
     let createCommandJson = (delay, id, meta, command) => ({
       id: Target.Id.toString(id),
@@ -148,13 +148,13 @@ function MakeCounterHandler(Target) {
             exit = 1;
           }
           if (exit === 1) {
-            Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Invalid event: ` + JSON.stringify(eventJson$p)));
+            Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Invalid event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p)));
             return;
           }
         } catch (raw_err) {
           let err = Primitive_exceptions.internalToException(raw_err);
           let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(err), Stdlib_JsExn.message), "unknown");
-          Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Couldn't decode event: ` + JSON.stringify(eventJson$p) + ` ` + errMsg));
+          Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg));
           return;
         }
       }), entry => entry).flat(), resultType => resultType.TAG !== "Counter");
@@ -212,7 +212,7 @@ function MakeEventCollectorHandler(Ops) {
       } else {
         return Effect$1.succeed();
       }
-    }), () => EffectLogger$ReventlessCore.logInfo("EventMapper", undefined, undefined, `eventCollectorEventsHandler: addToCounterTargetActions: ` + Stdlib_Option.getOr(JSON.stringify(addToCounterTargetActions), "[]"))), () => Effect$1.map(Effect$1.all(Stdlib_Array.filterMap(addToCounterTargetActions, x => {
+    }), () => EffectLogger$ReventlessCore.logInfo("EventMapper", undefined, undefined, `eventCollectorEventsHandler: addToCounterTargetActions: ` + addToCounterTargetActions.length.toString())), () => Effect$1.map(Effect$1.all(Stdlib_Array.filterMap(addToCounterTargetActions, x => {
       if (x.TAG === "Count") {
         return;
       }

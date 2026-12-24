@@ -244,7 +244,16 @@ function Make(Spec) {
       } catch (raw_e) {
         let e = Primitive_exceptions.internalToException(raw_e);
         if (e.RE_EXN_ID === "JsExn") {
-          let eventStr = JSON.stringify(json);
+          let dict = Stdlib_JSON.Decode.object(json);
+          let tmp;
+          if (dict !== undefined) {
+            let match = dict["event"];
+            let match$1 = dict["data"];
+            tmp = typeof match === "string" && typeof match$1 === "object" && match$1 !== null && !Array.isArray(match$1) ? Message$ReventlessCore.combineMessage(match, match$1) : json;
+          } else {
+            tmp = json;
+          }
+          let eventStr = LogFormat$ReventlessCore.jsonForLog(tmp);
           let message = Util_Error$ReventlessCore.message(undefined, e._1);
           return Stdlib_JsError.throwWithMessage(`EventLog.replay: Error: id:` + id + `: Couldn't decode ` + eventStr + `: ` + message);
         }

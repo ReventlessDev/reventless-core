@@ -58,7 +58,7 @@ module Make = (
       }
     | None =>
       JsError.throwWithMessage(
-        "ExtensionPoint.Mapping: Missing mapping for " ++ eventJson'->JSON.stringify,
+        "ExtensionPoint.Mapping: Missing mapping for " ++ eventJson'->LogFormat.jsonForLog,
       )
     }
 
@@ -179,7 +179,7 @@ module Make = (
       EffectLogger.logError(
         ~comp,
         ~ids=?EffectLogger.idsOfJson(eventJson'),
-        `Could not decode event': ${eventJson'->JSON.stringify} ${errMsg}`,
+        `Could not decode event': ${eventJson'->LogFormat.jsonForLog} ${errMsg}`,
       )->Effect.runSync
     }
   }

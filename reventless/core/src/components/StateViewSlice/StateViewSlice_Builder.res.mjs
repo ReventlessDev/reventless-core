@@ -108,9 +108,8 @@ function Make(RuntimeEnvironment) {
               }
               let recordedAt = Stdlib_Option.getOr(Stdlib_Option.flatMap(envelopeDict["recordedAt"], Stdlib_JSON.Decode.string), "");
               let match = Message$ReventlessCore.splitMessage(rawEvent);
-              let dataDict = match[1];
               let eventType = match[0];
-              let event = decoder.decode(eventType, dataDict);
+              let event = decoder.decode(eventType, match[1]);
               if (event === undefined) {
                 return [];
               }
@@ -129,9 +128,7 @@ function Make(RuntimeEnvironment) {
               }
               let idxStr = (i + 1 | 0).toString();
               let actionsStr = LogFormat$ReventlessCore.actionNames(actions);
-              let f = Object.entries(dataDict).map(param => param[0] + `:` + JSON.stringify(param[1])).join(",");
-              let fieldsStr = f === "" ? "" : `({` + f + `})`;
-              Effect.runSync(EffectLogger$ReventlessCore.logInfo(comp, dataDict, EffectLogger$ReventlessCore.idsOf(undefined, undefined, meta), `handling event ` + idxStr + `/` + total + `: ` + LogFormat$ReventlessCore.bold(eventType) + fieldsStr + ` ` + actionsStr));
+              Effect.runSync(EffectLogger$ReventlessCore.logInfo(comp, rawEvent, EffectLogger$ReventlessCore.idsOf(undefined, undefined, meta), `handling event ` + idxStr + `/` + total + `: ` + LogFormat$ReventlessCore.cmdLabelOfJson(rawEvent) + ` ` + actionsStr));
               let match$1 = ViewChange$ReventlessCore.entityOfEnvelope(envelopeDict);
               let sources = [ViewChange$ReventlessCore.sourceOf(meta, match$1[0], match$1[1], undefined)];
               return actions.map(action => [

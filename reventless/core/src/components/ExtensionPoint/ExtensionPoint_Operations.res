@@ -44,7 +44,7 @@ module Make = (
       }
     | None =>
       JsError.throwWithMessage(
-        "ExtensionPoint.Mapping: Missing mapping for " ++ eventJson'->JSON.stringify,
+        "ExtensionPoint.Mapping: Missing mapping for " ++ eventJson'->LogFormat.jsonForLog,
       )
     }
 

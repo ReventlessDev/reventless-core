@@ -121,7 +121,9 @@ let rewriteActionWith = (
 let rewriteAction = (action: action<'id, 'state>, ~at: string, stateSchema: S.t<'state>): action<
   'id,
   'state,
-> =>
+> => {
+  // Before the first row is logged, so its marked fields are withheld from the start.
+  Reventless.LogRedaction.register(stateSchema)
   switch overlaysFor(stateSchema->S.castToUnknown) {
   | None => action
   | Some(overlays) =>
@@ -138,6 +140,7 @@ let rewriteAction = (action: action<'id, 'state>, ~at: string, stateSchema: S.t<
         ),
     )
   }
+}
 
 // The trail alone, for the two callers that must not compose `displayName`.
 let trailOverlays = (stateSchema: option<S.t<unknown>>): option<overlays> =>
@@ -181,7 +184,8 @@ let rewriteJsonAction = (
   action: action<'id, JSON.t>,
   ~at: string,
   ~stateSchema: option<S.t<unknown>>,
-): action<'id, JSON.t> =>
+): action<'id, JSON.t> => {
+  stateSchema->Option.forEach(schema => Reventless.LogRedaction.register(schema))
   switch trailOverlays(stateSchema) {
   | None => action
   | Some(overlays) =>
@@ -192,6 +196,7 @@ let rewriteJsonAction = (
       ~fromDict=JSON.Encode.object,
     )
   }
+}
 
 // ── What an applied action changed ─────────────────────────────────────────
 // A caller that wants to know which rows an action changed passes `~onChange`;
@@ -339,7 +344,11 @@ let applyChanges = async (
 // holding a large field (a plugin structure, an inline offload payload) would
 // otherwise print the whole row twice, once per side of the `=>`.
 let stateToString: 'a => string = state =>
-  state->JSON.stringifyAny->Option.getOr("<unserializable>")->LogFormat.truncate
+  switch state->JSON.stringifyAny->Option.map(JSON.parseOrThrow(_)) {
+  | Some(json) => json->Reventless.LogRedaction.redactJson->JSON.stringify->LogFormat.truncate
+  | None => "<unserializable>"
+  | exception _ => "<unserializable>"
+  }
 let statesToString: array<'a> => string = states =>
   states->Array.map(stateToString)->Array.joinUnsafe(", ")
 
@@ -640,17 +649,13 @@ let mergeActions = (lastAction, action) =>
   | (Create(id1, state1), Create(id2, state2)) if id1 == id2 =>
     log.warn(
       ~comp="Projection",
-      `optimizing 2 sequential Create for id=${id1}, ignoring second: ${state2
-        ->JSON.stringifyAny
-        ->Option.getOr("?")}`,
+      `optimizing 2 sequential Create for id=${id1}, ignoring second: ${state2->stateToString}`,
     )
     Some(Create(id1, state1))
   | (Create(id1, state1), Delete(id2)) if id1 == id2 =>
     log.warn(
       ~comp="Projection",
-      `optimizing Delete after Create for id=${id1}, ignoring Create: ${state1
-        ->JSON.stringifyAny
-        ->Option.getOr("?")}`,
+      `optimizing Delete after Create for id=${id1}, ignoring Create: ${state1->stateToString}`,
     )
     Some(Delete(id1))
   | (Update(id1, _f), Delete(id2)) if id1 == id2 =>
@@ -669,9 +674,7 @@ let mergeActions = (lastAction, action) =>
   | (Create(id1, state1), Set(id2, state2)) if id1 == id2 =>
     log.warn(
       ~comp="Projection",
-      `optimizing Set after Create for id=${id1}, ignoring Create: ${state1
-        ->JSON.stringifyAny
-        ->Option.getOr("?")}`,
+      `optimizing Set after Create for id=${id1}, ignoring Create: ${state1->stateToString}`,
     )
     Some(Set(id1, state2))
   | (Update(id1, _f), Set(id2, state2)) if id1 == id2 =>
@@ -719,9 +722,7 @@ let mergeActions = (lastAction, action) =>
     // any other action will be just appended
     log.warn(
       ~comp="Projection",
-      `actions not optimized: ${lastAction->JSON.stringifyAny->Option.getOr("?")} + ${action
-        ->JSON.stringifyAny
-        ->Option.getOr("?")}`,
+      `actions not optimized: ${lastAction->stateToString} + ${action->stateToString}`,
     )
     None
   }

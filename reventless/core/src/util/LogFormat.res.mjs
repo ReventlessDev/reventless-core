@@ -86,6 +86,19 @@ function metaForLog(meta) {
   }
 }
 
+function jsonForLog(json) {
+  let json$1;
+  json$1 = typeof json === "object" && json !== null && !Array.isArray(json) ? Object.fromEntries(Object.entries(json).map(param => {
+      let v = param[1];
+      let k = param[0];
+      return [
+        k,
+        k === "meta" ? metaForLog(v) : v
+      ];
+    })) : json;
+  return JSON.stringify(LogRedaction$Reventless.redactJson(json$1));
+}
+
 function cmdFull(msg) {
   let commandStr = JSON.stringify(LogRedaction$Reventless.redactJson(msg.commandJson));
   let metaStr = JSON.stringify(metaForLog(Message$ReventlessCore.encode(msg.meta, Message$ReventlessCore.metaSchema)));
@@ -269,6 +282,7 @@ export {
   cmdLabelOfJson,
   cmdDetailNoId,
   metaForLog,
+  jsonForLog,
   cmdFull,
   cmdFulls,
   eventName,

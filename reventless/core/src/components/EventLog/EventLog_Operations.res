@@ -249,7 +249,16 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
       ->Message.decodeEvent(Spec.eventSchema)
     } catch {
     | JsExn(e) =>
-      let eventStr = json->JSON.stringify
+      // As one payload, so its marked fields are found under the event's name.
+      let eventStr = switch json->JSON.Decode.object {
+      | Some(dict) =>
+        switch (dict->Dict.get("event"), dict->Dict.get("data")) {
+        | (Some(JSON.String(eventType)), Some(JSON.Object(data))) =>
+          Message.combineMessage(eventType, data)
+        | _ => json
+        }
+      | None => json
+      }->LogFormat.jsonForLog
       let message = e->Util.Error.message
       JsError.throwWithMessage(
         `EventLog.replay: Error: id:${id}: Couldn't decode ${eventStr}: ${message}`,

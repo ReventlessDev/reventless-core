@@ -13,6 +13,11 @@ module ItemEventLog = {
     | ItemAdded({id: @s.matches(Reventless.DcbTag.string) string, name: string})
     | ItemRenamed({id: @s.matches(Reventless.DcbTag.string) string, name: string})
     | ItemRemoved({id: @s.matches(Reventless.DcbTag.string) string})
+    | ItemContacted({
+        id: @s.matches(Reventless.DcbTag.string) string,
+        contact: @s.matches(Reventless.Sensitive.string) string,
+        city: string,
+      })
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -29,6 +34,11 @@ module ItemsViewSpec = {
     | ItemAdded({id: string, name: string})
     | ItemRenamed({id: string, name: string})
     | ItemRemoved({id: string})
+    | ItemContacted({
+        id: string,
+        contact: @s.matches(Reventless.Sensitive.string) string,
+        city: string,
+      })
 
   @schema
   type state = {id: string, name: string}
@@ -48,6 +58,7 @@ module ItemsViewProjection = {
     | ItemAdded({id, name}) => [Set(id, {id, name})]
     | ItemRenamed({id, name}) => [Update(id, s => {...s, name})]
     | ItemRemoved({id}) => [Delete(id)]
+    | ItemContacted(_) => []
     }
 }
 

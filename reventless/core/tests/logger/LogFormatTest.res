@@ -452,3 +452,42 @@ describe("JSON sink", () => {
     expect(!hasAnsi(name) && name == "Heartbeat")->toBe(true)
   })
 })
+
+module Marked = {
+  @schema
+  type event =
+    PersonJoined({personId: string, token: @s.matches(Reventless.Sensitive.string) string})
+}
+
+@schema
+type markedRow = {city: string, secret: @s.matches(Reventless.Sensitive.string) string}
+
+describe("payloads printed whole", () => {
+  testSync("an envelope withholds marked fields and the caller's address", () => {
+    let event =
+      Marked.PersonJoined({personId: "p-1", token: "t-secret"})->Message.encode(Marked.eventSchema)
+    let printed =
+      Dict.fromArray([
+        ("id", JSON.Encode.string("p-1")),
+        ("meta", Dict.fromArray([("ip", JSON.Encode.string("10.0.0.7"))])->JSON.Encode.object),
+        ("event", event),
+      ])
+      ->JSON.Encode.object
+      ->jsonForLog
+    expect((
+      printed->String.includes("t-secret"),
+      printed->String.includes("10.0.0.7"),
+      printed->String.includes("p-1"),
+    ))->toEqual((false, false, true))
+  })
+
+  testSync("a row's action line withholds marked fields from the first row on", () => {
+    let row = {city: "London", secret: "s-1"}
+    let _ = Projection.rewriteAction(Create("r-1", row), ~at="", markedRowSchema)
+    let printed = row->Projection.stateToString
+    expect((printed->String.includes("s-1"), printed->String.includes("London")))->toEqual((
+      false,
+      true,
+    ))
+  })
+})
