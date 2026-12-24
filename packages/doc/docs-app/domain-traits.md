@@ -328,7 +328,11 @@ Choose `Held` when the recipient is likely to see the thing in the app by themse
 a message about something they have just looked at would be noise. A reply in a
 conversation is the usual case. Choose `Immediate` when the message is worth having
 anyway: an order confirmation is a receipt, and a password reset is being waited for.
-`Digest` is for many occurrences told as one, and nothing gathers those yet.
+`Digest` is for many occurrences told as one. The trait does not gather them: an app that
+wants a digest brings the component that does, and tells the rule check so with
+`validate(~digestRouted=true)`. Without it, a table with a `Digest` rule is refused. For a
+message at the time each recipient chose, with nothing to gather, use
+[schedules set by events](components/automationslice.md#schedules-set-by-events).
 
 | The notice is about | Delivery | Why |
 |---|---|---|
