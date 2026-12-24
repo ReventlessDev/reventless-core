@@ -13,17 +13,20 @@ module OrderingDcbSource = {
   type event =
     | OrderPlaced({orderId: OrderId.t, customerId: CustomerId.t})
     | OrderShipped({orderId: OrderId.t, customerId: CustomerId.t})
-    // Every way a request can end. All four resolve the row, because all four
-    // mean the decision was made — a suppressed notification is a finished piece
-    // of work, not a failed one, and a deferred one is somebody else's work.
+    // Every answer to a request. All of them resolve the row, because each means
+    // the decision was made — a suppressed notification is a finished piece of
+    // work, not a failed one, a deferred one is somebody else's work, and one that
+    // waits is released by another component.
     //
-    // Missing the fourth is not a missing nicety: an unresolved row retries its
-    // whole budget and lands in `onExhausted`, so a handover would look like a
-    // slow failure with nothing in the log to explain it.
+    // Missing one is not a missing nicety: an unresolved row retries its whole
+    // budget and lands in `onExhausted`, so a handover would look like a slow
+    // failure with nothing in the log to explain it.
     | NotificationRequested({reference: string})
     | NotificationSuppressed({reference: string})
     | NotificationUndeliverable({reference: string})
     | NotificationDeferred({reference: string})
+    | NotificationHeld({reference: string})
+    | NotificationJoined({reference: string})
 }
 
 // The one place this host's occurrences are given a kind and a wording, and it
@@ -75,12 +78,12 @@ let defaultRules: array<Rule.t> = [
 // The dispatch is the table's, so the switch below only takes an event apart.
 // Two rules on one event type are two notifications, with no arm to add.
 //
-// Only the immediate half of the table: a digest rule's occurrences are gathered
-// by the component that sends the digest, so no row is opened for one here.
+// Not a digest rule: its occurrences are gathered by the component that sends the
+// digest, so no row is opened for one here.
 let todosFor = (~eventType, ~recipientId, ~orderId) =>
   defaultRules
   ->Rule.forEvent(~log=OrderingDcbSource.name, ~eventType)
-  ->Array.filter(Rule.isImmediate)
+  ->Array.filter(Rule.isRelayed)
   ->Array.map(rule => (
     Rule.reference(rule, ~subject=orderId->OrderId.toString),
     (
@@ -110,7 +113,9 @@ module FromOrderingDcb = Mapping.Make(
       | NotificationRequested(_)
       | NotificationSuppressed(_)
       | NotificationUndeliverable(_)
-      | NotificationDeferred(_) => []
+      | NotificationDeferred(_)
+      | NotificationHeld(_)
+      | NotificationJoined(_) => []
       }
 
     let resolve = event =>
@@ -118,7 +123,9 @@ module FromOrderingDcb = Mapping.Make(
       | NotificationRequested({reference})
       | NotificationSuppressed({reference})
       | NotificationUndeliverable({reference})
-      | NotificationDeferred({reference}) =>
+      | NotificationDeferred({reference})
+      | NotificationHeld({reference})
+      | NotificationJoined({reference}) =>
         Some(reference)
       | OrderPlaced(_)
       | OrderShipped(_) =>
@@ -135,7 +142,7 @@ let process = (id, item: NotificationIntake.todoItem) =>
   // Neither publishes anything, and either leaves the row Pending — a `None` from
   // `process` spends no retry budget, so it is re-swept on every batch and never
   // reaches `onExhausted`. Inert, but not self-clearing.
-  switch defaultRules->Rule.byId(item.ruleId)->Option.filter(Rule.isImmediate) {
+  switch defaultRules->Rule.byId(item.ruleId)->Option.filter(Rule.isRelayed) {
   | None => None
   | Some(rule) =>
     let payload = item->Reventless.Util_Sury.toJson(NotificationIntake.todoItemSchema)
@@ -157,6 +164,7 @@ let process = (id, item: NotificationIntake.todoItem) =>
           // This relay IS the compiled table, so every request it makes is the
           // default one — the arm that yields when somebody else claims the source.
           origin: Default,
+          holdSeconds: ?Rule.holdSeconds(rule),
         }),
       ))
     }

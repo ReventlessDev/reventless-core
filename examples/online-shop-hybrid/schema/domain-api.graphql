@@ -1390,10 +1390,13 @@ enum Ordering_NotificationDeliveryOrderField {
 
 enum Ordering_NotificationDeliveryOutcome {
   Delivered
+  Dropped
   Failed
+  Joined
   Requested
   Suppressed
   Undeliverable
+  Waiting
 }
 
 type Ordering_NotificationDeliveryRef {

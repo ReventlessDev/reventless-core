@@ -45,8 +45,12 @@ type content = {locale: string, subject: string, body: string}
 @schema
 type source = {log: string, eventType: string}
 
-/** How a rule's occurrences reach the recipient: one message each, or gathered
-    into one message per window.
+/** How a rule's occurrences reach the recipient: one message each, one message
+    each after a wait, or gathered into one message per window.
+
+    `Held` is for something the recipient may see in the app by themselves. Its
+    message waits `seconds`, is dropped if they look at the subject in that time,
+    and stands for every other held one about the same subject.
 
     Routing is a field on the rule and not a negotiation between producers. A
     digest is scheduler-driven and therefore its own component, but *which*
@@ -59,6 +63,7 @@ type source = {log: string, eventType: string}
 @schema
 type delivery =
   | Immediate
+  | Held({seconds: int})
   | Digest({windowSeconds: int})
 
 @schema
@@ -93,10 +98,21 @@ let reference = (rule: t, ~subject: string) => referenceFor(~ruleId=rule.id, ~su
 
 let byId = (rules: array<t>, id: string) => rules->Array.find(rule => rule.id == id)
 
-/** Whether the per-event relay is the one that delivers this rule. A digest's
-    occurrences are gathered by its own component, so the relay passes over them
-    rather than sending one message each. */
-let isImmediate = (rule: t) => rule.delivery == Immediate
+/** Whether the per-event relay is the one that asks for this rule's messages. A
+    digest's occurrences are gathered by its own component, so the relay passes
+    over them rather than sending one message each. */
+let isRelayed = (rule: t) =>
+  switch rule.delivery {
+  | Immediate | Held(_) => true
+  | Digest(_) => false
+  }
+
+/** How long a request under this rule waits, for the request to carry. */
+let holdSeconds = (rule: t) =>
+  switch rule.delivery {
+  | Held({seconds}) => Some(seconds)
+  | Immediate | Digest(_) => None
+  }
 
 /** Every rule answering to one occurrence. Two rules on one event type are two
     notifications, which is what makes adding one a table change and not a code
@@ -203,9 +219,15 @@ What a compiled table's own test asserts, so `compose`'s fallbacks and
 digests. It defaults to `false` because most do not, and there a `Digest` rule is
 a rule whose occurrences the per-event relay passes over and nobody else picks
 up — silence, which is the failure this competency is careful about everywhere
-else.
+else. `~heldReleased` says the same of a component that releases held requests:
+without one, a `Held` rule's messages wait for good.
 */
-let validate = (rules: array<t>, ~digestRouted: bool=false, ~sample: JSON.t): array<string> =>
+let validate = (
+  rules: array<t>,
+  ~digestRouted: bool=false,
+  ~heldReleased: bool=false,
+  ~sample: JSON.t,
+): array<string> =>
   rules->Array.flatMap(rule => {
     let problems = []
     let note = message => problems->Array.push(`${rule.id}: ${message}`)
@@ -232,6 +254,16 @@ let validate = (rules: array<t>, ~digestRouted: bool=false, ~sample: JSON.t): ar
     }
     switch rule.delivery {
     | Immediate => ()
+    | Held({seconds}) =>
+      if !heldReleased {
+        note("held back, and nothing in this deployment releases it")
+      }
+      if seconds <= 0 {
+        note(`a wait of ${seconds->Int.toString}s holds nothing back`)
+      }
+      if rule.subjectType == "" {
+        note("held back, and names no subjectType to be seen by")
+      }
     | Digest({windowSeconds}) =>
       if !digestRouted {
         note("delivered as a digest, and nothing in this deployment gathers one")

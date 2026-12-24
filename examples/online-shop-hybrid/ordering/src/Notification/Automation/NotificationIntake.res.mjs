@@ -21,7 +21,8 @@ let commandSchema = Sury.$schema(s => ({
   subject: s.m(Sury.string),
   body: s.m(Sury.string),
   sourceId: s.m(DcbTag$Reventless.string),
-  origin: s.m(NotificationPreferences$OrderingPlugin.originSchema)
+  origin: s.m(NotificationPreferences$OrderingPlugin.originSchema),
+  holdSeconds: s.m(Sury.$option(Sury.int32))
 }));
 
 function authorizationOf(param) {

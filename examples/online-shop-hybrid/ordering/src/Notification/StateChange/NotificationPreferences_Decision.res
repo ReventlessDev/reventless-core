@@ -88,6 +88,18 @@ let evolve = (state, event: consumedEvent) =>
     state->Rules.evolve(AddressFailed({channel: Push, address}))
   // An erased recipient has no device either.
   | DeviceAnnounced(_) | DeviceWithdrawn(_) | DeviceFailed(_) => state
+  | NotificationHeld({category, reference, subjectType, subjectRef, holdSeconds}) =>
+    state->Rules.evolve(
+      Held({
+        category: categoryKey(category),
+        reference,
+        subjectType,
+        subject: subjectRef,
+        seconds: holdSeconds,
+      }),
+    )
+  | NotificationDropped({reference}) => state->Rules.evolve(Dropped({reference: reference}))
+  | NotificationCameDue({reference}) => state->Rules.evolve(CameDue({reference: reference}))
   // Read across partitions from `NotificationSourceClaims` — see the source field
   // on `RequestNotification`.
   | NotificationSourceClaimed({sourceId, by}) =>
@@ -118,6 +130,34 @@ let named = (state, recipientId, fact: Rules.fact) => {
   | Deferred({reference, source}) =>
     Some(NotificationDeferred({recipientId, reference, sourceKey: source}))
   | Read({reference}) => Some(NotificationRead({recipientId, reference}))
+  | Held({category, reference, subjectType, subject, seconds}) =>
+    Some(
+      NotificationHeld({
+        recipientId,
+        category: categoryOf(category),
+        reference,
+        subjectType,
+        subjectRef: subject,
+        subject: "",
+        body: Value(""),
+        origin: Default,
+        holdSeconds: seconds,
+      }),
+    )
+  | Joined({category, reference, joinedTo}) =>
+    Some(
+      NotificationJoined({
+        recipientId,
+        category: categoryOf(category),
+        reference,
+        joinedTo,
+        subjectType: "",
+        subjectRef: "",
+        origin: Default,
+      }),
+    )
+  | Dropped({reference}) => Some(NotificationDropped({recipientId, reference}))
+  | CameDue({reference}) => Some(NotificationCameDue({recipientId, reference}))
   | Announced({address}) => Some(RecipientAnnounced({recipientId, email: Value(address)}))
   | Subscribed({category, channel}) =>
     Some(
@@ -185,6 +225,35 @@ let through = (state, recipientId, op) =>
   | Error(Rules.RecipientUnknown) => Error(RecipientUnknown)
   }
 
+// The words and the subject belong to the requester, and the trait's facts carry
+// neither, because a trait has no business holding a sentence and refuses to know
+// what an occurrence is. So the facts are named as usual and both are put back.
+//
+// Every outcome gets the subject, not just the sent one: what a suppressed or
+// undeliverable notification was about is exactly what makes those rows worth
+// reading.
+let worded = (events, ~subjectType, ~subjectRef, ~subject, ~body, ~origin) =>
+  events->Array.map(event =>
+    switch event {
+    | NotificationRequested(fields) =>
+      NotificationRequested({
+        ...fields,
+        subjectType,
+        subjectRef,
+        subject,
+        body: Reventless.Pii.Value(body),
+        origin,
+      })
+    | NotificationHeld(fields) => NotificationHeld({...fields, subject, body: Value(body), origin})
+    | NotificationJoined(fields) => NotificationJoined({...fields, subjectType, subjectRef, origin})
+    | NotificationSuppressed(fields) =>
+      NotificationSuppressed({...fields, subjectType, subjectRef, origin})
+    | NotificationUndeliverable(fields) =>
+      NotificationUndeliverable({...fields, subjectType, subjectRef, origin})
+    | other => other
+    }
+  )
+
 let decide = (state, command) =>
   switch command {
   | AnnounceRecipient({recipientId, email}) =>
@@ -219,14 +288,6 @@ let decide = (state, command) =>
   | MarkNotificationRead({recipientId, reference}) =>
     through(state, recipientId, MarkRead({reference: reference}))
 
-  // The one arm the mapping cannot be pure about: the words and the subject
-  // belong to the requester, and the trait's facts carry neither, because a trait
-  // has no business holding a sentence and refuses to know what an occurrence is.
-  // So the facts are named as usual and both are put back on the way out.
-  //
-  // All three outcomes get the subject, not just the sent one: what a suppressed
-  // or undeliverable notification was about is exactly what makes those rows
-  // worth reading.
   | RequestNotification({
       recipientId,
       category,
@@ -237,6 +298,7 @@ let decide = (state, command) =>
       body,
       sourceId,
       origin,
+      ?holdSeconds,
     }) =>
     through(
       state,
@@ -251,26 +313,29 @@ let decide = (state, command) =>
         | Default => Default
         | Configured(_) => Configured
         },
-      }),
-    )->Result.map(events =>
-      events->Array.map(event =>
-        switch event {
-        | NotificationRequested(fields) =>
-          NotificationRequested({
-            ...fields,
+        hold: ?(
+          holdSeconds->Option.map((seconds): Rules.hold => {
+            seconds,
             subjectType,
-            subjectRef,
-            subject,
-            body: Value(body),
-            origin,
+            subject: subjectRef,
           })
-        | NotificationSuppressed(fields) =>
-          NotificationSuppressed({...fields, subjectType, subjectRef, origin})
-        | NotificationUndeliverable(fields) =>
-          NotificationUndeliverable({...fields, subjectType, subjectRef, origin})
-        | other => other
-        }
-      )
+        ),
+      }),
+    )->Result.map(worded(_, ~subjectType, ~subjectRef, ~subject, ~body, ~origin))
+
+  | MarkSubjectSeen({recipientId, subjectType, subjectRef}) =>
+    through(state, recipientId, Seen({subjectType, subject: subjectRef}))
+  | ReleaseHeldNotification({
+      recipientId,
+      reference,
+      subjectType,
+      subjectRef,
+      subject,
+      body,
+      origin,
+    }) =>
+    through(state, recipientId, Due({reference: reference}))->Result.map(
+      worded(_, ~subjectType, ~subjectRef, ~subject, ~body, ~origin),
     )
 
   // Not the trait's: when a digest comes is this shop's offer, and the trait holds

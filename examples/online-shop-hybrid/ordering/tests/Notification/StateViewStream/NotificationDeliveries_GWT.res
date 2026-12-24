@@ -211,4 +211,103 @@ describe("NotificationDeliveries StateViewSliceStream", () => {
       ]),
     )
   })
+
+  let heldBack = NotificationHeld({
+    recipientId: customerRef,
+    category: NotificationPreferences.OrderConfirmation,
+    reference: confirm,
+    subjectType: orderSubject,
+    subjectRef: orderRef,
+    origin: NotificationPreferences.Default,
+  })
+
+  test("a notification that waits is open, and settles when the order is seen first", () =>
+    givenEvents([heldBack])
+    ->whenEvents([NotificationDropped({recipientId: customerRef, reference: confirm})])
+    ->thenAllStates(
+      Dict.fromArray([
+        (
+          confirm,
+          [
+            {
+              ...row(
+                NotificationPreferences.OrderConfirmation,
+                confirm,
+                Dropped,
+                "the recipient saw it before it was sent",
+                Some("1970-01-01T00:00:00Z"),
+              ),
+              channel: "",
+            },
+          ],
+        ),
+      ]),
+    )
+  )
+
+  // The message it became has a row of its own; two would say it was sent twice.
+  test("one that comes due leaves the row to the message it became", () =>
+    givenEvents([heldBack])
+    ->whenEvents([
+      NotificationCameDue({recipientId: customerRef, reference: confirm}),
+      NotificationRequested({
+        recipientId: customerRef,
+        category: NotificationPreferences.OrderConfirmation,
+        reference: confirm,
+        deliveryRef: "confirm:o1:Email",
+        channel: NotificationPreferences.Email,
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        origin: NotificationPreferences.Default,
+      }),
+    ])
+    ->thenAllStates(
+      Dict.fromArray([
+        (confirm, []),
+        (
+          "confirm:o1:Email",
+          [
+            {
+              ...row(NotificationPreferences.OrderConfirmation, confirm, Requested, "", None),
+              channel: "Email",
+            },
+          ],
+        ),
+      ]),
+    )
+  )
+
+  test("one that joined another names the one that waits", () =>
+    givenEvents([])
+    ->whenEvents([
+      NotificationJoined({
+        recipientId: customerRef,
+        category: NotificationPreferences.ShippingUpdate,
+        reference: "ship:o1",
+        joinedTo: confirm,
+        subjectType: orderSubject,
+        subjectRef: orderRef,
+        origin: NotificationPreferences.Default,
+      }),
+    ])
+    ->thenAllStates(
+      Dict.fromArray([
+        (
+          "ship:o1",
+          [
+            {
+              ...row(
+                NotificationPreferences.ShippingUpdate,
+                "ship:o1",
+                Joined,
+                confirm,
+                Some("1970-01-01T00:00:00Z"),
+              ),
+              channel: "",
+            },
+          ],
+        ),
+      ]),
+    )
+  )
 })

@@ -304,6 +304,11 @@ becomes an addressed message. Delivery is the platform's: the send slice reaches
 - **Push reaches every device a person has.** An email address replaces the one on
   file; a push address is added beside the others, and a request is one message per
   device. A device whose service refuses it for good is taken off.
+- **A notice can wait, and is dropped when it was seen.** A rule delivered as
+  `Held({seconds})` sends nothing until its time is up. If the host says the recipient has
+  seen the thing before then, nothing is sent. Another held notice about the same thing
+  joins the one that waits. The component that releases a held notice is not built yet, so
+  the rule table's check refuses such a rule until your app has one.
 - **Re-announcing an address already on file appends nothing** — safe because the
   relay's row completes on the publish rather than on an event coming back.
 
@@ -312,7 +317,8 @@ to something the host had — two `StateChangeSlice`s, an `OutboundTranslationSl
 the send, and the view of kept notices, none of which existed before. So the emitter writes nine
 files whole and the host's part shrinks to two **relays**: one saying which of its
 events announce a contact, one saying which occurrence earns a notification and
-what it says. Those are printed, not written — what a host's events mean is the one
+what it says. A host with a held rule writes a third, saying when somebody has seen the
+thing. Those are printed, not written — what a host's events mean is the one
 thing a trait cannot be told in names. It writes nothing back into the host at all.
 
 ## How the online-shop example uses them

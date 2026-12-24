@@ -69,6 +69,18 @@ type origin =
   | Default
   | Configured
 
+/** How long a request waits, and what it is about: what a later request joins it
+    by, and what the recipient is said to have seen. */
+type hold = {seconds: int, subjectType: string, subject: string}
+
+/** A request that is waiting. */
+type waiting = {
+  category: category,
+  reference: string,
+  subjectType: string,
+  subject: string,
+}
+
 /** Refolded per decision, never stored — the host's slice state is. */
 type t = {
   /** One address per channel, several on one that `allowsSeveral`: an email is one
@@ -80,9 +92,12 @@ type t = {
       every host with one producer, which is what makes the deferral below inert
       until something actually claims a source. */
   claims: array<(source, string)>,
+  /** Requests waiting for their time. Each leaves when it comes due or is dropped,
+      so this holds what is open now and not everything that ever waited. */
+  waiting: array<waiting>,
 }
 
-let empty = {contacts: [], choices: [], claims: []}
+let empty = {contacts: [], choices: [], claims: [], waiting: []}
 
 let claimedBy = (t, source) =>
   t.claims->Array.find(((s, _)) => s == source)->Option.map(((_, by)) => by)
@@ -106,8 +121,17 @@ type op =
         that asked can tell its work is finished. Opaque here on purpose.
 
         `source` says which stream it came from and `origin` says who is asking;
-        together they are the whole of the handover — see `decide`. */
-  | Request({category: category, reference: string, source: source, origin: origin})
+        together they are the whole of the handover — see `decide`.
+
+        `hold` makes it wait, so it can be dropped if the recipient sees what it
+        is about first. Without one it goes out at once. */
+  | Request({category: category, reference: string, source: source, origin: origin, hold?: hold})
+  /** The recipient has looked at something. Relayed by the host, never a client's
+        command: a caller who could say it for somebody else would silence their
+        mail. */
+  | Seen({subjectType: string, subject: string})
+  /** The time of a waiting request is up. */
+  | Due({reference: string})
   /** A second producer takes over one source. Relayed like `Announce`: a
         client that could claim a source would be silencing somebody else's mail. */
   | Claim({source: source, by: string})
@@ -158,6 +182,22 @@ type fact =
   | Claimed({source: source, by: string})
   | Released({source: source})
   | Read({reference: string})
+  /** Waiting: nothing is sent until it comes due, and nothing at all if the
+        recipient sees the subject first. */
+  | Held({
+      category: category,
+      reference: string,
+      subjectType: string,
+      subject: string,
+      seconds: int,
+    })
+  /** Not sent because `joinedTo`, about the same subject, is already waiting. */
+  | Joined({category: category, reference: string, joinedTo: string})
+  /** Not sent because the recipient saw the subject while it waited. */
+  | Dropped({reference: string})
+  /** The wait is over. What the request then became follows it, as for a request
+        that came in at that moment. */
+  | CameDue({reference: string})
 
 /** Everywhere a channel reaches this recipient, empty when it cannot. `Inbox`
     always can, at the empty address. */
@@ -208,6 +248,18 @@ let withChoice = (t, category, channel, isEnabled) => {
   ),
 }
 
+let withoutWaiting = (t, reference) => {
+  ...t,
+  waiting: t.waiting->Array.filter(w => w.reference != reference),
+}
+
+/** The waiting request about this subject. An empty subject is about nothing in
+    particular, so no two are about the same one. */
+let waitingFor = (t, ~subjectType, ~subject) =>
+  subject == ""
+    ? None
+    : t.waiting->Array.find(w => w.subjectType == subjectType && w.subject == subject)
+
 let evolve = (t, fact) =>
   switch fact {
   | Announced({channel, address}) => {
@@ -230,6 +282,15 @@ let evolve = (t, fact) =>
       claims: Array.concat(t.claims->Array.filter(((s, _)) => s != source), [(source, by)]),
     }
   | Released({source}) => {...t, claims: t.claims->Array.filter(((s, _)) => s != source)}
+  | Held({category, reference, subjectType, subject}) => {
+      ...t,
+      waiting: withoutWaiting(t, reference).waiting->Array.concat([
+        {category, reference, subjectType, subject},
+      ]),
+    }
+  | Dropped({reference})
+  | CameDue({reference}) =>
+    withoutWaiting(t, reference)
   // Neither the outcome of a request nor a delivery report changes who somebody
   // is or what they want, so the fold ignores them. What a host must NOT do is
   // read them back as consumed events to make this state bigger — the directory
@@ -238,6 +299,7 @@ let evolve = (t, fact) =>
   | Suppressed(_)
   | Undeliverable(_)
   | Deferred(_)
+  | Joined(_)
   | Read(_) => t
   }
 
@@ -247,13 +309,37 @@ type refusal = RecipientUnknown
 /** Nobody has announced them, and this channel needs somebody to have. */
 let unknownOn = (t, channel) => needsAddress(channel) && t.contacts->Array.length == 0
 
+/** What a request comes to at this moment: a message per address the recipient
+    wants it at, or the reason there is none. */
+let outcomeOf = (t, ~posture, ~category, ~reference): array<fact> => {
+  let wanted = channels->Array.filter(channel => enabled(t, ~posture, category, channel))
+  let addressed = wanted->Array.flatMap(channel =>
+    addressesFor(t, channel)->Array.mapWithIndex((address, index) => Requested({
+      category,
+      reference,
+      deliveryRef: deliveryRef(~reference, ~channel, ~position=index + 1),
+      channel,
+      address,
+    }))
+  )
+  switch addressed {
+  | [] =>
+    // Wanted-but-unreachable and not-wanted are the two ways to send nothing,
+    // and telling them apart is the whole reason `Undeliverable` exists.
+    wanted->Array.length == 0
+      ? [Suppressed({category, reference})]
+      : [Undeliverable({category, reference})]
+  | facts => facts
+  }
+}
+
 /** The whole competency, in one function.
 
     `array<fact>` rather than `option<fact>`: a request can go out on more than
     one channel, and each is its own message. An empty array is the no-op a
-    retried subscribe produces; a request never returns one, because the relay
-    upstream is waiting for an outcome and a silent path is a row that retries
-    until it is abandoned.
+    retried subscribe produces; a request returns one only while its own reference
+    is already waiting, since the relay upstream has had its outcome by then. Any
+    other silent path is a row that retries until it is abandoned.
 
     The one refusal is a client managing preferences for somebody the directory
     has never heard of — a person is at the other end of that one and can be
@@ -313,24 +399,45 @@ let decide = (t, op, ~posture: (category, channel) => bool): result<array<fact>,
   | Request({source, origin: Default, reference}) if claimedBy(t, source) != None =>
     Ok([Deferred({reference, source})])
 
-  | Request({category, reference}) =>
-    let wanted = channels->Array.filter(channel => enabled(t, ~posture, category, channel))
-    let addressed = wanted->Array.flatMap(channel =>
-      addressesFor(t, channel)->Array.mapWithIndex((address, index) => Requested({
-        category,
-        reference,
-        deliveryRef: deliveryRef(~reference, ~channel, ~position=index + 1),
-        channel,
-        address,
-      }))
+  // Only a request that would be sent waits: there is nothing to hold back from
+  // somebody who does not want it or cannot be reached.
+  | Request({category, reference, ?hold}) =>
+    let facts = outcomeOf(t, ~posture, ~category, ~reference)
+    let sends = facts->Array.some(fact =>
+      switch fact {
+      | Requested(_) => true
+      | _ => false
+      }
     )
-    switch addressed {
-    | [] =>
-      // Wanted-but-unreachable and not-wanted are the two ways to send nothing,
-      // and telling them apart is the whole reason `Undeliverable` exists.
-      wanted->Array.length == 0
-        ? Ok([Suppressed({category, reference})])
-        : Ok([Undeliverable({category, reference})])
-    | facts => Ok(facts)
+    switch hold {
+    | Some({seconds, subjectType, subject}) if sends && seconds > 0 =>
+      if t.waiting->Array.some(w => w.reference == reference) {
+        Ok([])
+      } else {
+        switch waitingFor(t, ~subjectType, ~subject) {
+        | Some(first) => Ok([Joined({category, reference, joinedTo: first.reference})])
+        | None => Ok([Held({category, reference, subjectType, subject, seconds})])
+        }
+      }
+    | _ => Ok(facts)
+    }
+
+  | Seen({subjectType, subject}) =>
+    switch waitingFor(t, ~subjectType, ~subject) {
+    | Some({reference}) => Ok([Dropped({reference: reference})])
+    | None => Ok([])
+    }
+
+  // Decided by what the recipient wants and where they are reached now. The claims
+  // are not asked again: whoever took the source over since never saw this one.
+  | Due({reference}) =>
+    switch t.waiting->Array.find(w => w.reference == reference) {
+    | Some({category}) =>
+      Ok(
+        [CameDue({reference: reference})]->Array.concat(
+          outcomeOf(t, ~posture, ~category, ~reference),
+        ),
+      )
+    | None => Ok([])
     }
   }

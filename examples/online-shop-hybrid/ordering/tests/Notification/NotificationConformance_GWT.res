@@ -1,7 +1,7 @@
 // The notification trait's own suite, run against this host's graft.
 //
 // Everything here is the trait's: the directory, the fallback to this shop's
-// posture, and the three different facts that mean "nothing was sent". None of it
+// posture, and the different facts that mean "nothing was sent". None of it
 // is restated in `NotificationPreferences_GWT.res`, which keeps only what the
 // trait has no opinion on.
 
@@ -207,6 +207,71 @@ module Binding = {
       deliveryRef,
       reason: "gone",
     }),
+  })
+
+  let waiting: option<
+    TraitNotification.Notification.waiting<category, Spec.command, Spec.consumedEvent, Spec.event>,
+  > = Some({
+    subject: "o1",
+    otherSubject: "o1-other",
+    hold: (category, reference, ~subject, ~seconds) => RequestNotification({
+      recipientId,
+      category,
+      reference,
+      subjectType: "Order",
+      subjectRef: subject,
+      subject: "subject",
+      body: "body",
+      sourceId: defaultSource,
+      origin: Default,
+      holdSeconds: seconds,
+    }),
+    seen: subject => MarkSubjectSeen({
+      recipientId,
+      subjectType: "Order",
+      subjectRef: subject,
+    }),
+    due: reference => ReleaseHeldNotification({
+      recipientId,
+      reference,
+      subjectType: "Order",
+      subjectRef: "o1",
+      subject: "subject",
+      body: "body",
+      origin: Default,
+    }),
+    consumedHeld: (category, reference, ~subject) => NotificationHeld({
+      recipientId,
+      category,
+      reference,
+      subjectType: "Order",
+      subjectRef: subject,
+      holdSeconds: 600,
+    }),
+    consumedDropped: reference => NotificationDropped({recipientId, reference}),
+    consumedCameDue: reference => NotificationCameDue({recipientId, reference}),
+    held: (category, reference, ~subject, ~seconds) => NotificationHeld({
+      recipientId,
+      category,
+      reference,
+      subjectType: "Order",
+      subjectRef: subject,
+      subject: "subject",
+      body: Value("body"),
+      origin: Default,
+      holdSeconds: seconds,
+    }),
+    joined: (category, reference, ~joinedTo) => NotificationJoined({
+      recipientId,
+      category,
+      reference,
+      joinedTo,
+      subjectType: "Order",
+      subjectRef: "o1",
+      origin: Default,
+    }),
+    dropped: reference => NotificationDropped({recipientId, reference}),
+    cameDue: reference => NotificationCameDue({recipientId, reference}),
   })
 }
 

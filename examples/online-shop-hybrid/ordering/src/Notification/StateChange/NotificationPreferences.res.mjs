@@ -69,6 +69,25 @@ let consumedEventSchema = Sury.union([
     device: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string))
   })),
   Sury.$schema(s => ({
+    TAG: "NotificationHeld",
+    recipientId: s.m(DcbTag$Reventless.string),
+    category: s.m(categorySchema),
+    reference: s.m(Sury.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string),
+    holdSeconds: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationDropped",
+    recipientId: s.m(DcbTag$Reventless.string),
+    reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationCameDue",
+    recipientId: s.m(DcbTag$Reventless.string),
+    reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
     TAG: "NotificationSourceClaimed",
     sourceId: s.m(DcbTag$Reventless.string),
     by: s.m(Sury.string)
@@ -133,6 +152,23 @@ let commandSchema = Sury.union([
     subject: s.m(Sury.string),
     body: s.m(Pii$Reventless.mark("recipientId", undefined, Sury.string)),
     sourceId: s.m(DcbTag$Reventless.string),
+    origin: s.m(originSchema),
+    holdSeconds: s.m(Sury.$option(Sury.int32))
+  })),
+  Sury.$schema(s => ({
+    TAG: "MarkSubjectSeen",
+    recipientId: s.m(DcbTag$Reventless.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "ReleaseHeldNotification",
+    recipientId: s.m(DcbTag$Reventless.string),
+    reference: s.m(Sury.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string),
+    subject: s.m(Sury.string),
+    body: s.m(Pii$Reventless.mark("recipientId", undefined, Sury.string)),
     origin: s.m(originSchema)
   })),
   Sury.$schema(s => ({
@@ -241,6 +277,38 @@ let eventSchema = Sury.union([
     sourceKey: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
+    TAG: "NotificationHeld",
+    recipientId: s.m(DcbTag$Reventless.string),
+    category: s.m(categorySchema),
+    reference: s.m(Sury.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string),
+    subject: s.m(Sury.string),
+    body: s.m(Pii$Reventless.marked("recipientId", undefined, Sury.string)),
+    origin: s.m(originSchema),
+    holdSeconds: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationJoined",
+    recipientId: s.m(DcbTag$Reventless.string),
+    category: s.m(categorySchema),
+    reference: s.m(Sury.string),
+    joinedTo: s.m(Sury.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string),
+    origin: s.m(originSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationDropped",
+    recipientId: s.m(DcbTag$Reventless.string),
+    reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationCameDue",
+    recipientId: s.m(DcbTag$Reventless.string),
+    reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
     TAG: "NotificationRead",
     recipientId: s.m(DcbTag$Reventless.string),
     reference: s.m(Sury.string)
@@ -266,6 +334,8 @@ let traits = [Notification$TraitNotification.declaration];
 let commandSchema$1 = Api$ReventlessInfra.markNoApiVariants(commandSchema, [
   "AnnounceRecipient",
   "RequestNotification",
+  "MarkSubjectSeen",
+  "ReleaseHeldNotification",
   "RecordDelivery",
   "RecordDeliveryFailure"
 ]);

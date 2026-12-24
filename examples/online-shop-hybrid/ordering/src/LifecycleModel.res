@@ -78,6 +78,20 @@ let model: array<Reventless.Plugin.derivedEdge> = [
     targets: [],
   },
   {
+    component: "NotificationPreferences",
+    command: "AnnounceDevice",
+    level: Reventless.Plugin.Collection,
+    allowedStates: [],
+    targets: [],
+  },
+  {
+    component: "NotificationPreferences",
+    command: "WithdrawDevice",
+    level: Reventless.Plugin.Collection,
+    allowedStates: [],
+    targets: [],
+  },
+  {
     component: "NotificationSourceClaims",
     command: "ClaimNotificationSource",
     level: Reventless.Plugin.Collection,

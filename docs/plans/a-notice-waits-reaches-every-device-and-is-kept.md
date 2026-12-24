@@ -1,7 +1,9 @@
 # Plan: a notice waits, reaches every device, and is kept
 
 > **Status:** In progress. [NWS1](#nws1-the-kept-list) and [NWS2](#nws2-several-devices) built
-> 2026-12-23, not yet released; [NWS3 to NWS5](#5-steps) not started.
+> 2026-12-23, [NWS3](#nws3-the-wait) built 2026-12-24, none of them released yet;
+> [NWS4](#nws4-what-releases-a-held-notice) and [NWS5](#nws5-the-guide-and-an-example) not
+> started.
 >
 > **Questions and short answers:**
 >
@@ -150,6 +152,26 @@ one after the other fails.
 `Held({seconds})` on the rule; the facts `Held`, `Joined`, `Dropped`; the op `Seen` and its relay,
 printed by the emitter like the two relays today; `validate` refuses a held rule in a deployment
 with nothing that releases it, as it does for a digest.
+
+**Built 2026-12-24.** What the build settled:
+
+- **Coming due is a fact of its own**, `CameDue`, and what the request became follows it. The
+  decision keeps only what is waiting now. Without that fact it would have to read back every
+  request ever sent to know that a wait had ended.
+- **The release brings the wording back.** `ReleaseHeldNotification` carries the subject and body
+  that `NotificationHeld` recorded, so the slice folds no sentences.
+  [NWS4](#nws4-what-releases-a-held-notice)'s component sends it.
+- **Only a request that would be sent waits.** One that nobody wants, or that reaches nobody, is
+  `Suppressed` or `Undeliverable` at once. When it comes due, both are asked again.
+- **Only held requests join.** An immediate one about the same subject goes out at once beside the
+  one that waits.
+- **A joined request takes the first one's kind and wording**, so the channels chosen for that kind
+  ([NWQ2](#4-decisions)).
+- **The whole notice waits, its `Inbox` copy too**, and one that was seen first is not kept.
+- **The seen relay is not an automation.** Seeing something nothing waits for publishes no event,
+  and an automation's row would wait for one. Its key needs a value that differs for each look.
+- **The shop's delivery view** has a row that is `Waiting`, `Joined` or `Dropped`. The shop holds
+  nothing back itself, since nothing there says an order was looked at.
 
 ### NWS4: what releases a held notice
 

@@ -69,6 +69,26 @@ type devices<'command, 'consumedEvent, 'event> = {
   deliveryFailed: (string, string) => 'event,
 }
 
+/** How a host whose requests can wait spells it, for the suite. */
+type waiting<'category, 'command, 'consumedEvent, 'event> = {
+  /** The subject every request and fact of the binding is about, and another. */
+  subject: string,
+  otherSubject: string,
+  /** A request that waits, otherwise as `request` makes it. */
+  hold: ('category, string, ~subject: string, ~seconds: int) => 'command,
+  /** The recipient has looked at a subject. */
+  seen: string => 'command,
+  /** The time of a waiting request is up. */
+  due: string => 'command,
+  consumedHeld: ('category, string, ~subject: string) => 'consumedEvent,
+  consumedDropped: string => 'consumedEvent,
+  consumedCameDue: string => 'consumedEvent,
+  held: ('category, string, ~subject: string, ~seconds: int) => 'event,
+  joined: ('category, string, ~joinedTo: string) => 'event,
+  dropped: string => 'event,
+  cameDue: string => 'event,
+}
+
 /** One host, bound.
 
     `category` is abstract: a host's kinds are its own vocabulary, and the rules
@@ -173,4 +193,7 @@ module type Binding = {
   /** `None` for a host that takes no push address; the assertions about several
       devices are skipped. */
   let devices: option<devices<Spec.command, Spec.consumedEvent, Spec.event>>
+  /** `None` for a host whose requests never wait; the assertions about waiting are
+      skipped. */
+  let waiting: option<waiting<category, Spec.command, Spec.consumedEvent, Spec.event>>
 }

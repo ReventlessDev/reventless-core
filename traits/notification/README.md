@@ -22,9 +22,9 @@ is a behavior change for every host: version it `fix:`/`feat:` accordingly.
 The first two traits add arms to something the host already had. This one **brings
 its own components**: two StateChangeSlices, an outbound send, and the view of kept
 notices, none of which the host had before. So the emitter writes more than either of
-the others — nine files whole — and the host's part shrinks to two **relays**, which are printed
+the others — nine files whole — and the host's part shrinks to its **relays**, which are printed
 rather than written because what a host's events *mean* is the one thing a trait
-cannot be told in names.
+cannot be told in names. There are two, and a third for a host that lets a notice wait.
 
 It also never writes to the host. Not one field, not one arm: the directory, the
 matrix and the delivery log are all the trait's own state, so a host can graft this
@@ -58,6 +58,13 @@ onto components that have no opinion about mail at all.
   `reference`. `Withdraw` takes an address away; a push address its service refuses for
   good is taken off as `AddressFailed`. An email is not, because it is the only one: it
   stays, and its failures can be seen.
+- **A notice can wait, and is dropped when it was seen.** A rule delivered as
+  `Held({seconds})` is recorded as `Held` and sends nothing yet. If the host says the
+  recipient has `Seen` the subject, it is `Dropped`. While it waits, another held request
+  about the same subject is `Joined` to it, whatever its kind, and sends nothing of its
+  own. When its time is up it `CameDue`, and what follows is decided then: by what the
+  recipient wants and where they are reached at that moment. Only a request that would be
+  sent waits; one nobody wants, or that reaches nobody, is recorded as that at once.
 - **Announcing an address already on file appends nothing.** The relay that feeds
   it re-announces on every contact event a host publishes, and its row completes
   on the publish rather than on an event coming back — so the no-op is safe, and
@@ -97,12 +104,18 @@ the range is named by your install as an unmet peer, before anything builds.
      --occurrenceRecipient customerId --occurrenceCategory OrderConfirmation
    ```
 
-2. **Write the two printed relays.** They arrive with their shape filled in and
+2. **Write the printed relays.** They arrive with their shape filled in and
    their meaning marked `TODO(graft)`: which of your events announce a contact,
    and what your notification actually says. The contact relay is an
    `OutboundTranslationSlice` rather than an automation on purpose — an
    automation's mapping is handed no source id, and an aggregate's event does not
    repeat the id that addressed it.
+
+   The third, the seen relay, is only for a host with a `Held` rule: which of your
+   events says somebody has looked at the thing. Its event needs a value that differs
+   for each look, a time say, because an item whose key was relayed before is not
+   relayed again. Name the subject exactly as the rule does, by its `subjectType` and
+   the id its `subjectPath` reads.
 
 3. **Fill the emitted `TODO(graft)` markers.** The posture table, and the wording.
    `Inbox` is opt-in until the posture says otherwise.
@@ -120,12 +133,12 @@ the range is named by your install as an unmet peer, before anything builds.
 ## What the suite checks, and what it does not
 
 `Notification_Conformance` asserts the directory, the posture fallback, the kept list,
-several devices and the three ways to send nothing. It says nothing about your wording, your
+several devices, the wait and the ways to send nothing. It says nothing about your wording, your
 authorization, or what your views render — those are yours, and a rule the suite
 covers must not also live in your own tests.
 
 A host that takes no push address binds `devices` as `None`, and the assertions about
-devices are skipped.
+devices are skipped. One whose requests never wait binds `waiting` as `None`, likewise.
 
 Two `Binding` members exist for the suite's sake and are worth reading before you
 fill them: `transactional` and `optional` must be kinds whose posture actually
@@ -135,6 +148,17 @@ skipped — which is the honest outcome, not a gap.
 
 ## Limits worth knowing
 
+- **Nothing releases a held request yet.** The decision to release is here
+  (`ReleaseHeldNotification`), and the component that asks for it at the right time is
+  not, so `Notification_Rule.validate` refuses a `Held` rule unless you pass
+  `~heldReleased=true`.
+- **Joined notices go out as the first one.** Its wording and its kind are used, and so
+  the channels chosen for that kind. A joined request of a kind wanted on more channels
+  does not add them.
+- **The whole notice waits, its `Inbox` copy too.** A kept notice appears when the
+  others are sent, and one that was seen first is not kept.
+- **Seen before it was held does not count.** A recipient who is looking at the subject
+  as the request comes in is told after the wait, unless the host says seen again.
 - **A push message needs a push transport.** The directory, the fan-out and the send
   slice carry push, and a platform that provisions no push service answers
   `UnsupportedChannel`: the delivery is recorded as failed and the device stays.

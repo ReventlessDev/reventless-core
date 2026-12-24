@@ -26,10 +26,13 @@ let empty_choices = [];
 
 let empty_claims = [];
 
+let empty_waiting = [];
+
 let empty = {
   contacts: empty_contacts,
   choices: empty_choices,
-  claims: empty_claims
+  claims: empty_claims,
+  waiting: empty_waiting
 };
 
 function claimedBy(t, source) {
@@ -91,7 +94,8 @@ function without(t, channel, address) {
   return {
     contacts: t.contacts.filter(param => param[0] !== channel || param[1] !== address),
     choices: t.choices,
-    claims: t.claims
+    claims: t.claims,
+    waiting: t.waiting
   };
 }
 
@@ -118,8 +122,32 @@ function withChoice(t, category, channel, isEnabled) {
         channel,
         isEnabled
       ]]),
-    claims: t.claims
+    claims: t.claims,
+    waiting: t.waiting
   };
+}
+
+function withoutWaiting(t, reference) {
+  return {
+    contacts: t.contacts,
+    choices: t.choices,
+    claims: t.claims,
+    waiting: t.waiting.filter(w => w.reference !== reference)
+  };
+}
+
+function waitingFor(t, subjectType, subject) {
+  if (subject === "") {
+    return;
+  } else {
+    return t.waiting.find(w => {
+      if (w.subjectType === subjectType) {
+        return w.subject === subject;
+      } else {
+        return false;
+      }
+    });
+  }
 }
 
 function evolve(t, fact) {
@@ -133,7 +161,8 @@ function evolve(t, fact) {
             address
           ]]),
         choices: t.choices,
-        claims: t.claims
+        claims: t.claims,
+        waiting: t.waiting
       };
     case "Withdrawn" :
     case "AddressFailed" :
@@ -150,15 +179,33 @@ function evolve(t, fact) {
         claims: t.claims.filter(param => param[0] !== source).concat([[
             source,
             fact.by
-          ]])
+          ]]),
+        waiting: t.waiting
       };
     case "Released" :
       let source$1 = fact.source;
       return {
         contacts: t.contacts,
         choices: t.choices,
-        claims: t.claims.filter(param => param[0] !== source$1)
+        claims: t.claims.filter(param => param[0] !== source$1),
+        waiting: t.waiting
       };
+    case "Held" :
+      let reference = fact.reference;
+      return {
+        contacts: t.contacts,
+        choices: t.choices,
+        claims: t.claims,
+        waiting: withoutWaiting(t, reference).waiting.concat([{
+            category: fact.category,
+            reference: reference,
+            subjectType: fact.subjectType,
+            subject: fact.subject
+          }])
+      };
+    case "Dropped" :
+    case "CameDue" :
+      return withoutWaiting(t, fact.reference);
     default:
       return t;
   }
@@ -169,6 +216,33 @@ function unknownOn(t, channel) {
     return t.contacts.length === 0;
   } else {
     return false;
+  }
+}
+
+function outcomeOf(t, posture, category, reference) {
+  let wanted = channels.filter(channel => enabled(t, posture, category, channel));
+  let addressed = wanted.flatMap(channel => addressesFor(t, channel).map((address, index) => ({
+    TAG: "Requested",
+    category: category,
+    reference: reference,
+    deliveryRef: deliveryRef(reference, channel, index + 1 | 0),
+    channel: channel,
+    address: address
+  })));
+  if (addressed.length !== 0) {
+    return addressed;
+  } else if (wanted.length === 0) {
+    return [{
+        TAG: "Suppressed",
+        category: category,
+        reference: reference
+      }];
+  } else {
+    return [{
+        TAG: "Undeliverable",
+        category: category,
+        reference: reference
+      }];
   }
 }
 
@@ -288,37 +362,86 @@ function decide(t, op, posture) {
             }]
         };
       }
-      let wanted = channels.filter(channel => enabled(t, posture, category$2, channel));
-      let addressed = wanted.flatMap(channel => addressesFor(t, channel).map((address, index) => ({
-        TAG: "Requested",
-        category: category$2,
-        reference: reference,
-        deliveryRef: deliveryRef(reference, channel, index + 1 | 0),
-        channel: channel,
-        address: address
-      })));
-      if (addressed.length !== 0) {
+      let hold = op.hold;
+      let facts = outcomeOf(t, posture, category$2, reference);
+      let sends = facts.some(fact => fact.TAG === "Requested");
+      if (hold === undefined) {
         return {
           TAG: "Ok",
-          _0: addressed
+          _0: facts
         };
-      } else if (wanted.length === 0) {
+      }
+      let seconds = hold.seconds;
+      if (!(sends && seconds > 0)) {
+        return {
+          TAG: "Ok",
+          _0: facts
+        };
+      }
+      let subject = hold.subject;
+      let subjectType = hold.subjectType;
+      if (t.waiting.some(w => w.reference === reference)) {
+        return {
+          TAG: "Ok",
+          _0: []
+        };
+      }
+      let first = waitingFor(t, subjectType, subject);
+      if (first !== undefined) {
         return {
           TAG: "Ok",
           _0: [{
-              TAG: "Suppressed",
+              TAG: "Joined",
               category: category$2,
-              reference: reference
+              reference: reference,
+              joinedTo: first.reference
             }]
         };
       } else {
         return {
           TAG: "Ok",
           _0: [{
-              TAG: "Undeliverable",
+              TAG: "Held",
               category: category$2,
-              reference: reference
+              reference: reference,
+              subjectType: subjectType,
+              subject: subject,
+              seconds: seconds
             }]
+        };
+      }
+      break;
+    case "Seen" :
+      let match = waitingFor(t, op.subjectType, op.subject);
+      if (match !== undefined) {
+        return {
+          TAG: "Ok",
+          _0: [{
+              TAG: "Dropped",
+              reference: match.reference
+            }]
+        };
+      } else {
+        return {
+          TAG: "Ok",
+          _0: []
+        };
+      }
+    case "Due" :
+      let reference$1 = op.reference;
+      let match$1 = t.waiting.find(w => w.reference === reference$1);
+      if (match$1 !== undefined) {
+        return {
+          TAG: "Ok",
+          _0: [{
+              TAG: "CameDue",
+              reference: reference$1
+            }].concat(outcomeOf(t, posture, match$1.category, reference$1))
+        };
+      } else {
+        return {
+          TAG: "Ok",
+          _0: []
         };
       }
     case "Claim" :
@@ -341,8 +464,8 @@ function decide(t, op, posture) {
       }
     case "Release" :
       let src$1 = op.source;
-      let match = claimedBy(t, src$1);
-      if (match !== undefined) {
+      let match$2 = claimedBy(t, src$1);
+      if (match$2 !== undefined) {
         return {
           TAG: "Ok",
           _0: [{
@@ -380,8 +503,11 @@ export {
   without,
   enabled,
   withChoice,
+  withoutWaiting,
+  waitingFor,
   evolve,
   unknownOn,
+  outcomeOf,
   decide,
 }
 /* No side effect */

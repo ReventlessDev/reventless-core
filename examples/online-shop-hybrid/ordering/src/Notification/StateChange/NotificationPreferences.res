@@ -65,6 +65,17 @@ type consumedEvent =
   | DeviceAnnounced({recipientId: string, @pii("recipientId") device: string})
   | DeviceWithdrawn({recipientId: string, @pii("recipientId") device: string})
   | DeviceFailed({recipientId: string, @pii("recipientId") device: string})
+  // What is waiting now. The wording stays off this: the release brings it back.
+  | NotificationHeld({
+      recipientId: string,
+      category: category,
+      reference: string,
+      subjectType: string,
+      subjectRef: string,
+      holdSeconds: int,
+    })
+  | NotificationDropped({recipientId: string, reference: string})
+  | NotificationCameDue({recipientId: string, reference: string})
   | NotificationSourceClaimed({sourceId: string, by: string})
   | NotificationSourceReleased({sourceId: string})
 
@@ -137,6 +148,24 @@ type command =
       // slice graph, and the claim write fences in-flight requests for that
       // source. Renaming it off the `*Id` convention would silently drop both.
       sourceId: string,
+      origin: origin,
+      // Set, the request waits this long and is dropped if the recipient looks at
+      // the subject first. Absent, it goes out at once.
+      holdSeconds?: int,
+    })
+  // The recipient has looked at something, so nothing that waits about it is sent.
+  // Relayed: a client that could say it for somebody else would silence their mail.
+  | @noApi MarkSubjectSeen({recipientId: string, subjectType: string, subjectRef: string})
+  // The time of a waiting request is up. It carries the wording back from
+  // `NotificationHeld`, so this slice does not fold a sentence for each one.
+  | @noApi
+  ReleaseHeldNotification({
+      recipientId: string,
+      reference: string,
+      subjectType: string,
+      subjectRef: string,
+      subject: string,
+      @pii("recipientId") body: string,
       origin: origin,
     })
   // Reported by the send slice once the provider has settled. Trait-owned state,
@@ -245,6 +274,32 @@ type event =
   // consumed-but-not-produced key, which is what makes the claim read cross
   // partitions at all. The value is the same; only the fact is descriptive.
   | NotificationDeferred({recipientId: string, reference: string, sourceKey: string})
+  // Waiting for `holdSeconds`. It holds the whole message, for the release to send.
+  | NotificationHeld({
+      recipientId: string,
+      category: category,
+      reference: string,
+      subjectType: string,
+      subjectRef: string,
+      subject: string,
+      @pii("recipientId") body: string,
+      origin: origin,
+      holdSeconds: int,
+    })
+  // Two more ways of not sending: `joinedTo`, about the same subject, is already
+  // waiting; and the recipient saw the subject while this waited.
+  | NotificationJoined({
+      recipientId: string,
+      category: category,
+      reference: string,
+      joinedTo: string,
+      subjectType: string,
+      subjectRef: string,
+      origin: origin,
+    })
+  | NotificationDropped({recipientId: string, reference: string})
+  // The wait is over; what became of the request is the next event.
+  | NotificationCameDue({recipientId: string, reference: string})
   | NotificationRead({recipientId: string, reference: string})
   | NotificationDelivered({
       recipientId: string,

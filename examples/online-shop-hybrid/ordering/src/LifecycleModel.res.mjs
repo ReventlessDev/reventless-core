@@ -73,6 +73,20 @@ let model = [
     targets: []
   },
   {
+    component: "NotificationPreferences",
+    command: "AnnounceDevice",
+    level: "Collection",
+    allowedStates: [],
+    targets: []
+  },
+  {
+    component: "NotificationPreferences",
+    command: "WithdrawDevice",
+    level: "Collection",
+    allowedStates: [],
+    targets: []
+  },
+  {
     component: "NotificationSourceClaims",
     command: "ClaimNotificationSource",
     level: "Collection",

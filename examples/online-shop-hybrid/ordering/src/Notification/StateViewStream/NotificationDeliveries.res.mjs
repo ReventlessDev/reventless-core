@@ -12,7 +12,10 @@ let outcomeSchema = Sury.union([
   Sury.literal("Delivered"),
   Sury.literal("Suppressed"),
   Sury.literal("Undeliverable"),
-  Sury.literal("Failed")
+  Sury.literal("Failed"),
+  Sury.literal("Waiting"),
+  Sury.literal("Joined"),
+  Sury.literal("Dropped")
 ]);
 
 let stateSchema = Sury.$schema(s => ({
@@ -58,6 +61,35 @@ let consumedEventSchema = Sury.union([
     subjectType: s.m(Sury.string),
     subjectRef: s.m(Sury.string),
     origin: s.m(NotificationPreferences$OrderingPlugin.originSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationHeld",
+    recipientId: s.m(Sury.string),
+    category: s.m(NotificationPreferences$OrderingPlugin.categorySchema),
+    reference: s.m(Sury.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string),
+    origin: s.m(NotificationPreferences$OrderingPlugin.originSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationJoined",
+    recipientId: s.m(Sury.string),
+    category: s.m(NotificationPreferences$OrderingPlugin.categorySchema),
+    reference: s.m(Sury.string),
+    joinedTo: s.m(Sury.string),
+    subjectType: s.m(Sury.string),
+    subjectRef: s.m(Sury.string),
+    origin: s.m(NotificationPreferences$OrderingPlugin.originSchema)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationDropped",
+    recipientId: s.m(Sury.string),
+    reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationCameDue",
+    recipientId: s.m(Sury.string),
+    reference: s.m(Sury.string)
   })),
   Sury.$schema(s => ({
     TAG: "NotificationDelivered",

@@ -26,6 +26,12 @@ type outcome =
   // Nobody could be reached — no address on file for a channel they wanted.
   | Undeliverable
   | Failed
+  // Held back for a while, in case the recipient looks at the subject first.
+  | Waiting
+  // Another notification about the same subject was already waiting.
+  | Joined
+  // The recipient saw the subject while this waited.
+  | Dropped
 
 @schema
 type state = {
@@ -107,5 +113,24 @@ type consumedEvent =
       subjectRef: string,
       origin: NotificationPreferences.origin,
     })
+  | NotificationHeld({
+      recipientId: string,
+      category: NotificationPreferences.category,
+      reference: string,
+      subjectType: string,
+      subjectRef: string,
+      origin: NotificationPreferences.origin,
+    })
+  | NotificationJoined({
+      recipientId: string,
+      category: NotificationPreferences.category,
+      reference: string,
+      joinedTo: string,
+      subjectType: string,
+      subjectRef: string,
+      origin: NotificationPreferences.origin,
+    })
+  | NotificationDropped({recipientId: string, reference: string})
+  | NotificationCameDue({recipientId: string, reference: string})
   | NotificationDelivered({recipientId: string, deliveryRef: string, providerRef: string})
   | NotificationFailed({recipientId: string, deliveryRef: string, reason: string})

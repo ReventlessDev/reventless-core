@@ -3,8 +3,8 @@ The conformance suite, run by a host against its own graft. `Make(Binding).regis
 inside a Jest test file registers one `describe` block over the binding.
 
 What it asserts is the competency, not the host: the directory, the fallback to
-the host's posture, and — the part worth being strict about — that the three ways
-to send nothing stay three different facts.
+the host's posture, and — the part worth being strict about — that the different
+ways to send nothing stay different facts.
 */
 /** The suite's title, composed once and read twice: the suite registers it,
     and `certify-trait` computes the same string to find the run's assertions in
@@ -243,6 +243,112 @@ module Make = (B: Notification.Binding) => {
           G.givenEvents(wanted(Array.concat(one, [d.consumedFailed(d.tokenA)])))
           ->G.whenCmd(B.request(B.transactional, "ref-24"))
           ->G.thenEvent(B.undeliverable(B.transactional, "ref-24"))
+        )
+      }
+
+      // ── The wait ────────────────────────────────────────────────────────────
+
+      switch B.waiting {
+      | None => ()
+      | Some(w) =>
+        let subject = w.subject
+        let waiting = Array.concat(announced, [w.consumedHeld(B.transactional, "ref-30", ~subject)])
+        let hold = (~category=B.transactional, ~subject=subject, reference) =>
+          w.hold(category, reference, ~subject, ~seconds=600)
+
+        G.test("a request that waits sends nothing yet", () =>
+          G.givenEvents(announced)
+          ->G.whenCmd(hold("ref-30"))
+          ->G.thenEvent(w.held(B.transactional, "ref-30", ~subject, ~seconds=600))
+        )
+
+        G.test("a second one about the same subject joins it, whatever its kind", () =>
+          G.givenEvents(
+            Array.concat(waiting, [B.Consumed.subscribed(B.optional, B.announcedChannel)]),
+          )
+          ->G.whenCmd(hold("ref-31", ~category=B.optional))
+          ->G.thenEvent(w.joined(B.optional, "ref-31", ~joinedTo="ref-30"))
+        )
+
+        G.test("one about another subject waits on its own", () =>
+          G.givenEvents(waiting)
+          ->G.whenCmd(hold("ref-32", ~subject=w.otherSubject))
+          ->G.thenEvent(w.held(B.transactional, "ref-32", ~subject=w.otherSubject, ~seconds=600))
+        )
+
+        G.test("asking again for the one that waits is a no-op", () =>
+          G.givenEvents(waiting)->G.whenCmd(hold("ref-30"))->G.thenNoEvent
+        )
+
+        // Holding it back would make something that is meant to go at once late.
+        G.test("a request that does not wait goes out beside one that does", () =>
+          G.givenEvents(waiting)
+          ->G.whenCmd(B.request(B.transactional, "ref-33"))
+          ->G.thenEvent(requested(B.transactional, "ref-33", B.announcedChannel, B.addressA))
+        )
+
+        G.test("a kind the recipient does not want is suppressed, not held", () =>
+          G.givenEvents(announced)
+          ->G.whenCmd(hold("ref-34", ~category=B.optional))
+          ->G.thenEvent(B.suppressed(B.optional, "ref-34"))
+        )
+
+        G.test("nobody reachable is undeliverable at once, not after the wait", () =>
+          G.givenEvents(created)
+          ->G.whenCmd(hold("ref-35"))
+          ->G.thenEvent(B.undeliverable(B.transactional, "ref-35"))
+        )
+
+        G.test("a subject seen while it waits drops it", () =>
+          G.givenEvents(waiting)->G.whenCmd(w.seen(subject))->G.thenEvent(w.dropped("ref-30"))
+        )
+
+        G.test("seeing another subject leaves it waiting", () =>
+          G.givenEvents(waiting)->G.whenCmd(w.seen(w.otherSubject))->G.thenNoEvent
+        )
+
+        G.test("one that comes due is sent", () =>
+          G.givenEvents(waiting)
+          ->G.whenCmd(w.due("ref-30"))
+          ->G.thenEvents([
+            w.cameDue("ref-30"),
+            requested(B.transactional, "ref-30", B.announcedChannel, B.addressA),
+          ])
+        )
+
+        G.test("one that comes due goes to the address on file by then", () =>
+          G.givenEvents(Array.concat(waiting, [B.Consumed.announced(B.addressB)]))
+          ->G.whenCmd(w.due("ref-30"))
+          ->G.thenEvents([
+            w.cameDue("ref-30"),
+            requested(B.transactional, "ref-30", B.announcedChannel, B.addressB),
+          ])
+        )
+
+        G.test("one declined while it waited is suppressed when it comes due", () =>
+          G.givenEvents(
+            Array.concat(waiting, [B.Consumed.unsubscribed(B.transactional, B.announcedChannel)]),
+          )
+          ->G.whenCmd(w.due("ref-30"))
+          ->G.thenEvents([w.cameDue("ref-30"), B.suppressed(B.transactional, "ref-30")])
+        )
+
+        G.test("one that was dropped is not sent when its time comes", () =>
+          G.givenEvents(Array.concat(waiting, [w.consumedDropped("ref-30")]))
+          ->G.whenCmd(w.due("ref-30"))
+          ->G.thenNoEvent
+        )
+
+        G.test("one that was sent is not sent twice", () =>
+          G.givenEvents(Array.concat(waiting, [w.consumedCameDue("ref-30")]))
+          ->G.whenCmd(w.due("ref-30"))
+          ->G.thenNoEvent
+        )
+
+        G.test("the next one after a dropped one waits anew", () =>
+          G.givenEvents(Array.concat(waiting, [w.consumedDropped("ref-30")]))
+          ->G.whenCmd(hold("ref-36"))
+          ->G.thenEvent(w.held(B.transactional, "ref-36", ~subject, ~seconds=600))
         )
       }
 

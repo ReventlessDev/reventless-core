@@ -50,6 +50,14 @@ let eventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "NotificationDeferred",
     reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationHeld",
+    reference: s.m(Sury.string)
+  })),
+  Sury.$schema(s => ({
+    TAG: "NotificationJoined",
+    reference: s.m(Sury.string)
   }))
 ]);
 
@@ -101,7 +109,7 @@ let defaultRules = [
 ];
 
 function todosFor(eventType, recipientId, orderId) {
-  return Notification_Rule$TraitNotification.forEvent(defaultRules, name, eventType).filter(Notification_Rule$TraitNotification.isImmediate).map(rule => [
+  return Notification_Rule$TraitNotification.forEvent(defaultRules, name, eventType).filter(Notification_Rule$TraitNotification.isRelayed).map(rule => [
     Notification_Rule$TraitNotification.reference(rule, OrderId$OrderingPlugin.toString(orderId)),
     {
       ruleId: rule.id,
@@ -157,7 +165,7 @@ let FromOrderingDcb = AutomationSlice$Reventless.Mapping.Make({
 let mappings = [FromOrderingDcb];
 
 function process(id, item, param) {
-  let rule = Stdlib_Option.filter(Notification_Rule$TraitNotification.byId(defaultRules, item.ruleId), Notification_Rule$TraitNotification.isImmediate);
+  let rule = Stdlib_Option.filter(Notification_Rule$TraitNotification.byId(defaultRules, item.ruleId), Notification_Rule$TraitNotification.isRelayed);
   if (rule === undefined) {
     return;
   }
@@ -183,7 +191,8 @@ function process(id, item, param) {
       subject: match$2[0],
       body: match$2[1],
       sourceId: Notification_Rule$TraitNotification.sourceId(rule),
-      origin: "Default"
+      origin: "Default",
+      holdSeconds: Notification_Rule$TraitNotification.holdSeconds(rule)
     }
   ];
 }

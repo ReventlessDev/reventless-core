@@ -259,8 +259,24 @@
   },
   {
     "component": "NotificationPreferences",
+    "command": "AnnounceDevice",
+    "level": "Collection",
+    "allowedStates": [],
+    "targets": [],
+    "scenarios": 3
+  },
+  {
+    "component": "NotificationPreferences",
     "command": "ChooseDigestTime",
     "level": "",
+    "allowedStates": [],
+    "targets": [],
+    "scenarios": 1
+  },
+  {
+    "component": "NotificationPreferences",
+    "command": "WithdrawDevice",
+    "level": "Collection",
     "allowedStates": [],
     "targets": [],
     "scenarios": 1

@@ -67,6 +67,10 @@ let sourceSchema = Sury.$schema(s => ({
 let deliverySchema = Sury.union([
   Sury.literal("Immediate"),
   Sury.$schema(s => ({
+    TAG: "Held",
+    seconds: s.m(Sury.int32)
+  })),
+  Sury.$schema(s => ({
     TAG: "Digest",
     windowSeconds: s.m(Sury.int32)
   }))
@@ -101,8 +105,22 @@ function byId(rules, id) {
   return rules.find(rule => rule.id === id);
 }
 
-function isImmediate(rule) {
-  return rule.delivery === "Immediate";
+function isRelayed(rule) {
+  let match = rule.delivery;
+  if (typeof match !== "object") {
+    return true;
+  } else {
+    return match.TAG === "Held";
+  }
+}
+
+function holdSeconds(rule) {
+  let match = rule.delivery;
+  if (typeof match !== "object" || match.TAG !== "Held") {
+    return;
+  } else {
+    return match.seconds;
+  }
 }
 
 function forEvent(rules, log, eventType) {
@@ -268,8 +286,9 @@ function compose(rule, payload, schema, locale) {
   }
 }
 
-function validate(rules, digestRoutedOpt, sample) {
+function validate(rules, digestRoutedOpt, heldReleasedOpt, sample) {
   let digestRouted = digestRoutedOpt !== undefined ? digestRoutedOpt : false;
+  let heldReleased = heldReleasedOpt !== undefined ? heldReleasedOpt : false;
   return rules.flatMap(rule => {
     let problems = [];
     let note = message => {
@@ -309,12 +328,25 @@ function validate(rules, digestRoutedOpt, sample) {
     }
     let match = rule.delivery;
     if (typeof match === "object") {
-      let windowSeconds = match.windowSeconds;
-      if (!digestRouted) {
-        note("delivered as a digest, and nothing in this deployment gathers one");
-      }
-      if (windowSeconds <= 0) {
-        note(`a digest window of ` + windowSeconds.toString() + `s gathers nothing`);
+      if (match.TAG === "Held") {
+        let seconds = match.seconds;
+        if (!heldReleased) {
+          note("held back, and nothing in this deployment releases it");
+        }
+        if (seconds <= 0) {
+          note(`a wait of ` + seconds.toString() + `s holds nothing back`);
+        }
+        if (rule.subjectType === "") {
+          note("held back, and names no subjectType to be seen by");
+        }
+      } else {
+        let windowSeconds = match.windowSeconds;
+        if (!digestRouted) {
+          note("delivered as a digest, and nothing in this deployment gathers one");
+        }
+        if (windowSeconds <= 0) {
+          note(`a digest window of ` + windowSeconds.toString() + `s gathers nothing`);
+        }
       }
     }
     return problems;
@@ -333,7 +365,8 @@ export {
   referenceFor,
   reference,
   byId,
-  isImmediate,
+  isRelayed,
+  holdSeconds,
   forEvent,
   compare,
   matches,

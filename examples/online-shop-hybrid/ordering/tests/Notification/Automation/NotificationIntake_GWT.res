@@ -18,6 +18,10 @@ let sample =
     {ruleId: "confirm", recipientId: "c1", orderId: o1}: NotificationIntake.todoItem
   )->Reventless.Util_Sury.toJson(NotificationIntake.todoItemSchema)
 
+// Both rules of this shop go out at once, so no request asks to wait. Named here
+// because the relay writes the field either way, and commands compare field by field.
+let immediate = NotificationIntake_Automation.defaultRules->Array.getUnsafe(0)
+
 describe("NotificationIntake AutomationSlice", () => {
   // Every rule in the table, not only the two with scenarios below: a third one
   // added with a broken template would otherwise ship in silence.
@@ -62,6 +66,36 @@ describe("NotificationIntake AutomationSlice", () => {
         EventsMismatch({expected: [], actual: routed->Array.map(JSON.Encode.string)}),
       )
     }
+  })
+
+  // Nothing in this shop releases a held notification, so a rule that holds one
+  // back would send nothing, ever.
+  test("the shop's own rules never wait", () =>
+    NotificationIntake_Automation.defaultRules->Array.every(rule => Rule.holdSeconds(rule) == None)
+      ? ReventlessGwt.Outcome.pass
+      : ReventlessGwt.Outcome.fail(EventsMismatch({expected: [], actual: []}))
+  )
+
+  test("the table refuses a held rule where nothing releases one, and takes it otherwise", () => {
+    let heldRule = {
+      ...NotificationIntake_Automation.defaultRules->Array.getUnsafe(0),
+      id: "later",
+      delivery: Rule.Held({seconds: 600}),
+    }
+    let found = (
+      Rule.validate([heldRule], ~sample),
+      Rule.validate([heldRule], ~heldReleased=true, ~sample),
+      Rule.isRelayed(heldRule),
+      Rule.holdSeconds(heldRule),
+    )
+    found == (["later: held back, and nothing in this deployment releases it"], [], true, Some(600))
+      ? ReventlessGwt.Outcome.pass
+      : ReventlessGwt.Outcome.fail(
+          EventsMismatch({
+            expected: [],
+            actual: [found->JSON.stringifyAny->Option.getOr("")->JSON.Encode.string],
+          }),
+        )
   })
 
   // scenario-id: dfff2794-034f-425e-916a-0af2dcf48f41
@@ -110,6 +144,7 @@ describe("NotificationIntake AutomationSlice", () => {
         body: confirmationBody,
         sourceId: orderPlacedSource,
         origin: NotificationPreferences.Default,
+        holdSeconds: ?Rule.holdSeconds(immediate),
       }),
     )
   )
@@ -133,6 +168,7 @@ describe("NotificationIntake AutomationSlice", () => {
         body: "Good news — order o1 has shipped.",
         sourceId: "OrderingDcbEventLog:OrderShipped",
         origin: NotificationPreferences.Default,
+        holdSeconds: ?Rule.holdSeconds(immediate),
       }),
     )
   )

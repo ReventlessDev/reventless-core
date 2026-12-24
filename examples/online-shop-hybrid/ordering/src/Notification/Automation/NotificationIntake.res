@@ -33,6 +33,7 @@ type command =
       body: string,
       sourceId: string,
       origin: NotificationPreferences.origin,
+      holdSeconds?: int,
     })
 
 let maxRetries = 3

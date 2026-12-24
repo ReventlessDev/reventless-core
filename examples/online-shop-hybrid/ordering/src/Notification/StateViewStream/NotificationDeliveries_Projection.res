@@ -95,6 +95,62 @@ let project = ({event, meta}) =>
         },
       ),
     ]
+  | NotificationHeld({recipientId, category, reference, subjectType, subjectRef, origin}) => [
+      Set(
+        reference,
+        {
+          reference,
+          recipientId,
+          category,
+          outcome: Waiting,
+          channel: "",
+          subjectType,
+          subjectRef,
+          origin: originName(origin),
+          detail: "",
+          decidedAt: meta.time,
+        },
+      ),
+    ]
+  | NotificationJoined({
+      recipientId,
+      category,
+      reference,
+      joinedTo,
+      subjectType,
+      subjectRef,
+      origin,
+    }) => [
+      Set(
+        reference,
+        {
+          reference,
+          recipientId,
+          category,
+          outcome: Joined,
+          channel: "",
+          subjectType,
+          subjectRef,
+          origin: originName(origin),
+          detail: joinedTo,
+          decidedAt: meta.time,
+          settledAt: meta.time,
+        },
+      ),
+    ]
+  | NotificationDropped({reference}) => [
+      Update(
+        reference,
+        state => {
+          ...state,
+          outcome: Dropped,
+          detail: "the recipient saw it before it was sent",
+          settledAt: meta.time,
+        },
+      ),
+    ]
+  // What the request became has rows of its own, written by the event that follows.
+  | NotificationCameDue({reference}) => [Delete(reference)]
   | NotificationDelivered({deliveryRef, providerRef}) => [
       Update(
         deliveryRef,

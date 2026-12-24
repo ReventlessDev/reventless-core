@@ -86,6 +86,60 @@ function project(param) {
             settledAt: meta.time
           }
         }];
+    case "NotificationHeld" :
+      let reference$2 = event.reference;
+      return [{
+          TAG: "Set",
+          _0: reference$2,
+          _1: {
+            reference: reference$2,
+            recipientId: event.recipientId,
+            category: event.category,
+            outcome: "Waiting",
+            channel: "",
+            subjectType: event.subjectType,
+            subjectRef: event.subjectRef,
+            origin: originName(event.origin),
+            detail: "",
+            decidedAt: meta.time
+          }
+        }];
+    case "NotificationJoined" :
+      let reference$3 = event.reference;
+      return [{
+          TAG: "Set",
+          _0: reference$3,
+          _1: {
+            reference: reference$3,
+            recipientId: event.recipientId,
+            category: event.category,
+            outcome: "Joined",
+            channel: "",
+            subjectType: event.subjectType,
+            subjectRef: event.subjectRef,
+            origin: originName(event.origin),
+            detail: event.joinedTo,
+            decidedAt: meta.time,
+            settledAt: meta.time
+          }
+        }];
+    case "NotificationDropped" :
+      return [{
+          TAG: "Update",
+          _0: event.reference,
+          _1: state => {
+            let newrecord = {...state};
+            newrecord.settledAt = meta.time;
+            newrecord.detail = "the recipient saw it before it was sent";
+            newrecord.outcome = "Dropped";
+            return newrecord;
+          }
+        }];
+    case "NotificationCameDue" :
+      return [{
+          TAG: "Delete",
+          _0: event.reference
+        }];
     case "NotificationDelivered" :
       let providerRef = event.providerRef;
       return [{
