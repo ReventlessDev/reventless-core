@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.232 (2026-12-26)
+
+### Features
+
+* **gwt:** a flow's automation is handed the rows of the view it works through ([8fb411a](https://github.com/ReventlessDev/reventless-core/commit/8fb411a6ad8ce5f0857c34b4027039b82bf00a6d))
+
+
 # 3.0.0-alpha.231 (2026-12-09)
 
 ### Bug Fixes

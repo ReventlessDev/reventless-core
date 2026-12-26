@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.466 (2026-12-26)
+
+### Bug Fixes
+
+* **local:** an automation's waiting items survive a restart ([2e48fbf](https://github.com/ReventlessDev/reventless-core/commit/2e48fbfb6c49f7612de613b5a2eb21b858c666ad))
+* **local:** unfinished outgoing calls survive a restart and are retried ([bfb718b](https://github.com/ReventlessDev/reventless-core/commit/bfb718b15a73658fbf13dbc8c93be453e2babcfa))
+
+
 # 3.0.0-alpha.465 (2026-12-09)
 
 **Note:** Version bump only for package @reventlessdev/reventless-aws

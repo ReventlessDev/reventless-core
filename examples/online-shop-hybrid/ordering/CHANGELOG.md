@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.362 (2026-12-26)
+
+### Features
+
+* **examples:** the online shop keeps order updates in the app ([29a4652](https://github.com/ReventlessDev/reventless-core/commit/29a46521835e3af6c61789a4700542792bab9216))
+* **gwt:** a flow's automation is handed the rows of the view it works through ([8fb411a](https://github.com/ReventlessDev/reventless-core/commit/8fb411a6ad8ce5f0857c34b4027039b82bf00a6d))
+* **notification:** a held notice is released when its time is up ([42f6d84](https://github.com/ReventlessDev/reventless-core/commit/42f6d849180efce789db23f39d499a75200eb4b3))
+* **notification:** a notice can wait, and is dropped when it was seen ([d56d39f](https://github.com/ReventlessDev/reventless-core/commit/d56d39fe8d447e7a72c7ad7ecc496dcd9caaaa29))
+* **notification:** a recipient reads their notices in the app ([05c5bcf](https://github.com/ReventlessDev/reventless-core/commit/05c5bcf87f44c87deeca10c16c44f47885ddd459))
+* **notification:** push reaches every device a person has ([b9df0e7](https://github.com/ReventlessDev/reventless-core/commit/b9df0e71d3a574b106338f7ffaff302bf1b6528a))
+
+
 # 1.0.0-alpha.361 (2026-12-13)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-hybrid-ordering

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.215 (2026-12-26)
+
+### Features
+
+* **examples:** the online shop keeps order updates in the app ([29a4652](https://github.com/ReventlessDev/reventless-core/commit/29a46521835e3af6c61789a4700542792bab9216))
+* **notification:** a recipient reads their notices in the app ([05c5bcf](https://github.com/ReventlessDev/reventless-core/commit/05c5bcf87f44c87deeca10c16c44f47885ddd459))
+
+
 # 1.0.0-alpha.214 (2026-12-13)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-hybrid-seed

@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.372 (2026-12-26)
+
+### Bug Fixes
+
+* **core:** view, projection and error log lines withhold marked fields ([1a0a412](https://github.com/ReventlessDev/reventless-core/commit/1a0a412bbcbe2924588d2a401ae0a438374e3712))
+* **local:** an automation's waiting items survive a restart ([2e48fbf](https://github.com/ReventlessDev/reventless-core/commit/2e48fbfb6c49f7612de613b5a2eb21b858c666ad))
+* **local:** unfinished outgoing calls survive a restart and are retried ([bfb718b](https://github.com/ReventlessDev/reventless-core/commit/bfb718b15a73658fbf13dbc8c93be453e2babcfa))
+
+
 # 3.0.0-alpha.371 (2026-12-09)
 
 ### Bug Fixes
