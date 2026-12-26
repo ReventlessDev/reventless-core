@@ -945,6 +945,7 @@ the part's own code, with no bus and no timers.
 | `AggregateStep` | an aggregate and its decision; every call takes `~id` | `givenEvents`, `whenCommand`, `whenIssued` | `thenEvent(s)`, `thenNoEvent`, `thenError`, `thenAccepted`, `thenForbidden` |
 | `ViewStep` | a view and its projection | | `thenRow(s)`, `thenNoRow`, `thenRowShows` |
 | `AutomationStep` | an automation slice as written | `whenReacts`, `whenTimePasses(~until)` | `thenIssuesCommand(s)`, `thenIssuesNoCommand` |
+| `AutomationOverViewStep` | an automation slice that works through a view's rows, then that view and its projection | the same: each sweep is handed the rows the flow's record builds | the same |
 | `OutboundStep` | a way out as written | `whenSent(~fakes)` | `thenOutbound`, `thenOutboundNothing`, `thenSent`, `thenIssuesCommand(s)`, `thenIssuesNoCommand` |
 | `InboundStep` | a way in as written | `whenReceived(json)` | `thenIssuesCommand(s)`, `thenIssuesNoCommand` |
 | `ExtensionPointStep` | an extension point mapping | `whenPublished` | `thenPublicEvent(s)` |

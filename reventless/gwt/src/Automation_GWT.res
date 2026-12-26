@@ -483,6 +483,7 @@ module FromSlice = (
     )
     {...scenario, todos, commands, answered}
   }
+  let hasView = () => viewFold.contents->Option.isSome
   /** A slice that works through a view is swept with the rows its events build, which
       only a test that includes `View(V, P)` knows how to. */
   let needsView = () =>

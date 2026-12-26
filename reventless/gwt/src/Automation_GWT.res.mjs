@@ -445,6 +445,7 @@ function FromSlice(Spec) {
         view: scenario.view
       };
     };
+    let hasView = () => Stdlib_Option.isSome(viewFold.contents);
     let needsView = () => {
       let match = viewFold.contents;
       if (Automation.worksThrough !== undefined && match === undefined) {
@@ -704,6 +705,7 @@ function FromSlice(Spec) {
       foldView: foldView,
       sweepWith: sweepWith,
       laterSweepWith: laterSweepWith,
+      hasView: hasView,
       needsView: needsView,
       whenSweep: whenSweep,
       andThenSweep: andThenSweep,

@@ -1176,11 +1176,34 @@ module AutomationStep = (
   let reactWith = (s: flowState, ~ticks=[]) => {
     let fromLog = s->routedLog->Array.flatMap(((_, routed)) => routed)
     let handled = s->handledBy(key)
-    let commands =
-      A.sweep(fromLog->Array.concat(ticks), ~now=s.now).commands->Array.filter(((id, _)) =>
-        !(handled->Array.includes(id))
+    // The rows its view holds now, built from the record.
+    let view = A.foldView(
+      Dict.make(),
+      s.log->Array.map((entry): A.sourced => {
+        sourceName: "",
+        sourceId: entry->sourceIdOf,
+        payload: entry.json,
+        recordedAt: Some(entry.at),
+      }),
+    )
+    let swept = A.sweep(fromLog->Array.concat(ticks), ~now=s.now, ~view)
+    if swept.todos != [] && Automation.worksThrough->Option.isSome && !A.hasView() {
+      JsError.throwWithMessage(
+        `${Spec.name} works through a view: make its step AutomationOverViewStep(${Spec.name}, ${Spec.name}_Automation, <View>, <View>_Projection), so the flow's record builds the rows a sweep is handed.`,
       )
-    (s->markHandled(key, commands->Array.map(((id, _)) => id)), commands)
+    }
+    // Through a view one item sends to several rows, and a row is sent to by several items.
+    let fresh =
+      swept.commands
+      ->Array.mapWithIndex(((id, command), i) => {
+        let sentAs = switch (Automation.worksThrough, swept.answered->Array.get(i)) {
+        | (Some(_), Some((item, row))) => JSON.stringifyAny((item, row))->Option.getOr(id)
+        | _ => id
+        }
+        (sentAs, (id, command))
+      })
+      ->Array.filter(((sentAs, _)) => !(handled->Array.includes(sentAs)))
+    (s->markHandled(key, fresh->Array.map(Pair.first)), fresh->Array.map(Pair.second))
   }
 
   let sent = (s: flowState, commands: array<(string, Spec.command)>) => {
@@ -1233,6 +1256,22 @@ module AutomationStep = (
   let thenIssuesCommands = (flowP, expected) => issued(flowP, ~verb="thenIssuesCommands", expected)
   let thenIssuesCommand = (flowP, command) => issued(flowP, ~verb="thenIssuesCommand", [command])
   let thenIssuesNoCommand = flowP => issued(flowP, ~verb="thenIssuesNoCommand", [])
+}
+
+/** An automation that works through a view's rows, with that view and its projection: each sweep
+    is handed the rows the flow's record builds. */
+module AutomationOverViewStep = (
+  Spec: Reventless.AutomationSlice.Spec,
+  Automation: Reventless.AutomationSlice.Automation with module Spec := Spec,
+  V: Automation_GWT.ViewSpec,
+  P: {
+    let project: Reventless.StateViewSlice.consumed<V.consumedEvent> => array<
+      Reventless.Projection.action<V.Id.t, V.state>,
+    >
+  },
+) => {
+  include AutomationStep(Spec, Automation)
+  module Rows = A.View(V, P)
 }
 
 module OutboundStep = (

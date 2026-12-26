@@ -5,6 +5,7 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_JsExn from "@rescript/runtime/lib/es6/Stdlib_JsExn.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
+import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Primitive_float from "@rescript/runtime/lib/es6/Primitive_float.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
@@ -1403,10 +1404,34 @@ function AutomationStep(Spec) {
       let ticks = ticksOpt !== undefined ? ticksOpt : [];
       let fromLog = routedLog(s).flatMap(param => param[1]);
       let handled = handledBy(s, key);
-      let commands = A.sweep(fromLog.concat(ticks), s.now, undefined, undefined).commands.filter(param => !handled.includes(param[0]));
+      let view = A.foldView({}, s.log.map(entry => ({
+        sourceName: "",
+        sourceId: entry.id,
+        payload: entry.json,
+        recordedAt: entry.at
+      })));
+      let swept = A.sweep(fromLog.concat(ticks), s.now, undefined, view);
+      if (Primitive_object.notequal(swept.todos, []) && Stdlib_Option.isSome(Automation.worksThrough) && !A.hasView()) {
+        Stdlib_JsError.throwWithMessage(Spec.name + ` works through a view: make its step AutomationOverViewStep(` + Spec.name + `, ` + Spec.name + `_Automation, <View>, <View>_Projection), so the flow's record builds the rows a sweep is handed.`);
+      }
+      let fresh = swept.commands.map((param, i) => {
+        let id = param[0];
+        let match = swept.answered[i];
+        let sentAs = Automation.worksThrough !== undefined && match !== undefined ? Stdlib_Option.getOr(JSON.stringify([
+            match[0],
+            match[1]
+          ]), id) : id;
+        return [
+          sentAs,
+          [
+            id,
+            param[1]
+          ]
+        ];
+      }).filter(param => !handled.includes(param[0]));
       return [
-        markHandled(s, key, commands.map(param => param[0])),
-        commands
+        markHandled(s, key, fresh.map(prim => prim[0])),
+        fresh.map(prim => prim[1])
       ];
     };
     let sent = (s, commands) => ({
@@ -1481,6 +1506,169 @@ function AutomationStep(Spec) {
       thenIssuesNoCommand: thenIssuesNoCommand
     };
   };
+}
+
+function AutomationOverViewStep(Spec) {
+  return Automation => (V => (P => {
+    let A = Automation_GWT$ReventlessGwt.FromSlice(Spec)(Automation);
+    let part_name = Spec.name;
+    let part = {
+      kind: "Automation",
+      name: part_name
+    };
+    let routedLog = s => s.log.map(entry => [
+      entry,
+      Stdlib_Array.filterMap(A.Route.dispatches, d => d.handle(entry.json, entry.id, A.withRecordedAt(A.testContext, entry.at)))
+    ]);
+    let key = "automation:" + Spec.name;
+    let dueTicks = (s, log, from) => {
+      let rows = A.declaredRows(0.0);
+      log.forEach(param => {
+        let entry = param[0];
+        param[1].forEach(r => {
+          r.rescheduled.forEach(change => {
+            AutomationSlice_Schedules$ReventlessCore.apply(rows, change, "flow", entry.at);
+          });
+        });
+      });
+      let firings = Object.values(rows).flatMap(row => {
+        let time = AutomationSlice_Schedules$ReventlessCore.timeOf(row);
+        if (time === undefined) {
+          return [];
+        }
+        let _after = from;
+        let _acc = [];
+        let _tries = 0;
+        while (true) {
+          let tries = _tries;
+          let acc = _acc;
+          let after = _after;
+          let next = ScheduleTime$ReventlessCore.nextFiring(time, after);
+          if (next === undefined) {
+            return acc;
+          }
+          if (!(next <= s.now && tries < 1000)) {
+            return acc;
+          }
+          _tries = tries + 1 | 0;
+          _acc = acc.concat([[
+              row.key,
+              next
+            ]]);
+          _after = next;
+          continue;
+        };
+      }).toSorted((param, param$1) => Primitive_float.compare(param[1], param$1[1]));
+      return A.routeEach(firings.map(param => A.tick(param[0], param[1])), A.testContext).flatMap(param => param[1]);
+    };
+    let reactWith = (s, ticksOpt) => {
+      let ticks = ticksOpt !== undefined ? ticksOpt : [];
+      let fromLog = routedLog(s).flatMap(param => param[1]);
+      let handled = handledBy(s, key);
+      let view = A.foldView({}, s.log.map(entry => ({
+        sourceName: "",
+        sourceId: entry.id,
+        payload: entry.json,
+        recordedAt: entry.at
+      })));
+      let swept = A.sweep(fromLog.concat(ticks), s.now, undefined, view);
+      if (Primitive_object.notequal(swept.todos, []) && Stdlib_Option.isSome(Automation.worksThrough) && !A.hasView()) {
+        Stdlib_JsError.throwWithMessage(Spec.name + ` works through a view: make its step AutomationOverViewStep(` + Spec.name + `, ` + Spec.name + `_Automation, <View>, <View>_Projection), so the flow's record builds the rows a sweep is handed.`);
+      }
+      let fresh = swept.commands.map((param, i) => {
+        let id = param[0];
+        let match = swept.answered[i];
+        let sentAs = Automation.worksThrough !== undefined && match !== undefined ? Stdlib_Option.getOr(JSON.stringify([
+            match[0],
+            match[1]
+          ]), id) : id;
+        return [
+          sentAs,
+          [
+            id,
+            param[1]
+          ]
+        ];
+      }).filter(param => !handled.includes(param[0]));
+      return [
+        markHandled(s, key, fresh.map(prim => prim[0])),
+        fresh.map(prim => prim[1])
+      ];
+    };
+    let sent = (s, commands) => ({
+      log: s.log,
+      outcome: s.outcome,
+      lastEvents: s.lastEvents,
+      lastError: s.lastError,
+      lastCommands: commands.map(param => Message$ReventlessCore.encode(param[1], Spec.commandSchema)),
+      lastPublic: s.lastPublic,
+      lastIds: s.lastIds,
+      lastRefusal: undefined,
+      steps: s.steps,
+      at: s.at,
+      failedAt: s.failedAt,
+      now: s.now,
+      caller: s.caller,
+      lastForbidden: s.lastForbidden,
+      handled: s.handled,
+      named: s.named,
+      lastSent: s.lastSent,
+      lastRows: s.lastRows,
+      lastCalls: s.lastCalls
+    });
+    let whenReacts = async (flowP, at) => {
+      let s = await enter(flowP, "whenReacts", part, at);
+      let match = reactWith(markNamed(s, key), undefined);
+      return sent(match[0], match[1]);
+    };
+    let whenTimePasses = async (flowP, until) => {
+      let from = (await flowP).now;
+      let s = await enter(flowP, "whenTimePasses", part, until);
+      let match = s.outcome;
+      if (match.TAG !== "Ok") {
+        return s;
+      }
+      let match$1 = reactWith(markNamed(s, key), dueTicks(s, routedLog(s), from));
+      return sent(match$1[0], match$1[1]);
+    };
+    let reacting_react = async s => {
+      let match = reactWith(s, undefined);
+      return [
+        match[0],
+        match[1].map(param => ({
+          target: Spec.targetName,
+          command: Message$ReventlessCore.encode(param[1], Spec.commandSchema)
+        }))
+      ];
+    };
+    let reacting = {
+      key: key,
+      part: part,
+      react: reacting_react
+    };
+    let issued = async (flowP, verb, expected) => encodedCommandsMatch(await enter(flowP, verb, part, undefined), expected.map(c => Message$ReventlessCore.encode(c, Spec.commandSchema)));
+    let thenIssuesCommands = (flowP, expected) => issued(flowP, "thenIssuesCommands", expected);
+    let thenIssuesCommand = (flowP, command) => issued(flowP, "thenIssuesCommand", [command]);
+    let thenIssuesNoCommand = flowP => issued(flowP, "thenIssuesNoCommand", []);
+    let Rows = A.View(V)(P);
+    return {
+      A: A,
+      part: part,
+      routedLog: routedLog,
+      key: key,
+      dueTicks: dueTicks,
+      reactWith: reactWith,
+      sent: sent,
+      whenReacts: whenReacts,
+      whenTimePasses: whenTimePasses,
+      reacting: reacting,
+      issued: issued,
+      thenIssuesCommands: thenIssuesCommands,
+      thenIssuesCommand: thenIssuesCommand,
+      thenIssuesNoCommand: thenIssuesNoCommand,
+      Rows: Rows
+    };
+  }));
 }
 
 function OutboundStep(Spec) {
@@ -2190,6 +2378,7 @@ export {
   SideEffectStep,
   encodedCommandsMatch,
   AutomationStep,
+  AutomationOverViewStep,
   OutboundStep,
   InboundStep,
   portName,

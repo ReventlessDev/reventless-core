@@ -650,6 +650,10 @@ let renderFlowSteps = (
     `module ${name} = ReventlessGwt.Flow_GWT.${functor}(${args->Array.join(", ")})`
   let slices = (stems, ~functor, ~implSuffix) =>
     stems->Array.map(stem => step(~name=stem, ~functor, [path(stem), path(stem ++ implSuffix)]))
+  let views =
+    Array.concat(resolved.stateViewSlices, resolved.stateViewSlicesStream)->Array.toSorted(
+      String.compare,
+    )
   let groups = [
     (
       "Decisions",
@@ -665,24 +669,23 @@ let renderFlowSteps = (
         step(~name=spec, ~functor="AggregateStep", [path(spec), path(decision)])
       ),
     ),
-    (
-      "Views",
-      slices(
-        Array.concat(resolved.stateViewSlices, resolved.stateViewSlicesStream)->Array.toSorted(
-          String.compare,
-        ),
-        ~functor="ViewStep",
-        ~implSuffix=Pairing.implSuffixForStateView,
-      ),
-    ),
+    // Before the views: a step takes its view's name, and hides the view itself after it.
     (
       "Automations",
-      slices(
-        resolved.automationSlices,
-        ~functor="AutomationStep",
-        ~implSuffix=Pairing.implSuffixForAutomation,
-      ),
+      resolved.automationSlices->Array.map(stem => {
+        let own = [path(stem), path(stem ++ Pairing.implSuffixForAutomation)]
+        switch resolved.automationRows->Dict.get(stem) {
+        | Some(view) if views->Array.includes(view) =>
+          step(
+            ~name=stem,
+            ~functor="AutomationOverViewStep",
+            [...own, path(view), path(view ++ Pairing.implSuffixForStateView)],
+          )
+        | _ => step(~name=stem, ~functor="AutomationStep", own)
+        }
+      }),
     ),
+    ("Views", slices(views, ~functor="ViewStep", ~implSuffix=Pairing.implSuffixForStateView)),
     (
       "Ways out",
       slices(

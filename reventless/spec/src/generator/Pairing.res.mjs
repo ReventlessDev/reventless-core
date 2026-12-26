@@ -148,6 +148,21 @@ function extractTargetName(filePath) {
   }
 }
 
+function extractRows(filePath) {
+  let content;
+  try {
+    content = Nodefs.readFileSync(filePath, "utf8");
+  } catch (exn) {
+    return;
+  }
+  return Stdlib_Array.findMap(content.split("\n"), line => {
+    let trimmed = codeOf(line).trim();
+    if (trimmed.startsWith("module Rows = ")) {
+      return trimmed.slice("module Rows = ".length).trim();
+    }
+  });
+}
+
 function hasFileAttribute(filePath, attr) {
   try {
     let content = Nodefs.readFileSync(filePath, "utf8");
@@ -267,6 +282,7 @@ function resolve(discovered, srcDir) {
   let inboundTranslationSlices = [];
   let outboundTranslationSlices = [];
   let automationSlicePaths = {};
+  let automationRows = {};
   let inboundTranslationSlicePaths = {};
   let outboundTranslationSlicePaths = {};
   let aggregateSpecs = [];
@@ -310,11 +326,17 @@ function resolve(discovered, srcDir) {
           return;
         }
       case "Automation" :
-        if (!isImplStem(stem)) {
+        if (isImplStem(stem)) {
+          if (stem.endsWith(implSuffixForAutomation)) {
+            return Stdlib_Option.forEach(extractRows(path), view => {
+              automationRows[stem.slice(0, stem.length - implSuffixForAutomation.length | 0)] = view;
+            });
+          } else {
+            return;
+          }
+        } else {
           automationSlices.push(stem);
           automationSlicePaths[stem] = path;
-          return;
-        } else {
           return;
         }
       case "InboundTranslation" :
@@ -431,6 +453,7 @@ function resolve(discovered, srcDir) {
     automationSliceTargets: buildTargets(automationSlices, automationSlicePaths),
     inboundTranslationSliceTargets: buildTargets(inboundTranslationSlices, inboundTranslationSlicePaths),
     outboundTranslationSliceTargets: buildTargets(outboundTranslationSlices, outboundTranslationSlicePaths),
+    automationRows: automationRows,
     asyncStateChangeSlices: (stateChangeSlices.forEach(stem => {
       let path = stateChangeSlicePaths[stem];
       if (path !== undefined && hasFileAttribute(path, "@@reventless.async")) {
@@ -458,6 +481,7 @@ export {
   sortedStems,
   codeOf,
   extractTargetName,
+  extractRows,
   hasFileAttribute,
   hasAsyncAttribute,
   hasSystemCallableAttribute,

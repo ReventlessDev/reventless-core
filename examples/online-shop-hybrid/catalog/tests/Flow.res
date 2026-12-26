@@ -44,16 +44,18 @@ module UnarchiveProduct = ReventlessGwt.Flow_GWT.DecisionStep(
   UnarchiveProduct_Decision,
 )
 
+// Automations
+module MarkDownCategoryForSale = ReventlessGwt.Flow_GWT.AutomationOverViewStep(
+  MarkDownCategoryForSale,
+  MarkDownCategoryForSale_Automation,
+  Products,
+  Products_Projection,
+)
+
 // Views
 module Categories = ReventlessGwt.Flow_GWT.ViewStep(Categories, Categories_Projection)
 module ProductDemand = ReventlessGwt.Flow_GWT.ViewStep(ProductDemand, ProductDemand_Projection)
 module Products = ReventlessGwt.Flow_GWT.ViewStep(Products, Products_Projection)
-
-// Automations
-module MarkDownCategoryForSale = ReventlessGwt.Flow_GWT.AutomationStep(
-  MarkDownCategoryForSale,
-  MarkDownCategoryForSale_Automation,
-)
 
 // Ways in
 module ImportProduct = ReventlessGwt.Flow_GWT.InboundStep(ImportProduct, ImportProduct_Translation)

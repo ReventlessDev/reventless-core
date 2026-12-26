@@ -21,6 +21,12 @@ module SyncCatalogProduct = ReventlessGwt.Flow_GWT.DecisionStep(
   SyncCatalogProduct_Decision,
 )
 
+// Automations
+module AutoShipOrder = ReventlessGwt.Flow_GWT.AutomationStep(
+  AutoShipOrder,
+  AutoShipOrder_Automation,
+)
+
 // Views
 module AvailableProducts = ReventlessGwt.Flow_GWT.ViewStep(
   AvailableProducts,
@@ -28,12 +34,6 @@ module AvailableProducts = ReventlessGwt.Flow_GWT.ViewStep(
 )
 module Customers = ReventlessGwt.Flow_GWT.ViewStep(Customers, Customers_Projection)
 module Orders = ReventlessGwt.Flow_GWT.ViewStep(Orders, Orders_Projection)
-
-// Automations
-module AutoShipOrder = ReventlessGwt.Flow_GWT.AutomationStep(
-  AutoShipOrder,
-  AutoShipOrder_Automation,
-)
 
 // Ways out
 module SendOrderConfirmation = ReventlessGwt.Flow_GWT.OutboundStep(

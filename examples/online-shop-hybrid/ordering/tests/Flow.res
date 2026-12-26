@@ -27,22 +27,6 @@ module SyncCatalogProduct = ReventlessGwt.Flow_GWT.DecisionStep(
 // Aggregates
 module Customer = ReventlessGwt.Flow_GWT.AggregateStep(Customer, Customer_Decision)
 
-// Views
-module AvailableProducts = ReventlessGwt.Flow_GWT.ViewStep(
-  AvailableProducts,
-  AvailableProducts_Projection,
-)
-module Notices = ReventlessGwt.Flow_GWT.ViewStep(Notices, Notices_Projection)
-module NotificationDeliveries = ReventlessGwt.Flow_GWT.ViewStep(
-  NotificationDeliveries,
-  NotificationDeliveries_Projection,
-)
-module NotificationSubscriptions = ReventlessGwt.Flow_GWT.ViewStep(
-  NotificationSubscriptions,
-  NotificationSubscriptions_Projection,
-)
-module Orders = ReventlessGwt.Flow_GWT.ViewStep(Orders, Orders_Projection)
-
 // Automations
 module AutoShipOrder = ReventlessGwt.Flow_GWT.AutomationStep(
   AutoShipOrder,
@@ -64,6 +48,22 @@ module NotificationIntake = ReventlessGwt.Flow_GWT.AutomationStep(
   NotificationIntake,
   NotificationIntake_Automation,
 )
+
+// Views
+module AvailableProducts = ReventlessGwt.Flow_GWT.ViewStep(
+  AvailableProducts,
+  AvailableProducts_Projection,
+)
+module Notices = ReventlessGwt.Flow_GWT.ViewStep(Notices, Notices_Projection)
+module NotificationDeliveries = ReventlessGwt.Flow_GWT.ViewStep(
+  NotificationDeliveries,
+  NotificationDeliveries_Projection,
+)
+module NotificationSubscriptions = ReventlessGwt.Flow_GWT.ViewStep(
+  NotificationSubscriptions,
+  NotificationSubscriptions_Projection,
+)
+module Orders = ReventlessGwt.Flow_GWT.ViewStep(Orders, Orders_Projection)
 
 // Ways out
 module AnnounceRecipientContact = ReventlessGwt.Flow_GWT.OutboundStep(

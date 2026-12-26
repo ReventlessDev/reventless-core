@@ -54,6 +54,8 @@ type resolved = {
   automationSliceTargets: Dict.t<option<string>>,
   inboundTranslationSliceTargets: Dict.t<option<string>>,
   outboundTranslationSliceTargets: Dict.t<option<string>>,
+  // AutomationSlice stem → the view it works through (`module Rows = <View>`)
+  automationRows: Dict.t<string>,
   // StateChangeSlice stems carrying `@@reventless.async` — codegen emits
   // `Platform.StateChangeSlice.MakeAsync` for these (CommandPending response).
   asyncStateChangeSlices: Dict.t<bool>,
@@ -172,6 +174,22 @@ let extractTargetName = (filePath: string): option<string> => {
   | _ => None
   }
 }
+
+// The view an automation file works through: the name `module Rows = <View>`
+// gives. None when it declares none.
+let extractRows = (filePath: string): option<string> =>
+  switch NodeFs.readFileSync(filePath) {
+  | content =>
+    content
+    ->String.split("\n")
+    ->Array.findMap(line => {
+      let trimmed = line->codeOf->String.trim
+      trimmed->String.startsWith("module Rows = ")
+        ? Some(trimmed->String.slice(~start=String.length("module Rows = "))->String.trim)
+        : None
+    })
+  | exception _ => None
+  }
 
 // Returns true if the spec file declares the given file-level attribute
 // (e.g. `@@reventless.async`, `@@reventless.systemCallable`). Falls back to
@@ -311,6 +329,7 @@ let resolve = (discovered: array<Discovery.discoveredFile>, ~srcDir: string): re
   let outboundTranslationSlices = []
   // Spec file paths, for the slices whose source the generator reads
   let automationSlicePaths: Dict.t<string> = Dict.make()
+  let automationRows: Dict.t<string> = Dict.make()
   let inboundTranslationSlicePaths: Dict.t<string> = Dict.make()
   let outboundTranslationSlicePaths: Dict.t<string> = Dict.make()
   let aggregateSpecs: array<string> = []
@@ -358,6 +377,16 @@ let resolve = (discovered: array<Discovery.discoveredFile>, ~srcDir: string): re
       if !isImplStem(stem) {
         automationSlices->Array.push(stem)
         automationSlicePaths->Dict.set(stem, path)
+      } else if stem->String.endsWith(implSuffixForAutomation) {
+        extractRows(path)->Option.forEach(view =>
+          automationRows->Dict.set(
+            stem->String.slice(
+              ~start=0,
+              ~end=stem->String.length - implSuffixForAutomation->String.length,
+            ),
+            view,
+          )
+        )
       }
     | InboundTranslationSlice =>
       if !isImplStem(stem) {
@@ -489,6 +518,7 @@ let resolve = (discovered: array<Discovery.discoveredFile>, ~srcDir: string): re
     inboundTranslationSlices: inboundTranslationSlices->sortedStems,
     outboundTranslationSlices: outboundTranslationSlices->sortedStems,
     automationSliceTargets: buildTargets(automationSlices, automationSlicePaths),
+    automationRows,
     inboundTranslationSliceTargets: buildTargets(
       inboundTranslationSlices,
       inboundTranslationSlicePaths,
