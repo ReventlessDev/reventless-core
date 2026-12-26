@@ -718,6 +718,22 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-26
+- feat(gwt): a flow's automation is handed the rows of the view it works through ([8fb411a](https://github.com/ReventlessDev/reventless-core/commit/8fb411a6ad8ce5f0857c34b4027039b82bf00a6d))
+
+### 2026-12-24
+- docs(notification): push is prepared, and sent by no platform yet ([412b7c3](https://github.com/ReventlessDev/reventless-core/commit/412b7c320cf46b9cd92fcf34baa473d5f1590959))
+- docs(notification): an app that wants a digest brings what gathers it ([2aee0d0](https://github.com/ReventlessDev/reventless-core/commit/2aee0d01699b0e20ee8324d22f3dab1e54e2dc6f))
+- fix(local): two plugins may each have an automation of the same name ([e671a16](https://github.com/ReventlessDev/reventless-core/commit/e671a16bc85af8597d42dffeb63d4078bd96ee43))
+- fix(local): unfinished outgoing calls survive a restart and are retried ([bfb718b](https://github.com/ReventlessDev/reventless-core/commit/bfb718b15a73658fbf13dbc8c93be453e2babcfa))
+- fix(local): an automation's waiting items survive a restart ([2e48fbf](https://github.com/ReventlessDev/reventless-core/commit/2e48fbfb6c49f7612de613b5a2eb21b858c666ad))
+- feat(examples): the online shop keeps order updates in the app ([29a4652](https://github.com/ReventlessDev/reventless-core/commit/29a46521835e3af6c61789a4700542792bab9216))
+- feat(notification): a held notice is released when its time is up ([42f6d84](https://github.com/ReventlessDev/reventless-core/commit/42f6d849180efce789db23f39d499a75200eb4b3))
+- feat(notification): a notice can wait, and is dropped when it was seen ([d56d39f](https://github.com/ReventlessDev/reventless-core/commit/d56d39fe8d447e7a72c7ad7ecc496dcd9caaaa29))
+- feat(notification): push reaches every device a person has ([b9df0e7](https://github.com/ReventlessDev/reventless-core/commit/b9df0e71d3a574b106338f7ffaff302bf1b6528a))
+
+### 2026-12-23
+- feat(notification): a recipient reads their notices in the app ([05c5bcf](https://github.com/ReventlessDev/reventless-core/commit/05c5bcf87f44c87deeca10c16c44f47885ddd459))
 ### 2026-12-10
 - Build an automation's rows from its scenario's events ([bf01d01](https://github.com/ReventlessDev/reventless-core/commit/bf01d016a37525728678b5490e06b8b3a008a593))
 
