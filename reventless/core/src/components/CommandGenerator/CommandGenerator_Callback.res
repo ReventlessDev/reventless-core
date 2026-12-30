@@ -218,6 +218,10 @@ let makeGenerateCommand = (
   // The platform's clock: when the command path takes a command. A test pins it.
   ~now: unit => string=Message.nowAsISOString,
 ): CommandGenerator.commandGenerator => {
+  // Registered when the generator is built, not at the first decode: the "generated command"
+  // line prints a command before decoding it, and would otherwise show the personal fields
+  // of a process's first command.
+  Reventless.LogRedaction.register(commandSchema)
   // A command refused before its handler ran: one warning with its ids, and, when the caller
   // may not act, the outcome a handler would have reported. A payload that cannot be decoded
   // is the caller's mistake, not a refusal of access, and reaches no outcome listener.

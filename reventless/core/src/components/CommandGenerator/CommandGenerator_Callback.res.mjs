@@ -14,6 +14,7 @@ import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semanti
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as LogRedaction$Reventless from "@reventlessdev/reventless-spec/src/util/LogRedaction.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as ReferenceCode$Reventless from "@reventlessdev/reventless-spec/src/semantic/ReferenceCode.res.mjs";
 import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
@@ -160,6 +161,7 @@ function makeGenerateCommand(publishJsons, publishJsonsAndWait, serviceName, com
   let stripIdFromParams = stripIdFromParamsOpt !== undefined ? stripIdFromParamsOpt : true;
   let secrets = secretsOpt !== undefined ? secretsOpt : Secrets_Node_Backend$ReventlessCore.provider;
   let now = nowOpt !== undefined ? nowOpt : Message$ReventlessCore.nowAsISOString;
+  LogRedaction$Reventless.register(commandSchema);
   let refusedBeforeHandler = (meta, reason, access) => {
     Effect.runSync(EffectLogger$ReventlessCore.logWarn(`CommandGenerator(` + serviceName + `)`, undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, meta), `refused before its handler: ` + reason));
     if (access) {
