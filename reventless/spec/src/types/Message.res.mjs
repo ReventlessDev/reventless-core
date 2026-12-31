@@ -215,17 +215,17 @@ function decodeEvent(json, schema) {
 function parseHealedEnvelope(json, envelopeSchema, payload) {
   try {
     return Util_Sury$Reventless.fromJson(json, envelopeSchema);
-  } catch (exn) {
+  } catch (firstErr) {
     let match = fillMissingDefaults(envelopeSchema, json, []);
     let match$1 = Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), obj => obj[payload]);
-    let filled;
-    if (typeof match === "object" && match !== null && !Array.isArray(match) && match$1 !== undefined) {
-      match[payload] = match$1;
-      filled = match;
-    } else {
-      filled = match;
+    if (typeof match === "object" && match !== null && !Array.isArray(match)) {
+      if (match$1 !== undefined) {
+        match[payload] = match$1;
+        return Util_Sury$Reventless.fromJson(match, envelopeSchema);
+      }
+      throw firstErr;
     }
-    return Util_Sury$Reventless.fromJson(filled, envelopeSchema);
+    throw firstErr;
   }
 }
 

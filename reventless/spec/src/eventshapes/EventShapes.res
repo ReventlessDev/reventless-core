@@ -19,7 +19,8 @@ external numberFormatName: S.numberFormat => string = "%identity"
 /** A schema as stored, in a canonical form: sorted fields, no titles or
     descriptions, no rule a value type adds. */
 let rec describe = (schema: S.t<unknown>): JSON.t =>
-  switch Pii.fieldMarker(schema) {
+  // On this schema only: an optional field's marker sits on the member inside the wrapper.
+  switch Pii.markerOf(schema) {
   | Some(_) => obj([("pii", describePlain(schema))])
   | None => describePlain(schema)
   }
@@ -225,58 +226,62 @@ let parse = (text: string): result<file, string> =>
 let field = (json: JSON.t, key: string): option<JSON.t> =>
   json->JSON.Decode.object->Option.flatMap(d => d->Dict.get(key))
 
-/** How the fields of a stored shape fit a newer one, as the reasons they do not:
-    a field removed, retyped, newly required or newly personal. A field may be added
-    if it is optional, and a required one may become optional. */
-let rec misfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> =>
+/** How a stored shape fits a newer one, as the reasons it does not: a field removed,
+    retyped, newly required or newly personal. A field may be added if it is optional,
+    a required one may become optional, and a union may gain members: events stored
+    before read through all of these. */
+let rec misfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> => {
+  let at = name => path == "" ? name : `${path}.${name}`
+  let here = path == "" ? "the details" : path
   if kept == current {
     []
   } else {
-    switch (
-      kept->field("object")->Option.flatMap(JSON.Decode.object),
-      current->field("object")->Option.flatMap(JSON.Decode.object),
-    ) {
-    | (Some(k), Some(c)) =>
-      let at = name => path == "" ? name : `${path}.${name}`
-      let removedOrChanged =
-        k
-        ->Dict.toArray
-        ->Array.flatMap(((name, kf)) =>
-          switch c->Dict.get(name) {
-          | None => [`${at(name)} removed`]
-          | Some(cf) => fieldMisfits(~path=at(name), kf, cf)
-          }
-        )
-      let added =
-        c
-        ->Dict.toArray
-        ->Array.filterMap(((name, cf)) =>
-          switch (k->Dict.get(name), cf->field("optional")) {
-          | (None, None) => Some(`${at(name)} added as required`)
-          | _ => None
-          }
-        )
-      removedOrChanged->Array.concat(added)
-    | _ => [`${path == "" ? "the details" : path} changed`]
-    }
-  }
-and fieldMisfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> =>
-  switch (kept->field("pii"), current->field("pii")) {
-  | (None, Some(_)) => [`${path} newly marked @pii`]
-  | (Some(k), Some(c)) => fieldMisfits(~path, k, c)
-  | (Some(_), None) => [`${path} no longer marked @pii`]
-  | (None, None) =>
-    switch (kept->field("optional"), current->field("optional")) {
-    | (Some(k), Some(c)) => fieldMisfits(~path, k, c)
-    | (None, Some(c)) => fieldMisfits(~path, kept, c)
-    | (Some(_), None) => [`${path} now required`]
+    switch (kept->field("pii"), current->field("pii")) {
+    | (None, Some(_)) => [`${here} newly marked @pii`]
+    | (Some(_), None) => [`${here} no longer marked @pii`]
+    | (Some(k), Some(c)) => misfits(~path, k, c)
     | (None, None) =>
-      switch (kept->field("object"), current->field("object")) {
-      | (Some(_), Some(_)) => misfits(~path, kept, current)
-      | _ => kept == current ? [] : [`${path} changed type`]
+      switch (kept->field("optional"), current->field("optional")) {
+      | (Some(k), Some(c)) => misfits(~path, k, c)
+      | (None, Some(c)) => misfits(~path, kept, c)
+      | (Some(_), None) => [`${here} now required`]
+      | (None, None) =>
+        let inner = key => (kept->field(key), current->field(key))
+        switch (inner("object"), inner("array"), inner("dict"), inner("nullable"), inner("anyOf")) {
+        | ((Some(Object(k)), Some(Object(c))), _, _, _, _) =>
+          let removedOrChanged =
+            k
+            ->Dict.toArray
+            ->Array.flatMap(((name, kf)) =>
+              switch c->Dict.get(name) {
+              | None => [`${at(name)} removed`]
+              | Some(cf) => misfits(~path=at(name), kf, cf)
+              }
+            )
+          let added =
+            c
+            ->Dict.toArray
+            ->Array.filterMap(((name, cf)) =>
+              switch (k->Dict.get(name), cf->field("optional")) {
+              | (None, None) => Some(`${at(name)} added as required`)
+              | _ => None
+              }
+            )
+          removedOrChanged->Array.concat(added)
+        | (_, (Some(k), Some(c)), _, _, _) | (_, _, (Some(k), Some(c)), _, _) =>
+          misfits(~path=`${here}[]`, k, c)
+        | (_, _, _, (Some(k), Some(c)), _) => misfits(~path, k, c)
+        | (_, _, _, (None, Some(c)), _) => misfits(~path, kept, c)
+        | (_, _, _, _, (Some(Array(k)), Some(Array(c)))) =>
+          // Every stored member must still be one; new members are fine.
+          k->Array.every(m => c->Array.includes(m)) ? [] : [`${here} lost a case`]
+        | (_, _, _, _, (None, Some(Array(c)))) if c->Array.includes(kept) => []
+        | _ => [`${here} changed type`]
+        }
       }
     }
   }
+}
 
 let describeShape = (shape: JSON.t): string =>
   switch shape->field("object")->Option.flatMap(JSON.Decode.object) {
@@ -300,7 +305,9 @@ let unreadable = (~where: string, ~kept: file, ~current: file): array<string> =>
             k.shape,
           )}; ${what}`
       switch currentTypes->Dict.get(eventType) {
-      | None if log == slicesLog => []
+      // Nothing reads a type no slice produces any more, nor the log of an aggregate
+      // that is gone.
+      | None if log == slicesLog || current.logs->Dict.get(log)->Option.isNone => []
       | None => [says("this code has no such event, and the aggregate replays every event")]
       | Some(c) =>
         let byVersion = if c.version == k.version {

@@ -116,10 +116,13 @@ let withSentAt = (json: JSON.t, ~commandSchema: S.t<'command>): JSON.t =>
   }
 
 /** A command that does not fit the code that received it: a field it lacks, or one
-    this code does not know. Names the command and the field, never a value. */
+    this code does not know. Names the command and the field, never a value. `byRule`:
+    the shape fits and a value type's rule refused a value, which sending it again in the
+    same shape cannot change. */
 exception UnfitCommand({
   commandType: string,
   reason: string,
+  byRule: bool,
 })
 
 let unfitMessage = (~commandType, ~reason) => `${commandType} does not fit this code: ${reason}`
@@ -141,24 +144,52 @@ let unknownFields = (commandSchema: S.t<'command>, command: JSON.t): array<strin
 
 /** A command envelope decoded strictly: nothing is invented for a field it lacks, and a
     field its type does not declare is refused, either way with `UnfitCommand`. Only
-    the envelope is healed, and `withSentAt` fills what the framework sets. */
+    the envelope is healed, and `withSentAt` fills what the framework sets. The
+    framework's own commands, registered with `healOnRead`, are healed whole. */
 let decodeCommand' = (json, idSchema, commandSchema) => {
   let json = json->withSentAt(~commandSchema)
-  let commandType = json->payloadName(~payload="command")
-  switch json
-  ->JSON.Decode.object
-  ->Option.flatMap(envelope => envelope->Dict.get("command"))
-  ->Option.mapOr([], command => unknownFields(commandSchema, command)) {
-  | [] => ()
-  | fields =>
-    throw(UnfitCommand({commandType, reason: `unknown field(s) ${fields->Array.join(", ")}`}))
-  }
-  switch json->parseHealedEnvelope(toCommandSchema'(idSchema, commandSchema), ~payload="command") {
-  | command' => command'
-  | exception exn =>
-    throw(UnfitCommand({commandType, reason: exn->Reventless.Util_Sury.exnMessage}))
+  let envelopeSchema = toCommandSchema'(idSchema, commandSchema)
+  if healsOnRead(commandSchema) {
+    json->parseJsonTolerant(envelopeSchema)
+  } else {
+    let commandType = json->payloadName(~payload="command")
+    switch json
+    ->JSON.Decode.object
+    ->Option.flatMap(envelope => envelope->Dict.get("command"))
+    ->Option.mapOr([], command => unknownFields(commandSchema, command)) {
+    | [] => ()
+    | fields =>
+      throw(
+        UnfitCommand({
+          commandType,
+          reason: `unknown field(s) ${fields->Array.join(", ")}`,
+          byRule: false,
+        }),
+      )
+    }
+    switch json->parseHealedEnvelope(envelopeSchema, ~payload="command") {
+    | command' => command'
+    | exception exn =>
+      // The shape fits when it parses with the value types' rules set aside.
+      let byRule = switch Reventless.Semantic.readingRecorded(() =>
+        json->parseHealedEnvelope(envelopeSchema, ~payload="command")
+      ) {
+      | _ => true
+      | exception _ => false
+      }
+      throw(UnfitCommand({commandType, reason: exn->Reventless.Util_Sury.exnMessage, byRule}))
+    }
   }
 }
+
+/** Why a recorded event or a command could not be read, in words a log line may hold:
+    the type and the field, never a value. */
+let describeExn = (exn: exn): string =>
+  switch exn {
+  | UnreadableEvent({eventType, reason}) => unreadableMessage(~eventType, ~reason)
+  | UnfitCommand({commandType, reason}) => unfitMessage(~commandType, ~reason)
+  | exn => exn->Reventless.Util_Sury.exnMessage
+  }
 
 let encodeEvent' = (event', idSchema, eventSchema) =>
   event'->Reventless.Util_Sury.toJson(toEventSchema'(idSchema, eventSchema))

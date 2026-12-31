@@ -92,15 +92,17 @@ function recordOf(loaded) {
 let git = DeploymentProvenance$Reventless.run;
 
 function branchRef(cwd, branch) {
-  return [
-    `refs/remotes/origin/` + branch,
-    `refs/heads/` + branch
-  ].find(ref => Stdlib_Option.isSome(DeploymentProvenance$Reventless.run(cwd, [
+  let ref = Stdlib_Option.isSome(DeploymentProvenance$Reventless.run(cwd, [
+    "remote",
+    "get-url",
+    "origin"
+  ])) ? `refs/remotes/origin/` + branch : `refs/heads/` + branch;
+  return Stdlib_Option.map(DeploymentProvenance$Reventless.run(cwd, [
     "rev-parse",
     "--verify",
     "--quiet",
     ref
-  ])));
+  ]), param => ref);
 }
 
 function newestTag(cwd, pattern) {

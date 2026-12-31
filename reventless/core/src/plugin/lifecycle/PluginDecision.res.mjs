@@ -4,7 +4,9 @@ import * as Sury from "sury";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Plugin$Reventless from "@reventlessdev/reventless-spec/src/components/Plugin.res.mjs";
+import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 import * as Plugin$ReventlessCore from "../component/Plugin.res.mjs";
+import * as PluginSpec$ReventlessCore from "./PluginSpec.res.mjs";
 
 let versionStatusSchema = Sury.union([
   Sury.literal("Connected"),
@@ -375,6 +377,8 @@ function evolve(state, event) {
   let def$3 = event._0;
   return setStatus(def$3.version, "Connected", def$3);
 }
+
+Message$Reventless.healOnRead(PluginSpec$ReventlessCore.commandSchema);
 
 let Spec;
 

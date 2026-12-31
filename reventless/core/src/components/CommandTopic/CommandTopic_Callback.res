@@ -18,11 +18,17 @@ module Make = (Spec: ReventlessInfra.CommandTopic.T, Ops: Ops with module Spec =
       Effect.sync(() =>
         switch json->Message.decodeCommand'(Spec.Id.schema, Spec.commandSchema) {
         | command' => Some({ReventlessInfra.CommandTopic.reference, command: command'})
-        | exception Message.UnfitCommand({commandType, reason}) =>
+        | exception Message.UnfitCommand({commandType, reason, byRule}) =>
           let detail = Message.unfitMessage(~commandType, ~reason)
           EffectLogger.logError(~comp, `refused: ${detail}`)->Effect.runSync
           refused->Array.push(
-            CommandTopic_Helpers.refuseUnfit(~component=Spec.name, json, ~reference, ~detail),
+            CommandTopic_Helpers.refuseUnfit(
+              ~component=Spec.name,
+              json,
+              ~reference,
+              ~detail,
+              ~byRule,
+            ),
           )
           None
         | exception err =>

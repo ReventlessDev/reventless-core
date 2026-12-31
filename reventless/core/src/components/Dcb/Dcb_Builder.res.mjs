@@ -233,7 +233,27 @@ function Make(DcbEventLogStorage) {
       ]));
       let errors = DcbValidation$Reventless.validateProducedAndConsumed(produced.concat(aggregateProducedEvents), consumed);
       if (errors.TAG !== "Ok") {
-        refuse(name, errors._0);
+        let deciders = stateChangeSlices.map(Sc => Sc.Spec.name);
+        let match = Stdlib_Array.reduce(errors._0, [
+          [],
+          []
+        ], (param, e) => {
+          let r = param[1];
+          let d = param[0];
+          if (deciders.includes(e.sliceName)) {
+            return [
+              d.concat([e]),
+              r
+            ];
+          } else {
+            return [
+              d,
+              r.concat([e])
+            ];
+          }
+        });
+        match[1].forEach(err => log.error("Dcb_Builder", undefined, `DCB validation error (` + err.sliceName + `): ` + err.message));
+        refuse(name, match[0]);
       }
       let producedSchemas = produced.map(param => param[1]);
       let arr = producedSchemas.flatMap(DcbTag$Reventless.extractTaggedFields);

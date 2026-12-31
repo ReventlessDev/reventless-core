@@ -236,13 +236,16 @@ let buildSliceHandler = (
           ) {
           | decoded =>
             Some({ReventlessInfra.CommandTopic.command: decoded, reference: topicItem.reference})
-          | exception ReventlessCore.Message.UnfitCommand({commandType, reason}) =>
+          | exception ReventlessCore.Message.UnfitCommand({commandType, reason, byRule}) =>
+            let detail = ReventlessCore.Message.unfitMessage(~commandType, ~reason)
+            Console.error(`StateChangeSlice(${specName(spec)}): refused: ${detail}`)
             refused->Array.push(
               ReventlessCore.CommandTopic_Helpers.refuseUnfit(
                 ~component=specName(spec),
                 topicItem.command,
                 ~reference=topicItem.reference,
-                ~detail=ReventlessCore.Message.unfitMessage(~commandType, ~reason),
+                ~detail,
+                ~byRule,
               ),
             )
             None

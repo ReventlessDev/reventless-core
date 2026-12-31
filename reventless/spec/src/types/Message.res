@@ -392,17 +392,17 @@ let decodeEvent = (json, schema: S.t<'a>) =>
 let parseHealedEnvelope = (json, envelopeSchema: S.t<'a>, ~payload: string): 'a =>
   switch json->Util_Sury.fromJson(envelopeSchema) {
   | value => value
-  | exception _ =>
-    let filled = switch (
+  | exception firstErr =>
+    // An envelope without its payload is refused, never given an invented one.
+    switch (
       fillMissingDefaults(envelopeSchema, json, []),
       json->JSON.Decode.object->Option.flatMap(obj => obj->Dict.get(payload)),
     ) {
     | (Object(obj), Some(inner)) =>
       obj->Dict.set(payload, inner)
-      JSON.Object(obj)
-    | (other, _) => other
+      JSON.Object(obj)->Util_Sury.fromJson(envelopeSchema)
+    | _ => throw(firstErr)
     }
-    filled->Util_Sury.fromJson(envelopeSchema)
   }
 
 /** The variant name of an envelope's payload, `"unknown"` where it has none. */

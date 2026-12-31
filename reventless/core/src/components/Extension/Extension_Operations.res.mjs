@@ -121,7 +121,7 @@ function Make(MappingSpec) {
         event$p = Message$ReventlessCore.decodeEvent$p(eventJson$p, Id$Reventless.StringPure.schema, MappingSpec.eventSchema);
       } catch (raw_err) {
         let err = Primitive_exceptions.internalToException(raw_err);
-        let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(err), Stdlib_JsExn.message), "unknown");
+        let errMsg = Message$ReventlessCore.describeExn(err);
         return Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, EffectLogger$ReventlessCore.idsOfJson(eventJson$p), `Could not decode event': ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg));
       }
       let commandActions = mapIncomingEvent(event$p, pluginDef, Ops.queryEngine);

@@ -176,8 +176,7 @@ module MakeCounterHandler = (
               }
             } catch {
             | err =>
-              let errMsg =
-                err->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("unknown")
+              let errMsg = err->Message.describeExn
               EffectLogger.logError(
                 ~comp="EventMapper",
                 ~ids=EffectLogger.idsOf(eventMeta),

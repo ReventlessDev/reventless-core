@@ -282,27 +282,29 @@ let reportRejected = (
 
 /** Refuses a command envelope that does not fit the code that received it: reported to a
     producer that waits, and an `Error` for its reference, so a queued command is tried
-    again and then parked. `detail` names the command and the field, never a value. */
-let refuseUnfit = (~component, json: JSON.t, ~reference, ~detail): result<string, string> => {
+    again and then parked. Where only a value type's rule refused (`byRule`), sending it
+    again cannot help: the cause is the domain's and the queue lets it go. `detail` names
+    the command and the field, never a value. */
+let refuseUnfit = (~component, json: JSON.t, ~reference, ~detail, ~byRule=false): result<
+  string,
+  string,
+> => {
   let meta =
     json
     ->JSON.Decode.object
     ->Option.flatMap(envelope => envelope->Dict.get("meta"))
-    ->Option.flatMap(meta =>
-      switch meta->Reventless.Util_Sury.fromJson(Reventless.Message.metaSchema) {
-      | meta => Some(meta)
-      | exception _ => None
-      }
-    )
+    ->Option.flatMap(JSON.Decode.object)
+  let metaString = key =>
+    meta->Option.flatMap(m => m->Dict.get(key))->Option.flatMap(JSON.Decode.string)
   reportRejected(
     ~component,
-    ~cause=VersionMismatch,
-    ~correlationId=?meta->Option.map(m => m.correlationId),
-    ~causationId=?meta->Option.flatMap(m => m.causationId),
-    meta->Option.mapOr(reference, m => m.msgId),
+    ~cause=byRule ? DomainRejection : VersionMismatch,
+    ~correlationId=?metaString("correlationId"),
+    ~causationId=?metaString("causationId"),
+    metaString("msgId")->Option.getOr(reference),
     {errorCode: Reventless.CommandOutcome.code(UnfitCommand), errorDetail: detail},
   )
-  Error(reference)
+  byRule ? Ok(reference) : Error(reference)
 }
 
 // Placed here (rather than CommandTopic.res) so runInlineAndCollect can use commandOutcome

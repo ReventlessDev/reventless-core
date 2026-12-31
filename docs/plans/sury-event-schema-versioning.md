@@ -630,6 +630,17 @@ the bin). `validateProducedAndConsumed` refuses a reader that requires what its 
 optional (and accepts one that makes a required field optional); its findings are a start refusal
 (`event-shape-mismatch`) and fail the generated boundary test, which is now given the aggregates' events.
 
+The review of the first group (2026-12-31) found, and the same day fixed: the registry's commands
+and the plugin extension point's commands and events had lost their healing (now registered with
+`healOnRead`, the registry's commands in `PluginDecision`, since the PPX replaces `commandSchema` after
+the spec's last line); the comparison called an added union member, a new optional field inside a list
+and a new optional personal field breaking; a view's or an automation's reading stopped the start
+although no generated test checks it (only slices' findings stop it now; the others are logged as
+before); a command refused only by a value type's rule was told to try again (it is now `UnfitCommand`
+with the cause `DOMAIN`, and the queue lets it go); an envelope without its payload was given an
+invented one; and the check read an unpushed local branch as what production holds (only the remote's
+branch now, where there is a remote).
+
 Found while building: the compiler already refuses two cases, or two fields, under one stored name
 (`Duplicate literal`, `defined several times`), so the check adds nothing there. The tag keys recorded
 are those the schemas annotate, not the inferred read scope. Chosen alone 2026-12-31: a deploy
@@ -863,6 +874,9 @@ platform's hook (`LocalEventShapes`) keeps the record in its SQLite store (`even
 start with it through `EventShapes.start` (the same rules as [EH3](#eh3-a-changed-event-shape-fails-the-build)), keeps event types the code no longer has, and
 throws a `StartRefusal` (`stored-events-unreadable`) that names the reset; `seed:reset` removes the
 record with the events. A store in memory holds nothing and is not compared.
+
+Not built either: the reset taking away one event type's record when no such event is stored;
+`seed:reset` removes a plugin's whole record. Follow-up.
 
 Follow-up, decided alone 2026-12-31 as the smaller, reversible step: the AWS side ([EHQ6](#6-open-questions), at deploy,
 outside an `Output.apply`, reading a record item beside each log) and the local Postgres backend are not

@@ -296,7 +296,21 @@ module Make = (
         ~produced=produced->Array.concat(aggregateProducedEvents),
         ~consumed,
       ) {
-      | Error(errors) => refuse(~component=name, errors)
+      | Error(errors) =>
+        // A decision that cannot read what is produced stops the start, as the generated
+        // boundary test does; a view's or an automation's reading is logged as before.
+        let deciders =
+          stateChangeSlices->Array.map((module(Sc: StateChangeSlice.T)) => Sc.Spec.name)
+        let (decisions, readers) =
+          errors->Array.reduce(([], []), ((d, r), e) =>
+            deciders->Array.includes(e.sliceName)
+              ? (d->Array.concat([e]), r)
+              : (d, r->Array.concat([e]))
+          )
+        readers->Array.forEach(err =>
+          log.error(~comp="Dcb_Builder", `DCB validation error (${err.sliceName}): ${err.message}`)
+        )
+        refuse(~component=name, decisions)
       | Ok() => ()
       }
 

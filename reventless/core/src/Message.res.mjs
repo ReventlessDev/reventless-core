@@ -119,6 +119,10 @@ function unknownFields(commandSchema, command) {
 
 function decodeCommand$p(json, idSchema, commandSchema) {
   let json$1 = withSentAt(json, commandSchema);
+  let envelopeSchema = toCommandSchema$p(idSchema, commandSchema);
+  if (Message$Reventless.healsOnRead(commandSchema)) {
+    return Message$Reventless.parseJsonTolerant(json$1, envelopeSchema);
+  }
   let commandType = Message$Reventless.payloadName(json$1, "command");
   let fields = Stdlib_Option.mapOr(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json$1), envelope => envelope["command"]), [], command => unknownFields(commandSchema, command));
   if (fields.length !== 0) {
@@ -126,19 +130,38 @@ function decodeCommand$p(json, idSchema, commandSchema) {
       RE_EXN_ID: UnfitCommand,
       commandType: commandType,
       reason: `unknown field(s) ` + fields.join(", "),
+      byRule: false,
       Error: new Error()
     };
   }
   try {
-    return Message$Reventless.parseHealedEnvelope(json$1, toCommandSchema$p(idSchema, commandSchema), "command");
+    return Message$Reventless.parseHealedEnvelope(json$1, envelopeSchema, "command");
   } catch (raw_exn) {
     let exn = Primitive_exceptions.internalToException(raw_exn);
+    let byRule;
+    try {
+      Semantic$Reventless.readingRecorded(() => Message$Reventless.parseHealedEnvelope(json$1, envelopeSchema, "command"));
+      byRule = true;
+    } catch (exn$1) {
+      byRule = false;
+    }
     throw {
       RE_EXN_ID: UnfitCommand,
       commandType: commandType,
       reason: Util_Sury$Reventless.exnMessage(exn, undefined),
+      byRule: byRule,
       Error: new Error()
     };
+  }
+}
+
+function describeExn(exn) {
+  if (exn.RE_EXN_ID === Message$Reventless.UnreadableEvent) {
+    return Message$Reventless.unreadableMessage(exn.eventType, exn.reason);
+  } else if (exn.RE_EXN_ID === UnfitCommand) {
+    return unfitMessage(exn.commandType, exn.reason);
+  } else {
+    return Util_Sury$Reventless.exnMessage(exn, undefined);
   }
 }
 
@@ -616,6 +639,7 @@ export {
   unfitMessage,
   unknownFields,
   decodeCommand$p,
+  describeExn,
   encodeEvent$p,
   encodeCommand$p,
   uuid,

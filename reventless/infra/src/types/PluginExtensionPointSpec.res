@@ -46,6 +46,11 @@ type event =
   | PluginActivated(pluginDefinition)
   | PluginRetired(pluginDefinition)
 
+// A plugin of another framework release sends and receives these, and the definition
+// gains fields between releases, so they are healed on read.
+let () = Reventless.Message.healOnRead(commandSchema)
+let () = Reventless.Message.healOnRead(eventSchema)
+
 // Order is load-bearing: sury strands constructors declared after a run of two or
 // more same-shaped ones, so union-carrying payloads must lead (DZakh/sury#392).
 @schema

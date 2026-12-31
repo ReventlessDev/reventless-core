@@ -21,7 +21,7 @@ function obj(entries) {
 }
 
 function describe(schema) {
-  let match = Pii$Reventless.fieldMarker(schema);
+  let match = Pii$Reventless.markerOf(schema);
   if (match !== undefined) {
     return Object.fromEntries([[
         "pii",
@@ -324,13 +324,11 @@ function field(json, key) {
   return Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), d => d[key]);
 }
 
-function misfits(path, kept, current) {
-  if (Primitive_object.equal(kept, current)) {
-    return [];
-  }
-  let match = Stdlib_Option.flatMap(field(kept, "object"), Stdlib_JSON.Decode.object);
-  let match$1 = Stdlib_Option.flatMap(field(current, "object"), Stdlib_JSON.Decode.object);
-  if (match !== undefined && match$1 !== undefined) {
+function misfits(_path, _kept, _current) {
+  while (true) {
+    let current = _current;
+    let kept = _kept;
+    let path = _path;
     let at = name => {
       if (path === "") {
         return name;
@@ -338,54 +336,28 @@ function misfits(path, kept, current) {
         return path + `.` + name;
       }
     };
-    let removedOrChanged = Object.entries(match).flatMap(param => {
-      let name = param[0];
-      let cf = match$1[name];
-      if (cf !== undefined) {
-        return fieldMisfits(at(name), param[1], cf);
-      } else {
-        return [at(name) + ` removed`];
-      }
-    });
-    let added = Stdlib_Array.filterMap(Object.entries(match$1), param => {
-      let name = param[0];
-      let match$2 = match[name];
-      let match$3 = field(param[1], "optional");
-      if (match$2 !== undefined || match$3 !== undefined) {
-        return;
-      } else {
-        return at(name) + ` added as required`;
-      }
-    });
-    return removedOrChanged.concat(added);
-  }
-  return [(
-      path === "" ? "the details" : path
-    ) + ` changed`];
-}
-
-function fieldMisfits(path, _kept, _current) {
-  while (true) {
-    let current = _current;
-    let kept = _kept;
+    let here = path === "" ? "the details" : path;
+    if (Primitive_object.equal(kept, current)) {
+      return [];
+    }
     let match = field(kept, "pii");
     let match$1 = field(current, "pii");
     if (match !== undefined) {
       if (match$1 === undefined) {
-        return [path + ` no longer marked @pii`];
+        return [here + ` no longer marked @pii`];
       }
       _current = match$1;
       _kept = match;
       continue;
     }
     if (match$1 !== undefined) {
-      return [path + ` newly marked @pii`];
+      return [here + ` newly marked @pii`];
     }
     let match$2 = field(kept, "optional");
     let match$3 = field(current, "optional");
     if (match$2 !== undefined) {
       if (match$3 === undefined) {
-        return [path + ` now required`];
+        return [here + ` now required`];
       }
       _current = match$3;
       _kept = match$2;
@@ -395,16 +367,141 @@ function fieldMisfits(path, _kept, _current) {
       _current = match$3;
       continue;
     }
-    let match$4 = field(kept, "object");
-    let match$5 = field(current, "object");
-    if (match$4 !== undefined && match$5 !== undefined) {
-      return misfits(path, kept, current);
-    }
-    if (Primitive_object.equal(kept, current)) {
-      return [];
+    let inner = key => [
+      field(kept, key),
+      field(current, key)
+    ];
+    let match$4 = inner("object");
+    let match$5 = inner("array");
+    let match$6 = inner("dict");
+    let match$7 = inner("nullable");
+    let match$8 = inner("anyOf");
+    let k;
+    let c;
+    let match$9 = match$4[0];
+    let exit = 0;
+    let exit$1 = 0;
+    if (typeof match$9 === "object" && match$9 !== null && !Array.isArray(match$9)) {
+      let match$10 = match$4[1];
+      if (match$10 !== undefined) {
+        if (typeof match$10 === "object" && match$10 !== null && !Array.isArray(match$10)) {
+          let removedOrChanged = Object.entries(match$9).flatMap(param => {
+            let name = param[0];
+            let cf = match$10[name];
+            if (cf !== undefined) {
+              return misfits(at(name), param[1], cf);
+            } else {
+              return [at(name) + ` removed`];
+            }
+          });
+          let added = Stdlib_Array.filterMap(Object.entries(match$10), param => {
+            let name = param[0];
+            let match$11 = match$9[name];
+            let match$12 = field(param[1], "optional");
+            if (match$11 !== undefined || match$12 !== undefined) {
+              return;
+            } else {
+              return at(name) + ` added as required`;
+            }
+          });
+          return removedOrChanged.concat(added);
+        }
+        exit$1 = 3;
+      } else {
+        exit$1 = 3;
+      }
     } else {
-      return [path + ` changed type`];
+      exit$1 = 3;
     }
+    if (exit$1 === 3) {
+      let k$1 = match$5[0];
+      let exit$2 = 0;
+      if (k$1 !== undefined) {
+        let c$1 = match$5[1];
+        if (c$1 !== undefined) {
+          k = k$1;
+          c = c$1;
+        } else {
+          exit$2 = 4;
+        }
+      } else {
+        exit$2 = 4;
+      }
+      if (exit$2 === 4) {
+        let k$2 = match$6[0];
+        let exit$3 = 0;
+        if (k$2 !== undefined) {
+          let c$2 = match$6[1];
+          if (c$2 !== undefined) {
+            k = k$2;
+            c = c$2;
+          } else {
+            exit$3 = 5;
+          }
+        } else {
+          exit$3 = 5;
+        }
+        if (exit$3 === 5) {
+          let k$3 = match$7[0];
+          let exit$4 = 0;
+          if (k$3 !== undefined) {
+            let c$3 = match$7[1];
+            if (c$3 !== undefined) {
+              _current = c$3;
+              _kept = k$3;
+              continue;
+            }
+            exit$4 = 6;
+          } else {
+            let c$4 = match$7[1];
+            if (c$4 !== undefined) {
+              _current = c$4;
+              continue;
+            }
+            exit$4 = 6;
+          }
+          if (exit$4 === 6) {
+            let match$11 = match$8[0];
+            if (match$11 !== undefined) {
+              if (Array.isArray(match$11)) {
+                let match$12 = match$8[1];
+                if (match$12 !== undefined) {
+                  if (Array.isArray(match$12)) {
+                    if (match$11.every(m => match$12.includes(m))) {
+                      return [];
+                    } else {
+                      return [here + ` lost a case`];
+                    }
+                  }
+                  exit = 2;
+                } else {
+                  exit = 2;
+                }
+              } else {
+                exit = 2;
+              }
+            } else {
+              let match$13 = match$8[1];
+              if (Array.isArray(match$13)) {
+                if (match$13.includes(kept)) {
+                  return [];
+                }
+                exit = 2;
+              } else {
+                exit = 2;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (exit === 2) {
+      return [here + ` changed type`];
+    }
+    _current = c;
+    _kept = k;
+    _path = here + `[]`;
+    continue;
   };
 }
 
@@ -427,7 +524,7 @@ function unreadable(where, kept, current) {
       let says = what => eventType + ` (` + log + `): ` + where + ` version ` + k.version.toString() + ` ` + describeShape(k.shape) + `; ` + what;
       let c = currentTypes[eventType];
       if (c === undefined) {
-        if (log === slicesLog) {
+        if (log === slicesLog || Stdlib_Option.isNone(current.logs[log])) {
           return [];
         } else {
           return [says("this code has no such event, and the aggregate replays every event")];
@@ -514,7 +611,6 @@ export {
   parse,
   field,
   misfits,
-  fieldMisfits,
   describeShape,
   unreadable,
   stale,

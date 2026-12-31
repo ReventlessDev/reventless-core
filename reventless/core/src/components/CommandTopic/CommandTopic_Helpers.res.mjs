@@ -207,24 +207,25 @@ function reportRejected(component, cause, correlationId, causationId, claimedOpt
   });
 }
 
-function refuseUnfit(component, json, reference, detail) {
-  let meta = Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), envelope => envelope["meta"]), meta => {
-    let meta$1;
-    try {
-      meta$1 = Util_Sury$Reventless.fromJson(meta, Message$Reventless.metaSchema);
-    } catch (exn) {
-      return;
-    }
-    return meta$1;
-  });
-  reportRejected(component, "VersionMismatch", Stdlib_Option.map(meta, m => m.correlationId), Stdlib_Option.flatMap(meta, m => m.causationId), undefined, Stdlib_Option.mapOr(meta, reference, m => m.msgId), {
+function refuseUnfit(component, json, reference, detail, byRuleOpt) {
+  let byRule = byRuleOpt !== undefined ? byRuleOpt : false;
+  let meta = Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), envelope => envelope["meta"]), Stdlib_JSON.Decode.object);
+  let metaString = key => Stdlib_Option.flatMap(Stdlib_Option.flatMap(meta, m => m[key]), Stdlib_JSON.Decode.string);
+  reportRejected(component, byRule ? "DomainRejection" : "VersionMismatch", metaString("correlationId"), metaString("causationId"), undefined, Stdlib_Option.getOr(metaString("msgId"), reference), {
     errorCode: CommandOutcome$Reventless.code("UnfitCommand"),
     errorDetail: detail
   });
-  return {
-    TAG: "Error",
-    _0: reference
-  };
+  if (byRule) {
+    return {
+      TAG: "Ok",
+      _0: reference
+    };
+  } else {
+    return {
+      TAG: "Error",
+      _0: reference
+    };
+  }
 }
 
 function commandOutcomeToJson(outcome) {

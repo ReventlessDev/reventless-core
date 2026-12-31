@@ -1271,27 +1271,25 @@
             },
             "orderId": "string",
             "placedFrom": {
-              "pii": {
-                "optional": {
-                  "pii": {
-                    "anyOf": [
-                      {
-                        "object": {
-                          "$pii": {
-                            "const": "erased:v1"
-                          }
+              "optional": {
+                "pii": {
+                  "anyOf": [
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "erased:v1"
                         }
-                      },
-                      {
-                        "object": {
-                          "$pii": {
-                            "const": "forgotten:v1"
-                          }
+                      }
+                    },
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "forgotten:v1"
                         }
-                      },
-                      "string"
-                    ]
-                  }
+                      }
+                    },
+                    "string"
+                  ]
                 }
               }
             },
@@ -1299,27 +1297,25 @@
               "optional": "string"
             },
             "placedWith": {
-              "pii": {
-                "optional": {
-                  "pii": {
-                    "anyOf": [
-                      {
-                        "object": {
-                          "$pii": {
-                            "const": "erased:v1"
-                          }
+              "optional": {
+                "pii": {
+                  "anyOf": [
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "erased:v1"
                         }
-                      },
-                      {
-                        "object": {
-                          "$pii": {
-                            "const": "forgotten:v1"
-                          }
+                      }
+                    },
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "forgotten:v1"
                         }
-                      },
-                      "string"
-                    ]
-                  }
+                      }
+                    },
+                    "string"
+                  ]
                 }
               }
             },

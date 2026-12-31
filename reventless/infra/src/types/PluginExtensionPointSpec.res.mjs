@@ -2,6 +2,7 @@
 
 import * as Sury from "sury";
 import * as Plugin$Reventless from "@reventlessdev/reventless-spec/src/components/Plugin.res.mjs";
+import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 
 let timeoutSchema = Sury.int32;
 
@@ -62,6 +63,10 @@ let eventSchema = Sury.union([
     _0: s.m(Plugin$Reventless.pluginDefinitionSchema)
   }))
 ]);
+
+Message$Reventless.healOnRead(commandSchema);
+
+Message$Reventless.healOnRead(eventSchema);
 
 let directiveSchema = Sury.union([
   Sury.$schema(s => ({

@@ -175,7 +175,7 @@ module Make = (
       }
       await commandActions->apply
     | exception err =>
-      let errMsg = err->JsExn.fromException->Option.flatMap(JsExn.message)->Option.getOr("unknown")
+      let errMsg = err->Message.describeExn
       EffectLogger.logError(
         ~comp,
         ~ids=?EffectLogger.idsOfJson(eventJson'),

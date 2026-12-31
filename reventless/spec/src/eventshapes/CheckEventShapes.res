@@ -109,11 +109,16 @@ let git = (~cwd, args) => DeploymentProvenance.run(~cwd, args)
 /** A ref a kept deployment is fed from, and whether it feeds production. */
 type keptRef = {label: string, ref: string, production: bool}
 
-/** The ref of a branch as the checkout knows it: the remote's, else its own. */
-let branchRef = (~cwd, branch: string): option<string> =>
-  [`refs/remotes/origin/${branch}`, `refs/heads/${branch}`]->Array.find(ref =>
-    git(~cwd, ["rev-parse", "--verify", "--quiet", ref])->Option.isSome
-  )
+/** The ref of a branch as the remote has it. A checkout with no remote reads its own
+    branch; one with a remote never does, since an unpushed local branch is not what
+    the deployment holds. */
+let branchRef = (~cwd, branch: string): option<string> => {
+  let ref =
+    git(~cwd, ["remote", "get-url", "origin"])->Option.isSome
+      ? `refs/remotes/origin/${branch}`
+      : `refs/heads/${branch}`
+  git(~cwd, ["rev-parse", "--verify", "--quiet", ref])->Option.map(_ => ref)
+}
 
 /** The newest tag that matches a pattern. */
 let newestTag = (~cwd, pattern: string): option<string> =>

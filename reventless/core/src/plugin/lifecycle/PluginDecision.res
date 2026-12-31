@@ -225,3 +225,7 @@ let evolve = (state: state, event) => {
   | IncompatiblePluginDetected(_) => state
   }
 }
+
+// A plugin of another release sends the registry's commands, and the definitions they
+// carry gain fields, so they are healed on read like its events.
+let () = Reventless.Message.healOnRead(PluginSpec.commandSchema)

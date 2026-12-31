@@ -270,3 +270,73 @@ describe("a start on logs recorded before", () => {
     )->toBe(true)
   )
 })
+
+module Colors = {
+  @schema
+  type color = Red | Green
+  @schema
+  type line = {sku: string}
+  @schema
+  type event =
+    | ProductAdded({
+        productId: @s.matches(DcbTag.partition) string,
+        name: string,
+        color: color,
+        lines: array<line>,
+      })
+}
+
+module MoreColors = {
+  @schema
+  type color = Red | Green | Blue
+  @schema
+  type line = {sku: string, note?: string}
+  @schema
+  type event =
+    | ProductAdded({
+        productId: @s.matches(DcbTag.partition) string,
+        name: string,
+        color: color,
+        lines: array<line>,
+        nickname?: @s.matches(Pii.marked(~subject="productId", S.string)) Pii.t<string>,
+      })
+}
+
+module FewerColors = {
+  @schema
+  type color = Red
+  @schema
+  type line = {sku: string}
+  @schema
+  type event =
+    | ProductAdded({
+        productId: @s.matches(DcbTag.partition) string,
+        name: string,
+        color: color,
+        lines: array<line>,
+      })
+}
+
+describe("a change inside a field", () => {
+  testSync(
+    "passes with a new case, a new optional field in a list, and a new optional personal field",
+    () =>
+      expect(
+        EventShapes.unreadable(
+          ~where="production holds",
+          ~kept=recordOf(Colors.eventSchema),
+          ~current=recordOf(MoreColors.eventSchema),
+        ),
+      )->toEqual([]),
+  )
+
+  testSync("fails when a case is gone", () =>
+    expect(
+      EventShapes.unreadable(
+        ~where="production holds",
+        ~kept=recordOf(Colors.eventSchema),
+        ~current=recordOf(FewerColors.eventSchema),
+      )->mentions("lost a case"),
+    )->toBe(true)
+  )
+})

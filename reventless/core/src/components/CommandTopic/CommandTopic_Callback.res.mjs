@@ -28,7 +28,7 @@ function Make(Spec) {
             if (err.RE_EXN_ID === Message$ReventlessCore.UnfitCommand) {
               let detail = Message$ReventlessCore.unfitMessage(err.commandType, err.reason);
               Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, undefined, `refused: ` + detail));
-              refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(Spec.name, json, reference, detail));
+              refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(Spec.name, json, reference, detail, err.byRule));
               return;
             }
             let commandStr = JSON.stringify(LogRedaction$Reventless.redactJson(json));

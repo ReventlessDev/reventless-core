@@ -112,12 +112,13 @@ function buildSliceHandler(spec, decision, scope, dcbEventLog) {
         decoded = Message$ReventlessCore.decodeCommand$p(topicItem.command, Id$Reventless.$$String.schema, commandSchema);
       } catch (raw_exn) {
         let exn = Primitive_exceptions.internalToException(raw_exn);
-        if (exn.RE_EXN_ID === Message$ReventlessCore.UnfitCommand) {
-          refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(spec.name, topicItem.command, topicItem.reference, Message$ReventlessCore.unfitMessage(exn.commandType, exn.reason)));
-          return;
-        } else {
+        if (exn.RE_EXN_ID !== Message$ReventlessCore.UnfitCommand) {
           return;
         }
+        let detail = Message$ReventlessCore.unfitMessage(exn.commandType, exn.reason);
+        console.error(`StateChangeSlice(` + spec.name + `): refused: ` + detail);
+        refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(spec.name, topicItem.command, topicItem.reference, detail, exn.byRule));
+        return;
       }
       return {
         command: decoded,

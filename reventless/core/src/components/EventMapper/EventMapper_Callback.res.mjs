@@ -153,7 +153,7 @@ function MakeCounterHandler(Target) {
           }
         } catch (raw_err) {
           let err = Primitive_exceptions.internalToException(raw_err);
-          let errMsg = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_JsExn.fromException(err), Stdlib_JsExn.message), "unknown");
+          let errMsg = Message$ReventlessCore.describeExn(err);
           Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg));
           return;
         }

@@ -89,8 +89,6 @@ let eventSchema = Sury.union([
   }))
 ]);
 
-Message$Reventless.healOnRead(eventSchema);
-
 let errorSchema = Sury.union([
   Sury.literal("UnknownVersion"),
   Sury.literal("AlreadyConnected"),
@@ -143,6 +141,8 @@ function commandTransition(command) {
       return "Unrestricted";
   }
 }
+
+Message$Reventless.healOnRead(eventSchema);
 
 let commandSchema$1 = Api$ReventlessInfra.markNoApiVariants(commandSchema, [
   "Connect",
