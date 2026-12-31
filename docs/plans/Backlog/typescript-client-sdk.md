@@ -1,6 +1,8 @@
 # Backlog: TypeScript Client SDK via Standard Schema v1
 
-**Status:** Backlog — depends on `docs/plans/sury-11-migration.md` Phase 4
+**Status:** Backlog, not started (checked 2026-12-29). Its dependency,
+[the sury 11 migration](../done/sury-11-migration.md), is done; core runs sury 11.1.0, which still
+implements Standard Schema v1. Read "alpha.4" and "alpha.5" below as "sury 11".
 **Analysis:** `docs/analysis/typescript-client-feasibility.md` Blocker 1;
 `docs/analysis/done/sury-11-migration.md` (opportunity G);
 context from `docs/analysis/rejected/sury-vs-effect-schema.md`.

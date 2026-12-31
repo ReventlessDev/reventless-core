@@ -43,7 +43,7 @@
 **Implementation plans built on this analysis:**
 - [`docs/plans/sury-11-migration.md`](../plans/sury-11-migration.md) — main
   migration sweep (Phases 0–5), folds in opportunities A, B, D, E, H.
-- [`docs/plans/Backlog/sury-event-schema-versioning.md`](../plans/Backlog/sury-event-schema-versioning.md)
+- [`docs/plans/sury-event-schema-versioning.md`](../../plans/sury-event-schema-versioning.md)
   — opportunity C, deferred.
 - [`docs/plans/Backlog/typed-graphql-sdl-from-sury.md`](../plans/Backlog/typed-graphql-sdl-from-sury.md)
   — opportunity F, deferred; companion to `Backlog/api-component-openapi.md`.
@@ -426,6 +426,12 @@ candidates to hoist first: `Message.res` (envelope decode/encode), `Projection.r
 
 ### C. Native event schema versioning via `S.transform`
 
+> **Update 2026-12-29 (sury 11.1.0).** `S.transform` no longer exists. The primitive is
+> `S.to(from, target, ~custom={decode: Sync(fn), encode: Never})`. The current design, with what was
+> run against 11.1.0, is in
+> [the event versioning plan](../../plans/sury-event-schema-versioning.md#2-what-sury-can-do-today);
+> the text and code below are kept as written for alpha.8.
+
 **What's new (corrected from the spike):** the bidirectional transform primitive
 in alpha.8's ReScript API is `S.transform(schema, s => {parser?, serializer?})`
 (from `S.resi` — `parser` is decode old→new, `serializer` is encode new→old).
@@ -454,7 +460,7 @@ Replay can then read both v1 and v2 records into a single typed view, removing
 the current "rename a field and break replay" foot-gun without needing the
 heavier Effect Schema migration discussed in `done/effect-library-integration.md`.
 
-**Plan:** [`docs/plans/Backlog/sury-event-schema-versioning.md`](../plans/Backlog/sury-event-schema-versioning.md).
+**Plan:** [`docs/plans/sury-event-schema-versioning.md`](../../plans/sury-event-schema-versioning.md).
 
 ### D. Structured sury errors
 
@@ -547,7 +553,7 @@ deletable noise. Small win, but real.
 | -------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------- | ------ |
 | A. `nullAsOption` replaces `js_nullable`     | CLAUDE.md memory; `done/api-component-graphql.md`                                       | `sury-11-migration.md` Phase 2.3                                                | trivial        | direct |
 | B. Hoisted `parser` / `decoder` / `encoder`  | (perf observation)                                                                      | `sury-11-migration.md` Phase 3                                                  | small per spec | Lambda perf |
-| C. Schema versioning via `S.decoder` / `S.to` chains | `done/effect-library-integration.md` §10; `event-format-and-meta-review.md` #9   | `Backlog/sury-event-schema-versioning.md`                                           | medium         | unblocks event evolution |
+| C. Schema versioning via `S.decoder` / `S.to` chains | `done/effect-library-integration.md` §10; `event-format-and-meta-review.md` #9   | `sury-event-schema-versioning.md`                                           | medium         | unblocks event evolution |
 | D. Structured sury errors (re-scope vs alpha.8) | `given-when-then-specifications.md` §"opaque diff"                                   | `sury-11-migration.md` Phase 2.4                                                | small          | observability |
 | E. `isoDateTime` / `date`                    | `event-format-and-meta-review.md`                                                       | `sury-11-migration.md` Phase 2.5                                                | small          | tighter schemas |
 | F. `toJSONSchema` → SDL / OpenAPI            | `rejected/sury-vs-effect-schema.md` §6.1; `Backlog/api-component-openapi.md`            | `Backlog/typed-graphql-sdl-from-sury.md`                                            | medium         | typed APIs |
@@ -571,7 +577,7 @@ makes them materially easier without being prerequisites.
 - Plans built on this analysis:
   - `docs/plans/sury-11-migration.md` — main migration sweep
     (Phases 0–5), covers opportunities A, B, D, E, H.
-  - `docs/plans/Backlog/sury-event-schema-versioning.md` — opportunity C.
+  - `docs/plans/sury-event-schema-versioning.md` — opportunity C.
   - `docs/plans/Backlog/typed-graphql-sdl-from-sury.md` — opportunity F.
   - `docs/plans/Backlog/typescript-client-sdk.md` — opportunity G.
 - Related analyses:

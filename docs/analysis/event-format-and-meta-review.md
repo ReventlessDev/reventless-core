@@ -8,7 +8,7 @@
 > portability, and the question of adopting an external standard (CloudEvents).
 >
 > **Status:** Phase 1 (the "Standardise the Envelope Without CloudEvents" path in §5) is
-> implemented — see [`docs/plans/event-envelope-standardization.md`](../plans/event-envelope-standardization.md).
+> implemented — see [`docs/plans/done/event-envelope-standardization.md`](../plans/done/event-envelope-standardization.md).
 > Phase 2 (CloudEvents wire format) remains on the shelf as a conditional bet.
 
 ## 1. Current State
@@ -173,6 +173,11 @@ ingests both streams must know which side it came from to interpret the envelope
 > can sit in a `storage: { ... }` sub-object or as recognized optional fields.
 
 ### 3.3 Missing fields
+
+> **Update 2026-12-29.** The table is the state before Phase 1. `causationId`, `traceparent` and
+> `schemaVersion` are on `Message.meta` since then. `schemaVersion` is declared but unused: nothing
+> writes or reads it, so the gap its row describes is still open. The plan for it is
+> [stored events keep their meaning when their shape changes](../plans/sury-event-schema-versioning.md).
 
 | Field | Why missing matters |
 |-------|---------------------|

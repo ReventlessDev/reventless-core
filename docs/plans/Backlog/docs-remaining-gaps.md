@@ -65,7 +65,10 @@ leaves no image and no error — check `static/d2/<page>/` after touching one.
 - **Symmetry stubs:** local StateTopic, AWS SideEffectHandler,
   EventLogSubscription. Each exists on one side and is undocumented on the other.
 - **Schema evolution / event versioning guide.** The single most-asked question
-  an event-sourced system raises and the site does not answer it.
+  an event-sourced system raises and the site does not answer it. What works today
+  (a new optional field) can be written now; renames and other changes need
+  [the event versioning plan](../sury-event-schema-versioning.md), whose
+  [EH8](../sury-event-schema-versioning.md#eh8-tests-example-and-guide) includes this guide.
 - **MCP API surface page** — what the server exposes, now that its status is
   stated accurately in the internals page.
 - **Pagination and cursor semantics** for the generated query API.

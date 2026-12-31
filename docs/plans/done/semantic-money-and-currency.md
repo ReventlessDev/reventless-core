@@ -34,7 +34,7 @@ of a numeric field, owing an upcaster and a full projection rebuild.
 
 Nothing in this plan removes that obligation; it only states where it lands. A deployment whose log
 must survive cannot take this change until the schema-versioning substrate exists
-(`Backlog/sury-event-schema-versioning.md`). A deployment whose log can be discarded can take it
+(`sury-event-schema-versioning.md`). A deployment whose log can be discarded can take it
 today, and the example stacks are in that category. **Whoever schedules this against a log that must
 be kept is blocked on that substrate, not on anything here** — and should read this paragraph as the
 warning it is rather than as background.

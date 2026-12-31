@@ -1,7 +1,12 @@
 # Backlog: Type-driven GraphQL SDL Generation from Sury Schemas
 
-**Status:** Backlog — depends on `docs/plans/sury-11-migration.md` Phase 4
-**Analysis:** `docs/analysis/done/sury-11-migration.md` (opportunity F);
+**Status:** Backlog, needs a new scope (checked 2026-12-29). Its dependency,
+[the sury 11 migration](../done/sury-11-migration.md), is done, and core runs sury 11.1.0. The
+problem described below is largely gone: `GraphQL_FragmentGenerator` and `SuryToJsonSchema` emit
+typed SDL from the specs' schemas, as the committed
+[domain API of the hybrid example](../../../examples/online-shop-hybrid/schema/domain-api.graphql)
+shows. `S.toJSONSchema` is now `S.toInputJSONSchemaOrThrow`.
+**Analysis:** [the sury 11 analysis](../../analysis/done/sury-11-migration.md) (opportunity F);
 exit verdict from `docs/analysis/rejected/sury-vs-effect-schema.md` §6.1.
 **Companion:** `docs/plans/Backlog/api-component-openapi.md` — both
 providers can consume the same converter.

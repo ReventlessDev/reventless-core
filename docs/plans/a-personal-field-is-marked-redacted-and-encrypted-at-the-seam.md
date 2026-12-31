@@ -28,7 +28,7 @@ annotation that installs a codec*) ·
 [their AppSync gaps](./done/owner-enforcement-gaps-on-appsync.md) (*the template for enforcement,
 and the two per-transport defects the scenario of [PD10](#steps) replays*) ·
 [the conformance kit](./conformance-test-kit.md) (*where the scenario lives*) ·
-[the versioning backlog](./Backlog/sury-event-schema-versioning.md) (*an upcast must run on the
+[the event versioning plan](./sury-event-schema-versioning.md) (*an upcast must run on the
 decrypted value*).
 
 ## In plain words

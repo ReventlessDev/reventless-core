@@ -236,6 +236,9 @@ EventLog.replay(id).pipe(
 
 #### 10. `Effect.Schema` → Replace sury-ppx (long-term)
 
+> **Update 2026-12-29.** Event migration no longer needs `Effect.Schema`: sury 11.1.0 covers it, see
+> [the event versioning plan](../sury-event-schema-versioning.md#2-what-sury-can-do-today).
+
 **Effect feature:** A single schema definition drives parsing, encoding, validation, pretty-printing, and test data generation. `Schema.transform` / `Schema.transformOrFail` provide bidirectional versioning:
 
 ```typescript

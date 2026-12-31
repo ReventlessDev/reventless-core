@@ -6,6 +6,13 @@ why nothing surfaced it for two days, and what would stop the next occurrence. W
 2026-08-01 incident in which the `Catalog` plugin's registration froze at `1.0.0-alpha.168` while
 its deployed code reported `1.0.0-alpha.173`.
 
+**Status (2026-12-29).** The recommendations F.1, F.2, B and A of [§6](#6-recommendation) shipped with
+[the guards plan](../plans/done/plugin-definition-schema-evolution-guards.md); D is
+[in the backlog](../plans/Backlog/plugin-definition-decoded-lazily.md). Since B, a missing required
+scalar is filled and logged, so [§2](#2-why-the-existing-guard-did-not-hold) describes the state before
+it. For an app's own events the fill hides a renamed field, which
+[the event versioning plan](../plans/sury-event-schema-versioning.md#1-what-happens-today) measures.
+
 **Files reviewed**
 - [`Message.res`](../../reventless/spec/src/types/Message.res) — `fillMissingDefaults`, `parseJsonTolerant`, `decode`
 - [`Plugin.res`](../../reventless/spec/src/components/Plugin.res) — `pluginDefinition` / `pluginStructure` / `requiredStoreDeclaration`

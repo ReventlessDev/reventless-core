@@ -633,7 +633,9 @@ These came out of the analysis but are too large to bundle into the
 migration sweep. They become materially easier once Phase 4 lands.
 
 1. **Opportunity C — event schema versioning via `S.decoder` / `S.to` chains.**
-   Plan (written): `docs/plans/Backlog/sury-event-schema-versioning.md`.
+   Plan: [sury-event-schema-versioning.md](../sury-event-schema-versioning.md),
+   rewritten 2026-12-29 against sury 11.1.0. It no longer builds on a chained
+   event schema; an upcast runs from JSON to JSON before the decoders.
    Background:
    `docs/plans/done/effect-library-integration.md` §10,
    `docs/analysis/event-format-and-meta-review.md` #9.
