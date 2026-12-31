@@ -217,14 +217,15 @@ let transform_label_decl ~loc (ld : label_declaration) =
     let (elem, m) = Option.get (array_identity ld.pld_type) in
     if has_s_matches_attr elem.ptyp_attributes then ld
     else with_elem_attr ld elem (identity_tag_attr ~loc "mark" m)
-  else if Util.ends_with_id ld.pld_name.txt
+  else if Util.ends_with_id (Util.stored_field_name ld)
      && is_string_type ld.pld_type
      && not (has_s_matches_attr ld.pld_type.ptyp_attributes) then
     let attr = dcb_tag_attr ~loc in
     let new_type = { ld.pld_type with
                      ptyp_attributes = attr :: ld.pld_type.ptyp_attributes } in
     { ld with pld_type = new_type }
-  else if Util.ends_with_id ld.pld_name.txt || ends_with_ids ld.pld_name.txt then
+  else if Util.ends_with_id (Util.stored_field_name ld)
+       || ends_with_ids (Util.stored_field_name ld) then
     (* *Id: array<string> → annotate inner element with bare DcbTag.string
        *Ids: array<string> → annotate inner element with DcbTag.stringForKey(~key="<name minus s>"),
        so plural-named fields share a tag key with their singular-named producers *)
@@ -235,8 +236,8 @@ let transform_label_decl ~loc (ld : label_declaration) =
              | _ -> false)
             && not (has_s_matches_attr elem.ptyp_attributes) ->
        let attr =
-         if ends_with_ids ld.pld_name.txt then
-           dcb_tag_for_key_attr ~loc ~key:(Util.drop_trailing_s ld.pld_name.txt)
+         if ends_with_ids (Util.stored_field_name ld) then
+           dcb_tag_for_key_attr ~loc ~key:(Util.drop_trailing_s (Util.stored_field_name ld))
          else
            dcb_tag_attr ~loc
        in

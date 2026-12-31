@@ -192,15 +192,19 @@ let transform_label_decl ~stream ~role ~(siblings : label_declaration list) (ld 
     let subject =
       match named_subject ~loc ld.pld_attributes with
       | Some s ->
-        if not (List.exists (fun (s' : label_declaration) -> String.equal s'.pld_name.txt s)
-                  siblings) then
-          Location.raise_errorf ~loc
-            "@pii on %s names the subject %s, which is not a field of this record." field s;
-        s
+        (* Named by its name in the code or as it is stored; the subject is read
+           off the stored event, so the stored name is what is written. *)
+        (match List.find_opt (fun (s' : label_declaration) ->
+                 String.equal s'.pld_name.txt s || String.equal (Util.stored_field_name s') s)
+                 siblings with
+         | Some sibling -> Util.stored_field_name sibling
+         | None ->
+           Location.raise_errorf ~loc
+             "@pii on %s names the subject %s, which is not a field of this record." field s)
       | None ->
         (match List.find_opt (fun (s' : label_declaration) -> has_attr "owner" s'.pld_attributes)
                  siblings with
-         | Some owner -> owner.pld_name.txt
+         | Some owner -> Util.stored_field_name owner
          | None when stream -> stream_subject
          | None ->
            Location.raise_errorf ~loc

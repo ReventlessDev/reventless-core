@@ -179,8 +179,8 @@ let transform_label_decl (ld : label_declaration) : label_declaration =
           let key_opt =
             match key_override with
             | Some _ -> key_override
-            | None when ends_with_ids ld.pld_name.txt ->
-              Some (Util.drop_trailing_s ld.pld_name.txt)
+            | None when ends_with_ids (Util.stored_field_name ld) ->
+              Some (Util.drop_trailing_s (Util.stored_field_name ld))
             | None -> None
           in
           let attr = make_ref_matches_attr ~loc ~entity ~plugin_opt ~no_dcb ~key_opt in

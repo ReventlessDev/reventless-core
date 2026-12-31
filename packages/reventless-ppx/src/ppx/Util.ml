@@ -73,6 +73,25 @@ let has_open_dotted outer inner structure =
     | _ -> false
   ) structure
 
+(** The name pinned by the compiler's own [@as("…")], if any. *)
+let pinned_name (attrs : attributes) : string option =
+  List.find_map (fun (attr : attribute) ->
+    match attr.attr_name.txt, attr.attr_payload with
+    | "as", PStr [{ pstr_desc = Pstr_eval ({ pexp_desc = Pexp_constant (Pconst_string (s, _, _)); _ }, _); _ }] ->
+      Some s
+    | _ -> None
+  ) attrs
+
+(** A field's name as it is stored: the pinned one where [@as] pins it. Tags,
+    partitions and published names are made from this name, never from the
+    name in the code. *)
+let stored_field_name (ld : label_declaration) : string =
+  Option.value (pinned_name ld.pld_attributes) ~default:ld.pld_name.txt
+
+(** A case's name as it is stored, the same way. *)
+let stored_case_name (cd : constructor_declaration) : string =
+  Option.value (pinned_name cd.pcd_attributes) ~default:cd.pcd_name.txt
+
 let ends_with_id name =
   let len = String.length name in
   len >= 3

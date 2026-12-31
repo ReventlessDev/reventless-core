@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -988,6 +988,18 @@ the three places that decode commands (`CommandTopic_Callback`, `StateChangeSlic
 `DcbCommandTopicEntryPoint_Ops`); each is refused and no event is recorded.
 
 ### EH13 A pinned name is the name every pass uses
+
+**Built 2026-12-31.** `Util.stored_field_name` and `Util.stored_case_name` in the PPX; `DcbTagInference`
+(tagging and the `*Ids` key), `ReferenceInference` (the `*Ids` key) and `PiiInference` (the subject,
+named either way, written as stored) use them, and `@readWhole` and `@authorize` use the case helper.
+The PPX suite compares a pinned event with the unpinned one; `PinnedRenameTest` is the probe of
+[§4.4](#44-a-rename-that-keeps-the-stored-name), through the PPX in a slice folder.
+
+Left, decided alone 2026-12-31 as the smaller step: the translation tables of an extension point
+name a case by its name in the code, and the PPX cannot see a pin on a type in another file; the
+structure check refuses that name, so it is not silent, and the table is written by hand. The view
+state markers (`@id`, `@index`, …) still use the name in the code; a view is rebuilt when its shape
+changes, so it holds no stored events. A follow-up takes both when an app pins one.
 
 [§4.4](#44-a-rename-that-keeps-the-stored-name) works where a schema is all that is read. The PPX passes read the field as it is written in the
 code (`pld_name`), so a pin is invisible to them. Read in the PPX source on 2026-12-31:

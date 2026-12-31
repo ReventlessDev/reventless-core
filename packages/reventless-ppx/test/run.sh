@@ -238,6 +238,7 @@ type command =
   | Add({name: string})
   | Rename({name: string})
   | @authorize(AllowRoles([Admin])) Archive
+  | @as("Purge") @authorize(AllowRoles([Admin, Catalog])) Remove
 
 @schema
 type event =
@@ -603,6 +604,37 @@ type command = Transfer({fromId: string, toId: string,
 @schema
 type event = Transferred({fromId: string, toId: string,
   productId: array<string>, itemIds: array<string>})
+
+@schema
+type error = NotFound
+EOF
+
+# A rename that pins the stored names, beside the same event under its old names:
+# the passes read the stored name, so both give the same schema.
+cat > "$DCB/src/StateChange/ListUnpinned.res" <<'EOF'
+@@reventless.spec
+
+@schema
+type event = ProductAdded({productId: string, tagIds: array<string>, ownerId: string,
+  @pii({subject: "ownerId"}) name: string})
+
+@schema
+type command = Add({productId: string})
+
+@schema
+type error = NotFound
+EOF
+
+cat > "$DCB/src/StateChange/ListPinned.res" <<'EOF'
+@@reventless.spec
+
+@schema
+type event = | @as("ProductAdded") ItemListed({@as("productId") item: string,
+  @as("tagIds") labels: array<string>, @as("ownerId") owner: string,
+  @as("name") @pii({subject: "owner"}) title: string})
+
+@schema
+type command = Add({@as("productId") item: string})
 
 @schema
 type error = NotFound
@@ -2164,7 +2196,8 @@ assert_js_contains "$JS" 'AllowRoles'                      "@authorize: AllowRol
 assert_js_not_contains "$JS" 'Roles.res.mjs'               "@authorize: a role is its name at runtime"
 # Generated switch is keyed by the constructor's name, not by a command value
 assert_js_contains "$JS" 'function authorizationOf(name)'  "@authorize: switch on the constructor name"
-assert_js_contains "$JS" 'name === "Archive"'                "@authorize: per-ctor case keyed by its name"
+assert_js_contains "$JS" 'case "Archive"'                    "@authorize: per-ctor case keyed by its name"
+assert_js_contains "$JS" 'case "Purge"'                      "@authorize: a pinned case keyed by its stored name"
 assert_js_not_contains "$JS" 'commandAuthorization'        "@authorize: the replaced member is not emitted"
 # Sanity: @authorize attribute stripped from the AST so sury-ppx doesn't see it
 assert_js_not_contains "$JS" 'authorize'                   "@authorize: attribute stripped from output"
@@ -2514,6 +2547,16 @@ JS="$DCB/src/SkuCatalog.res.mjs"
 assert_js_contains    "$JS" 'DcbTag'    "@dcbTag: DcbTag referenced for non-*Id field"
 assert_js_contains    "$JS" 'DcbTag$Reventless.declared' "@dcbTag: tag marked as declared"
 assert_js_not_contains "$JS" 'dcbTag'   "@dcbTag: field attr stripped"
+
+echo ""
+echo "=== Test: a pinned name is the name every pass uses ==="
+schemas_of() { sed -n '/^let eventSchema/,/^let errorSchema/p' "$1"; }
+PINNED_SCHEMAS=$(schemas_of "$DCB/src/StateChange/ListPinned.res.mjs")
+if [ -n "$PINNED_SCHEMAS" ] && [ "$PINNED_SCHEMAS" = "$(schemas_of "$DCB/src/StateChange/ListUnpinned.res.mjs")" ]; then
+  pass "pinned fields and case give the schemas of the old names (tags, list key, @pii subject)"
+else
+  fail "pinned names" "the schemas differ from the unpinned event's"
+fi
 
 echo ""
 echo "=== Test: *Ids: array<string> auto-singularises tag key via stringForKey ==="

@@ -20,13 +20,7 @@ open Ppxlib
 
 let attr_name = "readWhole"
 
-(* The compiler's own `@as`, read as AuthorizationInjection reads it. *)
-let wire_name (cd : constructor_declaration) =
-  List.fold_left (fun name (attr : attribute) ->
-    match attr.attr_name.txt, attr.attr_payload with
-    | "as", PStr [{ pstr_desc = Pstr_eval ({ pexp_desc = Pexp_constant (Pconst_string (s, _, _)); _ }, _); _ }] -> s
-    | _ -> name
-  ) cd.pcd_name.txt cd.pcd_attributes
+let wire_name = Util.stored_case_name
 
 let strip (cd : constructor_declaration) =
   { cd with

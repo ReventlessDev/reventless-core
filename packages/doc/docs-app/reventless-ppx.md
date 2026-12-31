@@ -207,6 +207,31 @@ type event =
 
 ---
 
+### A pinned name is the stored name
+
+ReScript's `@as` gives a field or a case a stored name other than its name in the
+code. The passes read the pinned name, so a rename that pins the old name changes
+nothing stored:
+
+```rescript
+// Before: ProductAdded({productId: string, name: string})
+@schema
+type event =
+  | @as("ProductAdded") ItemListed({@as("productId") item: string, @as("name") title: string})
+```
+
+`item` is tagged `productId`, as the old field was, although its name in the code
+has no `Id` ending; a `*Ids` list takes its key from the pinned name, a `@pii`
+subject may name the sibling either way and is written as stored, and `@readWhole`
+and `@authorize` key a case by its stored name. The pinned field gives exactly the
+schema the unpinned field of the old name gives. Every slice that reads the event
+pins the same names. The one place a pin is not followed is a translation table an
+extension point derives from its `switch` arms when the pinned case is declared in
+another file: the structure check refuses the name, and the table is written by
+hand.
+
+---
+
 ### Markers on a record inside an array
 
 A command or event field may hold a list of **records** — an order line, a

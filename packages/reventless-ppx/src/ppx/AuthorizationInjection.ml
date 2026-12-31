@@ -227,14 +227,7 @@ let refuse_command_authorization ~loc (body : structure) =
    constructor — the name an encoded command carries, so an [@as("…")] wins
    over the constructor's own. Empty list when no constructor carries the
    annotation — caller falls back to the constant-lambda form. *)
-let wire_name (cd : constructor_declaration) =
-  List.find_map (fun (attr : attribute) ->
-    match attr.attr_name.txt, attr.attr_payload with
-    | "as", PStr [{ pstr_desc = Pstr_eval ({ pexp_desc = Pexp_constant (Pconst_string (s, _, _)); _ }, _); _ }] ->
-      Some s
-    | _ -> None
-  ) cd.pcd_attributes
-  |> Option.value ~default:cd.pcd_name.txt
+let wire_name = Util.stored_case_name
 
 let extract_constructor_rules (body : structure) : (string * expression) list =
   List.concat_map (fun (item : structure_item) ->
