@@ -570,7 +570,7 @@ function renderComposition(config, resolved, componentChapters, hasLifecycleMode
   if (versions.length !== 0 || resolved.aggregates.length !== 0) {
     lines.push("");
     lines.push("let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" + versions.map(m => m + `.versions`).join(", ") + "])");
-    lines.push("let () = Reventless.EventVersions.register(~aggregates=[" + resolved.aggregates.map(param => param.spec + `.name`).join(", ") + "], eventVersions)");
+    lines.push(`let () = Reventless.EventVersions.register(~slicesLog="` + config.name + `DcbEventLog", ~aggregates=[` + resolved.aggregates.map(param => param.spec + `.name`).join(", ") + "], eventVersions)");
   }
   if (resolved.aggregates.length !== 0) {
     lines.push("");

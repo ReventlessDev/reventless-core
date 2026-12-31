@@ -834,6 +834,16 @@ the cause `VERSION`, a view or a replay fails so the delivery is tried again. Th
 process's versions, and their log entries and sourced events carry an optional stored version for
 [EH8](#eh8-tests-example-and-guide).
 
+The review of the second group (2026-12-31) found, and the same day fixed: the process's versions were
+keyed by event type alone, so on a local platform hosting several plugins one plugin's versions applied
+to another's event of the same name (a plugin's `Slices` lists are now registered under its slices' log,
+`SlicesOf("<Plugin>DcbEventLog")`, the service its slice events carry, and a list registered again is not
+a second one); an old event without details that gained one could not be read by a slice; the flow
+harness read an aggregate's stored event with the slices' versions; the deployed view entry point
+dropped an event newer than the code (it now reads through the versions and throws such an event on);
+and the PPX constrained a named `upcast` wrongly and ignored a computed `current`. Versions files are
+only safe together with stamping ([EH6](#eh6-events-are-stamped-on-write)), which lands in the same release.
+
 Follow-up, decided alone 2026-12-31 (the AWS side cannot be run here): the AWS entry points load spec
 modules by URL and never import the generated `Plugin.res`, so no versions are registered there; an old
 event is then refused as newer or without an upcast, never misread. Registering them needs a module

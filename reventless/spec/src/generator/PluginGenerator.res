@@ -81,7 +81,9 @@ let compose = (~srcDir: string, ~variant: Config.variant): composed => {
     )
   // An event type several slices produce has one versions file.
   let slicesFiles =
-    versionsFiles->Array.filter(((_, path)) => !(path->String.includes("/Aggregate/")))
+    versionsFiles->Array.filter(((_, path)) =>
+      !Discovery.versionsInAggregate(path->NodePath.relative(srcDir, _))
+    )
   slicesFiles->Array.forEach(((_, path)) =>
     path
     ->Discovery.versionedEvents

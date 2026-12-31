@@ -135,10 +135,19 @@ let makeDecoder = (schema: S.t<'event>, ~versions: unit => EventVersions.table):
       | Ok(opened) => opened
       | Error(e) => JsError.throwWithMessage(`cannot open ${eventType}: ${Pii.errorMessage(e)}`)
       }
-      // Reconstruct the JSON with TAG for sury parsing
-      let jsonDict = data->Dict.copy
-      jsonDict->Dict.set("TAG", JSON.String(eventType))
-      let current = JSON.Object(jsonDict)->Message.upcastEvent(~versions, ~source, ~version)
+      // Reconstruct the variant JSON for sury parsing: with TAG, or the bare name where
+      // the stored version had no details.
+      let stored = if (
+        data->Dict.keysToArray->Array.length == 0 &&
+          !DcbTag.isVariantPayloadBearing(stored, eventType)
+      ) {
+        JSON.String(eventType)
+      } else {
+        let jsonDict = data->Dict.copy
+        jsonDict->Dict.set("TAG", JSON.String(eventType))
+        JSON.Object(jsonDict)
+      }
+      let current = stored->Message.upcastEvent(~versions, ~source, ~version)
       // A recorded event: its shape is checked, not a value type's rule.
       switch Semantic.readingRecorded(() => current->Util_Sury.fromJson(schema)) {
       | event => Some(event)

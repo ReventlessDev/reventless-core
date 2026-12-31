@@ -123,6 +123,7 @@ function Make(App) {
     todo: include.todo,
     test: test,
     givenEvents: givenEvents,
+    storedEvent: include.storedEvent,
     givenEventsAt: include.givenEventsAt,
     whenEvent: whenEvent,
     whenEvents: whenEvents,

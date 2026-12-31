@@ -646,7 +646,7 @@ function FromSlice(Spec) {
       };
       let fold = (rows, e) => {
         let match = Message$ReventlessCore.splitMessage(e.payload);
-        Stdlib_Option.forEach(decoder.decode(match[0], match[1], undefined, "Slices"), event => {
+        Stdlib_Option.forEach(decoder.decode(match[0], match[1], e.version, "Slices"), event => {
           let time = Stdlib_Option.mapOr(e.recordedAt, TestFixtures$ReventlessGwt.meta.time, ms => new Date(ms).toISOString());
           let newrecord = {...TestFixtures$ReventlessGwt.meta};
           P.project({

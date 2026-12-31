@@ -255,7 +255,7 @@ function shapeOf(versions, tagKeys, partition, shape) {
 
 function versionsFrom(lists) {
   return (log, eventType) => Stdlib_Option.map(lists.find(l => {
-    if (EventVersions$Reventless.sourceKey(l.source) === log) {
+    if (EventVersions$Reventless.logKey(l.source) === log) {
       return l.eventType === eventType;
     } else {
       return false;

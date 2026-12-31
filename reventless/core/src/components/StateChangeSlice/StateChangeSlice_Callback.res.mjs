@@ -300,7 +300,7 @@ function Make(Spec) {
           let data = Stdlib_Option.getOr(Stdlib_JSON.Decode.object(raw.data), {});
           let event;
           try {
-            event = Stdlib_Option.isSome(unreadable.contents) ? undefined : decoder.read(raw.eventType, data, raw.meta.schemaVersion, "Slices");
+            event = Stdlib_Option.isSome(unreadable.contents) ? undefined : decoder.read(raw.eventType, data, raw.meta.schemaVersion, EventVersions$Reventless.sourceOf(raw.meta.service));
           } catch (raw_exn) {
             let exn = Primitive_exceptions.internalToException(raw_exn);
             if (exn.RE_EXN_ID === Message$ReventlessCore.UnreadableEvent) {

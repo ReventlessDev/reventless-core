@@ -26,7 +26,7 @@ import * as Products_ExtensionPointMapping$CatalogPlugin from "./ExtensionPoint/
 
 let eventVersions = [].flat();
 
-EventVersions$Reventless.register([
+EventVersions$Reventless.register("CatalogDcbEventLog", [
   Category$CatalogPlugin.name,
   Product$CatalogPlugin.name,
   ProductDemand$CatalogPlugin.name

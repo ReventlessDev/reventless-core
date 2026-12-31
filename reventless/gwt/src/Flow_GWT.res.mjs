@@ -333,7 +333,7 @@ function decodeMatching(log, decoder, query, sourceOpt) {
     let d = entry.json;
     let data;
     data = typeof d === "object" && d !== null && !Array.isArray(d) ? d : ({});
-    return decoder.decode(entry.eventType, data, entry.version, source);
+    return decoder.decode(entry.eventType, data, entry.version, Stdlib_Option.getOr(entry.source, source));
   });
 }
 
@@ -1013,7 +1013,11 @@ function AggregateStep(Spec) {
           aggregateId: id,
           at: s.now,
           id: id,
-          version: version
+          version: version,
+          source: {
+            TAG: "Aggregate",
+            _0: Spec.name
+          }
         };
       });
       return {

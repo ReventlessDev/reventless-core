@@ -1218,7 +1218,12 @@ module Make = (
             module(A: ReventlessInfra.Aggregate.T with type api = api),
           ) => (A.Spec.name, A.Spec.eventSchema->S.castToUnknown)),
           ~versionsOf=Reventless.EventShapes.versionsFrom(
-            Reventless.EventVersions.current()->Dict.valuesToArray,
+            Reventless.EventVersions.current()->Reventless.EventVersions.ofPlugin(
+              ~slicesLog=name ++ "DcbEventLog",
+              ~aggregates=aggregates->Array.map((
+                module(A: ReventlessInfra.Aggregate.T with type api = api),
+              ) => A.Spec.name),
+            ),
           ),
         ),
       )

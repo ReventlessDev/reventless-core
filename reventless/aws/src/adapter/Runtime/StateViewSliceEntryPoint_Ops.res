@@ -167,9 +167,22 @@ let makeJsonEventsHandler = (
       Effect.sync(() =>
         try {
           let {event, meta, recordedAt, producerTime} = decodeEnvelope(json)
+          // Through the plugin's versions; one newer than this code is thrown on, so the
+          // delivery is tried again rather than dropped.
+          let service =
+            json
+            ->JSON.Decode.object
+            ->Option.flatMap(f => f->Dict.get("meta"))
+            ->Option.flatMap(JSON.Decode.object)
+            ->Option.flatMap(m => m->Dict.get("service"))
+            ->Option.flatMap(JSON.Decode.string)
+            ->Option.getOr("")
           let actions = project({
-            event: Reventless.Semantic.readingRecorded(
-              () => event->Reventless.Util_Sury.fromJson(eventSchema),
+            event: event->Reventless.Message.decodeEvent(
+              eventSchema,
+              ~versions=Reventless.EventVersions.current,
+              ~source=Reventless.EventVersions.sourceOf(service),
+              ~version=json->Reventless.Message.envelopeVersion,
             ),
             meta,
             recordedAt,
@@ -186,6 +199,7 @@ let makeJsonEventsHandler = (
                 )
           actions->Array.map(action => (action, sources))
         } catch {
+        | Reventless.Message.NewerEvent(_) as newer => throw(newer)
         | exn =>
           StreamRoutedEntryPoint_Ops.logError(
             "failed to decode event",

@@ -354,3 +354,10 @@ let versionedEvents = (path: string): array<string> =>
     )
   | exception _ => []
   }
+
+/** Whether a versions file, by its path relative to the plugin's sources, sits under an
+    `Aggregate/` folder (an aggregate's events, a log of its own). */
+let versionsInAggregate = (relPath: string): bool =>
+  relPath
+  ->String.split("/")
+  ->Array.some(segment => segment == "Aggregate" || segment == "Aggregates")

@@ -4,6 +4,7 @@
 
 let eventVersions: array<Reventless.EventVersions.t> = Array.flat([])
 let () = Reventless.EventVersions.register(
+  ~slicesLog="OrderingDcbEventLog",
   ~aggregates=[CatalogProduct.name, Customer.name, Order.name],
   eventVersions,
 )

@@ -151,7 +151,7 @@ let shapeOf = (
 let versionsFrom = (lists: array<EventVersions.t>) =>
   (~log: string, ~eventType: string): option<versions> =>
     lists
-    ->Array.find(l => EventVersions.sourceKey(l.source) == log && l.eventType == eventType)
+    ->Array.find(l => EventVersions.logKey(l.source) == log && l.eventType == eventType)
     ->Option.map(l => {
       current: l.current,
       old: l.versions

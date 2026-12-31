@@ -14,13 +14,24 @@ generated `Plugin.res` registers them for the plugin, and every decoder of a rec
 event reads through `read`.
 */
 
-/** Where an event is stored: one aggregate's log, or the log the plugin's slices share. */
-type source = Aggregate(string) | Slices
+/** Where an event is stored: one aggregate's log, or the log a plugin's slices share.
+    A versions file says `Slices`; registering a plugin's lists names its slices' log
+    (`SlicesOf`, the service its slice events carry), so one plugin's versions never
+    apply to another's event of the same name. */
+type source = Aggregate(string) | Slices | SlicesOf(string)
 
 let sourceKey = (source: source) =>
   switch source {
   | Aggregate(name) => `aggregate:${name}`
   | Slices => "slices"
+  | SlicesOf(log) => `slices:${log}`
+  }
+
+/** The log a source is recorded under in a plugin's event shapes. */
+let logKey = (source: source) =>
+  switch source {
+  | Aggregate(name) => `aggregate:${name}`
+  | Slices | SlicesOf(_) => "slices"
   }
 
 /** One old version: its number, the schema of what it stored, and the way to the
@@ -183,6 +194,28 @@ type table = dict<t>
 
 let key = (~source, ~eventType) => `${sourceKey(source)}/${eventType}`
 
+/** The list for a source and an event type. A slices' log not registered by name falls
+    back to lists registered without one (a test's, a hand-written registration's). */
+let find = (table: dict<t>, ~source, ~eventType): option<t> =>
+  switch table->Dict.get(key(~source, ~eventType)) {
+  | Some(_) as found => found
+  | None =>
+    switch source {
+    | SlicesOf(_) => table->Dict.get(key(~source=Slices, ~eventType))
+    | Slices =>
+      table
+      ->Dict.valuesToArray
+      ->Array.find(l =>
+        l.eventType == eventType &&
+          switch l.source {
+          | SlicesOf(_) => true
+          | _ => false
+          }
+      )
+    | Aggregate(_) => None
+    }
+  }
+
 /** The lists of a plugin as one table. Refuses two lists for the same source and event
     type: an event type several slices produce has one versions file. */
 let table = (lists: array<t>): table => {
@@ -209,10 +242,23 @@ let registered: ref<table> = ref(Dict.make())
 // aggregate's log; any other source is the slices' shared log.
 let aggregates: ref<array<string>> = ref([])
 
-/** Registers a plugin's versions, and its aggregates' names, for this process. */
-let register = (~aggregates as names: array<string>=[], lists: array<t>) => {
-  let merged = registered.contents->Dict.toArray->Array.map(((_, l)) => l)->Array.concat(lists)
-  registered := table(merged)
+/** Registers a plugin's versions, and its aggregates' names, for this process. `slicesLog`
+    names the log its slices share (`<Plugin>DcbEventLog`), which its `Slices` lists are
+    scoped to. A list registered again is not a second one. */
+let register = (
+  ~slicesLog: option<string>=?,
+  ~aggregates as names: array<string>=[],
+  lists: array<t>,
+) => {
+  let scoped = lists->Array.map(l =>
+    switch (l.source, slicesLog) {
+    | (Slices, Some(log)) => {...l, source: SlicesOf(log)}
+    | _ => l
+    }
+  )
+  let known = registered.contents->Dict.valuesToArray
+  let fresh = scoped->Array.filter(l => !(known->Array.some(k => k.versions === l.versions)))
+  registered := table(known->Array.concat(fresh))
   aggregates :=
     aggregates.contents->Array.concat(
       names->Array.filter(n => !(aggregates.contents->Array.includes(n))),
@@ -226,9 +272,22 @@ let current = (): table => registered.contents
     contract of their own and are not upcast. */
 let none = (): table => Dict.make()
 
-/** Where the events of a source (`meta.service`, a mapping's `sourceName`) are stored. */
+/** Where the events of a source (`meta.service`, a mapping's `sourceName`) are stored:
+    a registered aggregate's log, else the slices' log of that name. */
 let sourceOf = (name: string): source =>
-  aggregates.contents->Array.includes(name) ? Aggregate(name) : Slices
+  aggregates.contents->Array.includes(name) ? Aggregate(name) : SlicesOf(name)
+
+/** The lists of one plugin among the process's: its slices' log and its aggregates. */
+let ofPlugin = (table: table, ~slicesLog: string, ~aggregates as names: array<string>): array<t> =>
+  table
+  ->Dict.valuesToArray
+  ->Array.filter(l =>
+    switch l.source {
+    | SlicesOf(log) => log == slicesLog
+    | Slices => true
+    | Aggregate(name) => names->Array.includes(name)
+    }
+  )
 
 /** Resets the process's versions; for tests. */
 let reset = () => {
@@ -240,12 +299,12 @@ let reset = () => {
     `None` for version 1, which is never stamped. */
 let stampOf = (table: table, ~source, ~eventType): option<int> =>
   table
-  ->Dict.get(key(~source, ~eventType))
+  ->find(~source, ~eventType)
   ->Option.flatMap(l => l.current > 1 ? Some(l.current) : None)
 
 /** The `corrected` number of an event type, 0 where none is given. */
 let correctedOf = (table: table, ~source, ~eventType): int =>
-  table->Dict.get(key(~source, ~eventType))->Option.mapOr(0, l => l.corrected)
+  table->find(~source, ~eventType)->Option.mapOr(0, l => l.corrected)
 
 // ── Reading ─────────────────────────────────────────────────────────────────
 
@@ -275,7 +334,7 @@ let oldVersion = (table: table, ~source, ~eventType, ~version: option<int>): res
   error,
 > => {
   let stored = version->Option.getOr(1)
-  switch table->Dict.get(key(~source, ~eventType)) {
+  switch table->find(~source, ~eventType) {
   | None if stored == 1 => Ok(None)
   | None => Error(Newer({eventType, version: stored, current: 1}))
   | Some(l) if stored == l.current => Ok(None)

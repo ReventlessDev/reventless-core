@@ -139,7 +139,7 @@ function Make(Spec) {
       })), aggregates.map(A => [
         A.Spec.name,
         A.Spec.eventSchema
-      ]), EventShapes$Reventless.versionsFrom(Object.values(EventVersions$Reventless.current())))));
+      ]), EventShapes$Reventless.versionsFrom(EventVersions$Reventless.ofPlugin(EventVersions$Reventless.current(), name + "DcbEventLog", aggregates.map(A => A.Spec.name))))));
       let version = PackageVersion$Reventless.fromCaller();
       return Component$ReventlessCore.make(ComponentType$ReventlessCore.toString(Plugin$ReventlessCore.componentType), name, (extra, extra$1) => {
         let _prevPluginName = Logger$ReventlessCore.currentPluginName.contents;

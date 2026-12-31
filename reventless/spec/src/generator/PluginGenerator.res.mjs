@@ -99,7 +99,7 @@ function compose(srcDir, variant) {
     p.origin.namespace + `.` + f.stem,
     Nodepath.join(p.origin.srcDir, f.relPath)
   ])));
-  let slicesFiles = versionsFiles.filter(param => !param[1].includes("/Aggregate/"));
+  let slicesFiles = versionsFiles.filter(param => !Discovery$Reventless.versionsInAggregate(Nodepath.relative(srcDir, param[1])));
   slicesFiles.forEach(param => {
     let path = param[1];
     Discovery$Reventless.versionedEvents(path).forEach(event => {

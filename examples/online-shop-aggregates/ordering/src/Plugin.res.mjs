@@ -28,7 +28,7 @@ import * as AvailableProducts_Projections$OrderingPlugin from "./CatalogProduct/
 
 let eventVersions = [].flat();
 
-EventVersions$Reventless.register([
+EventVersions$Reventless.register("OrderingDcbEventLog", [
   CatalogProduct$OrderingPlugin.name,
   Customer$OrderingPlugin.name,
   Order$OrderingPlugin.name

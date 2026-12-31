@@ -679,7 +679,12 @@ module FromSlice = (
     /** Projects `e` into the rows when the view reads it, at the time it was recorded. */
     let fold: fold = (rows, e) => {
       let (eventType, data) = e.payload->Message.splitMessage
-      decoder.decode(~eventType, ~data, ~version=None, ~source=Slices)->Option.forEach(event => {
+      decoder.decode(
+        ~eventType,
+        ~data,
+        ~version=e.version,
+        ~source=Slices,
+      )->Option.forEach(event => {
         let time =
           e.recordedAt->Option.mapOr(TestFixtures.meta.time, ms =>
             ms->Date.fromTime->Date.toISOString

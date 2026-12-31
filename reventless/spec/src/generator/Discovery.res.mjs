@@ -298,6 +298,16 @@ function versionedEvents(path) {
   });
 }
 
+function versionsInAggregate(relPath) {
+  return relPath.split("/").some(segment => {
+    if (segment === "Aggregate") {
+      return true;
+    } else {
+      return segment === "Aggregates";
+    }
+  });
+}
+
 let folderToComponentType = ComponentKind$Reventless.folderToKind;
 
 export {
@@ -317,5 +327,6 @@ export {
   scanIdentities,
   scanVersions,
   versionedEvents,
+  versionsInAggregate,
 }
 /* node:fs Not a pure module */

@@ -868,7 +868,7 @@ let renderComposition = (
       versions->Array.map(m => `${m}.versions`)->Array.join(", ") ++ "])",
     )
     lines->Array.push(
-      "let () = Reventless.EventVersions.register(~aggregates=[" ++
+      `let () = Reventless.EventVersions.register(~slicesLog="${config.name}DcbEventLog", ~aggregates=[` ++
       resolved.aggregates
       ->Array.map(({spec}) => `${spec}.name`)
       ->Array.join(", ") ++ "], eventVersions)",

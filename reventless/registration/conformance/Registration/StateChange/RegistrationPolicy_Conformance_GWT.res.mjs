@@ -132,6 +132,7 @@ function Make(App) {
     todo: todo,
     test: test,
     givenEvents: givenEvents,
+    storedEvent: include.storedEvent,
     Caller: Caller,
     asCaller: asCaller,
     whenCmd: whenCmd,

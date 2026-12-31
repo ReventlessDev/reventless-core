@@ -280,3 +280,53 @@ describe("old versions", () => {
     expect(refused(() => EventVersions.table([productAdded, productAdded])))->toBe(true)
   )
 })
+
+describe("a plugin's versions, registered", () => {
+  afterEach(() => EventVersions.reset())
+
+  testSync("apply to its own slices' log only, not to another plugin's event of the name", () => {
+    EventVersions.register(~slicesLog="CatalogDcbEventLog", [productAdded])
+    let old = json(`{"TAG":"ProductAdded","productId":"p1","name":"Lamp"}`)
+    expect(
+      EventVersions.current()->EventVersions.read(
+        ~source=EventVersions.sourceOf("CatalogDcbEventLog"),
+        ~eventType="ProductAdded",
+        ~version=None,
+        old,
+      ),
+    )->toEqual(Ok(json(lamp)))
+    expect(
+      EventVersions.current()->EventVersions.read(
+        ~source=EventVersions.sourceOf("OrderingDcbEventLog"),
+        ~eventType="ProductAdded",
+        ~version=None,
+        old,
+      ),
+    )->toEqual(Ok(old))
+  })
+
+  testSync("count a list registered again once", () => {
+    EventVersions.register(~slicesLog="CatalogDcbEventLog", [productAdded])
+    EventVersions.register(~slicesLog="CatalogDcbEventLog", [productAdded])
+    expect(EventVersions.current()->Dict.keysToArray->Array.length)->toBe(1)
+  })
+})
+
+describe("a slice's decoder", () => {
+  testSync("reads an old event without details that gained one", () => {
+    let decoder = DcbDecode.makeDecoder(
+      Archived.eventSchema,
+      ~versions=() =>
+        EventVersions.table([
+          EventVersions.make(
+            ~source=Slices,
+            ~eventType="Archived",
+            [module(ArchivedV1: EventVersions.Version)],
+          ),
+        ]),
+    )
+    expect(
+      decoder.read(~eventType="Archived", ~data=Dict.make(), ~version=Some(1), ~source=Slices),
+    )->toEqual(Some(Archived.Archived({reason: "unknown"})))
+  })
+})

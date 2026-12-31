@@ -71,8 +71,10 @@ type logEntry = {
   // mapping published it with; a DCB event's, the value of its first indexed
   // tag, as the local runtime records it.
   id: string,
-  // The version it was stored at, where a scenario gives a stored event of an old one.
+  // The version it was stored at, where a scenario gives a stored event of an old one,
+  // and the log it was stored in, where that is an aggregate's.
   version?: int,
+  source?: Reventless.EventVersions.source,
 }
 
 let sourceIdOf = (entry: logEntry) => entry.id
@@ -321,7 +323,12 @@ let decodeMatching = (
       | Object(d) => d
       | _ => Dict.make()
       }
-      decoder.decode(~eventType=entry.eventType, ~data, ~version=entry.version, ~source)
+      decoder.decode(
+        ~eventType=entry.eventType,
+        ~data,
+        ~version=entry.version,
+        ~source=entry.source->Option.getOr(source),
+      )
     } else {
       None
     }
@@ -838,6 +845,7 @@ module AggregateStep = (
         at: s.now,
         id,
         version,
+        source: Aggregate(Spec.name),
       }
     })
     {...s, log: s.log->Array.concat(entries)}

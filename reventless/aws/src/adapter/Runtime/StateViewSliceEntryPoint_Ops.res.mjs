@@ -6,9 +6,9 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Effect from "effect/Effect";
 import * as Stream$1 from "effect/Stream";
-import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
+import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
-import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
 import * as ViewChange$ReventlessCore from "@reventlessdev/reventless-core/src/ViewChange.res.mjs";
 import * as ProjectionEntryPoint_Ops$ReventlessAws from "./ProjectionEntryPoint_Ops.res.mjs";
@@ -90,9 +90,9 @@ function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subI
     try {
       let match = decodeEnvelope(json);
       let producerTime = match.producerTime;
-      let event = match.event;
+      let service = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), f => f["meta"]), Stdlib_JSON.Decode.object), m => m["service"]), Stdlib_JSON.Decode.string), "");
       let actions = project({
-        event: Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(event, eventSchema)),
+        event: Message$Reventless.decodeEvent(match.event, eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(service), Message$Reventless.envelopeVersion(json)),
         meta: match.meta,
         recordedAt: match.recordedAt
       });
@@ -102,11 +102,14 @@ function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subI
         action,
         sources
       ]);
-    } catch (raw_exn) {
-      let exn = Primitive_exceptions.internalToException(raw_exn);
+    } catch (raw_newer) {
+      let newer = Primitive_exceptions.internalToException(raw_newer);
+      if (newer.RE_EXN_ID === Message$Reventless.NewerEvent) {
+        throw newer;
+      }
       StreamRoutedEntryPoint_Ops$ReventlessAws.logError("failed to decode event", {
         comp: "StateViewSliceRuntime",
-        detail: StreamRoutedEntryPoint_Ops$ReventlessAws.exnMessage(exn)
+        detail: StreamRoutedEntryPoint_Ops$ReventlessAws.exnMessage(newer)
       });
       return [];
     }

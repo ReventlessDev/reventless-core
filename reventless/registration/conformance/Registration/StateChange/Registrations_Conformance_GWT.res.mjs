@@ -461,6 +461,7 @@ function Make(App) {
     todo: todo,
     test: test,
     givenEvents: givenEvents,
+    storedEvent: include.storedEvent,
     Caller: include.Caller,
     asCaller: include.asCaller,
     whenCmd: whenCmd,

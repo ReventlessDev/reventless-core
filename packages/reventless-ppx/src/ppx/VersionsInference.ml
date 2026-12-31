@@ -123,11 +123,14 @@ let apply ~loc fn args = Ast_builder.Default.pexp_apply ~loc fn args
 
 (* The result of [upcast] typed as [Next.event], so a case the spec's event shares with
    its [consumedEvent] resolves to the event. *)
-let rec typed_result ~loc (e : expression) : expression =
+let rec typed_result ~loc ?(in_fun = false) (e : expression) : expression =
   match e.pexp_desc with
   | Pexp_construct ({ txt = Lident "Function$"; _ } as c, Some inner) ->
-    { e with pexp_desc = Pexp_construct (c, Some (typed_result ~loc inner)) }
-  | Pexp_fun (l, d, p, body) -> { e with pexp_desc = Pexp_fun (l, d, p, typed_result ~loc body) }
+    { e with pexp_desc = Pexp_construct (c, Some (typed_result ~loc ~in_fun inner)) }
+  | Pexp_fun (l, d, p, body) ->
+    { e with pexp_desc = Pexp_fun (l, d, p, typed_result ~loc ~in_fun:true body) }
+  (* An upcast named rather than written here keeps the type it was given. *)
+  | _ when not in_fun -> e
   | _ ->
     Ast_builder.Default.pexp_constraint ~loc:e.pexp_loc e
       (Ast_builder.Default.ptyp_constr ~loc (lid ~loc [ "Next"; "event" ]) [])
@@ -198,6 +201,8 @@ let event_module ~field_passes ~stem ~loc (event : string) (body : structure) =
     if not (List.mem n numbers) then
       Location.raise_errorf ~loc "[reventless-ppx] %s has no V%d between V%d and V%d" event n lowest highest
   done;
+  if Util.has_let_binding "current" body && int_binding "current" body = None then
+    Location.raise_errorf ~loc "[reventless-ppx] %s's current must be a whole number, written as one" event;
   let current =
     match int_binding "current" body with
     | Some c when c > highest -> c

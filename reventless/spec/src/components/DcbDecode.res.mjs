@@ -105,9 +105,15 @@ function makeDecoder(schema, versions) {
       let opened = Pii$Reventless.openDataNow(stored, eventType, data);
       let data$1;
       data$1 = opened.TAG === "Ok" ? opened._0 : Stdlib_JsError.throwWithMessage(`cannot open ` + eventType + `: ` + Pii$Reventless.errorMessage(opened._0));
-      let jsonDict = Object.assign({}, data$1);
-      jsonDict["TAG"] = eventType;
-      let current = Message$Reventless.upcastEvent(jsonDict, versions, source, version);
+      let stored$1;
+      if (Object.keys(data$1).length === 0 && !DcbTag$Reventless.isVariantPayloadBearing(stored, eventType)) {
+        stored$1 = eventType;
+      } else {
+        let jsonDict = Object.assign({}, data$1);
+        jsonDict["TAG"] = eventType;
+        stored$1 = jsonDict;
+      }
+      let current = Message$Reventless.upcastEvent(stored$1, versions, source, version);
       let event;
       try {
         event = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(current, schema));

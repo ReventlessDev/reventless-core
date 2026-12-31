@@ -15,6 +15,16 @@ import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
 function sourceKey(source) {
   if (typeof source !== "object") {
     return "slices";
+  } else if (source.TAG === "Aggregate") {
+    return `aggregate:` + source._0;
+  } else {
+    return `slices:` + source._0;
+  }
+}
+
+function logKey(source) {
+  if (typeof source !== "object" || source.TAG !== "Aggregate") {
+    return "slices";
   } else {
     return `aggregate:` + source._0;
   }
@@ -140,6 +150,29 @@ function key(source, eventType) {
   return sourceKey(source) + `/` + eventType;
 }
 
+function find(table, source, eventType) {
+  let found = table[key(source, eventType)];
+  if (found !== undefined) {
+    return found;
+  } else if (typeof source !== "object") {
+    return Object.values(table).find(l => {
+      if (l.eventType !== eventType) {
+        return false;
+      }
+      let match = l.source;
+      if (typeof match !== "object") {
+        return false;
+      } else {
+        return match.TAG !== "Aggregate";
+      }
+    });
+  } else if (source.TAG === "Aggregate") {
+    return;
+  } else {
+    return table[key("Slices", eventType)];
+  }
+}
+
 function table(lists) {
   let out = {};
   lists.forEach(l => {
@@ -165,10 +198,28 @@ let aggregates = {
   contents: []
 };
 
-function register(namesOpt, lists) {
+function register(slicesLog, namesOpt, lists) {
   let names = namesOpt !== undefined ? namesOpt : [];
-  let merged = Object.entries(registered.contents).map(param => param[1]).concat(lists);
-  registered.contents = table(merged);
+  let scoped = lists.map(l => {
+    let match = l.source;
+    if (typeof match !== "object" && slicesLog !== undefined) {
+      return {
+        source: {
+          TAG: "SlicesOf",
+          _0: slicesLog
+        },
+        eventType: l.eventType,
+        current: l.current,
+        versions: l.versions,
+        corrected: l.corrected
+      };
+    } else {
+      return l;
+    }
+  });
+  let known = Object.values(registered.contents);
+  let fresh = scoped.filter(l => !known.some(k => k.versions === l.versions));
+  registered.contents = table(known.concat(fresh));
   aggregates.contents = aggregates.contents.concat(names.filter(n => !aggregates.contents.includes(n)));
 }
 
@@ -187,8 +238,24 @@ function sourceOf(name) {
       _0: name
     };
   } else {
-    return "Slices";
+    return {
+      TAG: "SlicesOf",
+      _0: name
+    };
   }
+}
+
+function ofPlugin(table, slicesLog, names) {
+  return Object.values(table).filter(l => {
+    let log = l.source;
+    if (typeof log !== "object") {
+      return true;
+    } else if (log.TAG === "Aggregate") {
+      return names.includes(log._0);
+    } else {
+      return log._0 === slicesLog;
+    }
+  });
 }
 
 function reset() {
@@ -197,7 +264,7 @@ function reset() {
 }
 
 function stampOf(table, source, eventType) {
-  return Stdlib_Option.flatMap(table[key(source, eventType)], l => {
+  return Stdlib_Option.flatMap(find(table, source, eventType), l => {
     if (l.current > 1) {
       return l.current;
     }
@@ -205,7 +272,7 @@ function stampOf(table, source, eventType) {
 }
 
 function correctedOf(table, source, eventType) {
-  return Stdlib_Option.mapOr(table[key(source, eventType)], 0, l => l.corrected);
+  return Stdlib_Option.mapOr(find(table, source, eventType), 0, l => l.corrected);
 }
 
 function errorMessage(e) {
@@ -221,7 +288,7 @@ function errorMessage(e) {
 
 function oldVersion(table, source, eventType, version) {
   let stored = Stdlib_Option.getOr(version, 1);
-  let l = table[key(source, eventType)];
+  let l = find(table, source, eventType);
   if (l === undefined) {
     if (stored === 1) {
       return {
@@ -335,6 +402,7 @@ function schemaOf(table, source, eventType, version, current) {
 
 export {
   sourceKey,
+  logKey,
   VersionsRefused,
   refuse,
   variantName,
@@ -344,6 +412,7 @@ export {
   make,
   ofVersions,
   key,
+  find,
   table,
   registered,
   aggregates,
@@ -351,6 +420,7 @@ export {
   current,
   none,
   sourceOf,
+  ofPlugin,
   reset,
   stampOf,
   correctedOf,

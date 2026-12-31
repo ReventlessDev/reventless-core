@@ -35,7 +35,9 @@ describe("a plugin's versions files", () => {
       ),
     )->toBe(true)
     expect(
-      source->String.includes("Reventless.EventVersions.register(~aggregates=[], eventVersions)"),
+      source->String.includes(
+        "Reventless.EventVersions.register(~slicesLog=\"CatalogDcbEventLog\", ~aggregates=[], eventVersions)",
+      ),
     )->toBe(true)
     expect(source->String.includes("AddProduct_Versions_Decision"))->toBe(false)
   })

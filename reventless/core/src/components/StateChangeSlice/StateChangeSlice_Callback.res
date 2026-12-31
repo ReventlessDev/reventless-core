@@ -528,7 +528,7 @@ module Make = (
                 ~eventType=raw.eventType,
                 ~data,
                 ~version=raw.meta.schemaVersion,
-                ~source=Slices,
+                ~source=Reventless.EventVersions.sourceOf(raw.meta.service),
               ) {
           | exception Message.UnreadableEvent({eventType, reason}) =>
             unreadable := Some((Message.unreadableMessage(~eventType, ~reason), false))
