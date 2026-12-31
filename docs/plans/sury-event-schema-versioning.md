@@ -42,7 +42,7 @@ it; decided for events with this plan) ·
 - *Do commands get a version too?* **No.** A command that does not fit is refused and sent again;
   nothing has to be translated. See [EH12](#eh12-a-command-that-does-not-fit-is-refused).
 
-**Id prefixes.** Steps are numbered EH1 to EH14 (**EH** for *event history*, the name this plan first gave to
+**Id prefixes.** Steps are numbered EH1 to EH17 (**EH** for *event history*, the name this plan first gave to
 an event's old versions), open questions EHQ1 to EHQ17.
 
 **Reviewed 2026-12-31** against the decoders and stores in the code. What the review added: upcasts are
@@ -1018,6 +1018,91 @@ give them up:
 Left unused, it harms nothing, so it is not a step that can be forgotten. Not run, and designed no
 further than this.
 
+### EH15 Deployed functions read old versions
+
+Added 2026-12-31, after the other steps were built for the local platform. [EH7](#eh7-old-events-are-upcast-on-read) and [EH6](#eh6-events-are-stamped-on-write) work where
+the generated `Plugin.res` is loaded, since loading it registers the plugin's versions. A deployed
+function never loads it: each entry point loads the modules it needs by URL. So on AWS no versions are
+registered, an old event would be read as current, and a new one would be stored without its version.
+Until this step is built, an AWS deploy refuses a plugin whose events have old versions.
+
+- **A generated module of its own.** `generate-plugin` writes a module that registers the plugin's
+  versions and does nothing else: the versions lists, the names of its aggregates and the name of its
+  slices' log, as `Plugin.res` registers them today. It imports the versions files and what they need,
+  not the plugin's other components, so that a function's start does not grow with the plugin.
+  `Plugin.res` uses the same module, so the two cannot differ.
+- **Every function that reads or stores an app's event loads it before its first event.** Its URL
+  travels in the function's handler configuration, beside the module URLs that are there. A function
+  that serves several plugins loads one for each.
+- **A function that does not get one fails at its start** when its plugin has old versions, naming the
+  plugin. A builder that forgets the URL must not lead to a silent misread.
+- **A plugin without versions files costs nothing:** no module is written and no URL is sent.
+- **All entry points are covered**, on both event log backends (DynamoDB and Postgres): commands
+  (`AggregateEntryPoint_Ops`, `DcbCommandTopicEntryPoint_Ops`), views and read models
+  (`StateViewSliceEntryPoint_Ops`, `ProjectionEntryPoint_Ops`, `ReadModelEntryPoint_Ops`,
+  `EventCollectorEntryPoint_Ops`), and `AutomationSliceEntryPoint_Ops`, `EventMapperEntryPoint_Ops`,
+  `SideEffectEntryPoint_Ops`, `StreamRoutedEntryPoint_Ops`, outbound translations and the extension
+  entry points. The step starts by checking this list against the code: which entry points decode or
+  append an app's event, and which do not and why.
+- **The deployed archive holds the module**, with everything it imports.
+- **The refusal at deploy goes** in the commit that makes the last entry point read versions, not
+  before.
+
+**Tests:** for each entry point in the list, its handler is started from a handler configuration as
+the deploy builds it and given an event of an old version; it reads the current shape. The two command
+entry points also store an event, which carries its version. One test starts a function without the
+URL and expects the failure.
+
+### EH16 An AWS deploy compares what its logs hold
+
+[EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) compares a start with the shapes the log was last started with, on the local SQLite store only.
+This step does the same for AWS, at deploy, as [EHQ6](#6-open-questions) recommends. The table of [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) holds
+unchanged, and so do its messages for production, for a shared deployment and for any other.
+
+- **The comparison runs where a preview runs it too**: in the hook the plugin builder already calls
+  (`Plugin_BuiltHook.onEventShapesHook`), outside any `Output.apply`. That hook cannot wait for a
+  read, so the stored record is read before the plugin is built, as the generated `Main.res` already
+  does for the groups (`Platform.loadProvidedGroups`).
+- **A preview writes nothing.** The new record is stored by the deploy itself, and only when the
+  deploy got as far as the functions that read it. A deploy that fails halfway must not leave a record
+  that says the new code ran.
+- **The record lies beside the events**, on both event log backends, so that `seed:reset` removes it
+  with them. After a reset the next deploy must start and write a new one, although the deployment
+  tool did not see the record go.
+- **A first deploy, and a deployment from before this step,** have no record: they start, and the
+  deploy records the shapes.
+- **A record that cannot be read** (no permission, no connection) refuses the deploy and says so. Only
+  a store that is not there yet counts as having no record.
+- **Kept or not** is read as [EH3](#eh3-a-changed-event-shape-fails-the-build) reads it, from `environments.yaml` and the shape file on production's
+  branch.
+
+Not in this step: the local Postgres backend, and taking away the record of a single event type.
+
+**Tests:** every row of the table of [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) against both backends' stores as the other AWS tests stand
+them in; the three wordings of the refusal; that a preview stores nothing; and a deploy after a reset.
+
+### EH17 The AWS part is tried and described
+
+- **The example.** `online-shop-aggregates` has an event with an old version since [EH8](#eh8-tests-example-and-guide), and it is
+  deployed to AWS by hand (`deploy-online-shop-aggregates.yml`, stack `pr-verify`). Its
+  `environments.yaml` and the notes of [EH8](#eh8-tests-example-and-guide) say it runs locally only; both are corrected. The
+  first-upcast check ([EH6](#eh6-events-are-stamped-on-write)) must still pass for it, for a true reason.
+- **The size of a handler configuration** is checked with the URLs in it (`Util_LambdaEnvBudget`),
+  for the example with the most handlers in one function.
+- **The start of a function** is measured with and without a versions module, as [EH8](#eh8-tests-example-and-guide) measures the
+  reads.
+- **The documentation** says what an app on AWS has to do: deploy the framework release that reads
+  versions first, and its first upcast in a later deploy ([EH6](#eh6-events-are-stamped-on-write)). The process guide, the documentation
+  page and the status of this plan no longer say that AWS does not read old versions.
+- **What only a deploy can show is written down as a list to walk through**, for the author, on the
+  `pr-verify` stack: deploy the example from before the change, store a category, deploy the version
+  with the upcast, read the category in the view and change it with a command, then deploy the older
+  code again and see it refused. The run does not deploy.
+- **[EHQ13](#6-open-questions) becomes real with this group:** a message that a function refuses during a deploy may
+  reach the dead-letter queue before the new code is there. The step measures nothing and builds
+  nothing for it. It says in the documentation what happens to such a message today and how it is
+  sent again.
+
 ## Order
 
 Decided 2026-12-31: all steps but [EH10](#eh10-an-explicit-tag-key-also-names-the-partition), which is dropped, are built now ([EHQ5](#6-open-questions)). The reasons the plan first gave for
@@ -1032,7 +1117,7 @@ waiting do not hold:
 - **A rename no longer needs an upcast** ([§4.4](#44-a-rename-that-keeps-the-stored-name)), so what
   upcasts are left for is smaller and clearer.
 
-Three groups, each releasable on its own:
+Four groups. The first three are each releasable on their own:
 
 1. **What protects every app, with or without old versions:** [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for), [EH12](#eh12-a-command-that-does-not-fit-is-refused)
    and [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses).
@@ -1040,6 +1125,9 @@ Three groups, each releasable on its own:
    This group touches every read path of every app, so the limits are in place before it lands.
 3. **Stamping and the rest:** [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), and the example and guide of [EH8](#eh8-tests-example-and-guide).
    [EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose) comes last and can wait for the first team that asks.
+4. **AWS**, added 2026-12-31: [EH15](#eh15-deployed-functions-read-old-versions), [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold), then [EH17](#eh17-the-aws-part-is-tried-and-described). The first three groups were built for the
+   local platform, where they can be tried. This group brings them to deployed functions, and it
+   lands together with them.
 
 **Nothing is left to answer before a group starts.** What shapes code that is costly to change
 afterwards was decided on 2026-12-31: [EHQ11](#6-open-questions) (the name), [EHQ14](#6-open-questions) (the pin),
