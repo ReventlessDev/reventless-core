@@ -18,6 +18,7 @@ import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Lru$ReventlessCore from "../../util/Lru.res.mjs";
 import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
@@ -263,6 +264,9 @@ function Make(Spec) {
         let afterPos = match$1[1];
         let baseState = match$1[0];
         let seen = Object.assign({}, match$1[3]);
+        let unreadable = {
+          contents: undefined
+        };
         let match$2 = dcbEventLog.readFences;
         let fencesRead = fenceClauses.length !== 0 ? (
             match$2 !== undefined ? Effect.tryPromise(e => `reading the fences failed: ` + String(e), () => match$2(fenceClauses.map(c => c.tag))) : Effect$1.succeed([])
@@ -293,7 +297,23 @@ function Make(Spec) {
           DcbFenceCount$Reventless.countRead(seen, fenceClauses, raw.eventType, raw.tags);
           let repeated = param[4] || asksForRepeat && Primitive_object.equal(raw.meta.causationId, command$p.meta.msgId);
           let data = Stdlib_Option.getOr(Stdlib_JSON.Decode.object(raw.data), {});
-          let event = decoder.decode(raw.eventType, data);
+          let event;
+          try {
+            event = Stdlib_Option.isSome(unreadable.contents) ? undefined : decoder.read(raw.eventType, data);
+          } catch (raw_exn) {
+            let exn = Primitive_exceptions.internalToException(raw_exn);
+            if (exn.RE_EXN_ID === Message$ReventlessCore.UnreadableEvent) {
+              unreadable.contents = Message$ReventlessCore.unreadableMessage(exn.eventType, exn.reason);
+              return [
+                dm,
+                raw.position,
+                reads,
+                owners,
+                repeated
+              ];
+            }
+            throw exn;
+          }
           if (event === undefined) {
             return [
               dm,
@@ -338,9 +358,20 @@ function Make(Spec) {
           let owners = param[3];
           let headPosition = param[1];
           let state = param[0];
-          let missing = DcbFenceCount$Reventless.shortfalls(fences, fenceClauses, seen);
-          if (missing.length !== 0) {
-            let detail = missing.map(m => m.tag.key + `=` + m.tag.value + ` ` + m.eventType + `: read ` + m.read.toString() + ` of ` + m.counted.toString()).join(", ");
+          let match = unreadable.contents;
+          let match$1 = DcbFenceCount$Reventless.shortfalls(fences, fenceClauses, seen);
+          if (match !== undefined) {
+            cacheInvalidate();
+            CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
+              errorCode: CommandOutcome$Reventless.code("UnreadableEvent"),
+              errorDetail: match
+            });
+            return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `not decided: ` + match), () => ({
+              TAG: "Error",
+              _0: match
+            }));
+          } else if (match$1.length !== 0) {
+            let detail = match$1.map(m => m.tag.key + `=` + m.tag.value + ` ` + m.eventType + `: read ` + m.read.toString() + ` of ` + m.counted.toString()).join(", ");
             if (retries > 0) {
               seed.contents = undefined;
               return Effect$1.flatMap(Effect$1.flatMap(EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, `index behind its fence (retrying ` + ((3 - retries | 0) + 1 | 0).toString() + `/` + (3).toString() + `): ` + detail), () => Effect$1.sleep(Duration.millis(100 * ((3 - retries | 0) + 1 | 0) | 0))), () => attempt(retries - 1 | 0));

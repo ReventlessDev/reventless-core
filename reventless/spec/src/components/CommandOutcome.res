@@ -27,6 +27,8 @@ type platformErrorCode =
   /** A door open to callers who are not signed in has had more requests from
       this source than its limit allows in the current window; retry later. */
   | Throttled
+  /** A stored event the decision consumes could not be read by this code. */
+  | UnreadableEvent
 
 let code = (c: platformErrorCode): string =>
   switch c {
@@ -39,6 +41,7 @@ let code = (c: platformErrorCode): string =>
   | PublishFailed => "PublishFailed"
   | TranslationFailed => "TranslationFailed"
   | Throttled => "Throttled"
+  | UnreadableEvent => "UnreadableEvent"
   }
 
 /** Every constructor, in declaration order. */
@@ -52,6 +55,7 @@ let all = [
   PublishFailed,
   TranslationFailed,
   Throttled,
+  UnreadableEvent,
 ]
 
 let platformErrorCodes = all->Array.map(code)

@@ -21,6 +21,8 @@ function code(c) {
       return "TranslationFailed";
     case "Throttled" :
       return "Throttled";
+    case "UnreadableEvent" :
+      return "UnreadableEvent";
   }
 }
 
@@ -33,7 +35,8 @@ let all = [
   "PluginRetired",
   "PublishFailed",
   "TranslationFailed",
-  "Throttled"
+  "Throttled",
+  "UnreadableEvent"
 ];
 
 let platformErrorCodes = all.map(code);

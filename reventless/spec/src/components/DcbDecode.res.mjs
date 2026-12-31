@@ -4,7 +4,9 @@ import * as Pii$Reventless from "./Pii.res.mjs";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as DcbTag$Reventless from "./DcbTag.res.mjs";
+import * as Message$Reventless from "../types/Message.res.mjs";
 import * as Semantic$Reventless from "../semantic/Semantic.res.mjs";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
 
 function buildVariantLookup(schema) {
@@ -73,7 +75,7 @@ function makeDecoder(schema) {
   let lookup = buildVariantLookup(schema);
   let constructors = buildPayloadLessConstructors(schema, lookup);
   let eventTypes = Object.keys(lookup);
-  let decode = (eventType, data) => {
+  let read = (eventType, data) => {
     let match = lookup[eventType];
     if (match === undefined) {
       return;
@@ -86,15 +88,30 @@ function makeDecoder(schema) {
     data$1 = opened.TAG === "Ok" ? opened._0 : Stdlib_JsError.throwWithMessage(`cannot open ` + eventType + `: ` + Pii$Reventless.errorMessage(opened._0));
     let jsonDict = Object.assign({}, data$1);
     jsonDict["TAG"] = eventType;
+    let event;
     try {
-      return Primitive_option.some(Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(jsonDict, schema)));
-    } catch (exn) {
-      console.warn("DcbDecode: dropped event `" + eventType + "` — payload does not match the current schema (drift?)");
-      return;
+      event = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(jsonDict, schema));
+    } catch (raw_exn) {
+      let exn = Primitive_exceptions.internalToException(raw_exn);
+      throw Message$Reventless.unreadable(exn, eventType);
+    }
+    return Primitive_option.some(event);
+  };
+  let decode = (eventType, data) => {
+    try {
+      return read(eventType, data);
+    } catch (raw_exn) {
+      let exn = Primitive_exceptions.internalToException(raw_exn);
+      if (exn.RE_EXN_ID === Message$Reventless.UnreadableEvent) {
+        console.warn(`DcbDecode: skipped ` + Message$Reventless.unreadableMessage(eventType, exn.reason));
+        return;
+      }
+      throw exn;
     }
   };
   return {
     decode: decode,
+    read: read,
     eventTypes: eventTypes
   };
 }

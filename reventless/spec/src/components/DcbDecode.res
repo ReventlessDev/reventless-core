@@ -85,7 +85,12 @@ let buildPayloadLessConstructors = (schema: S.t<'event>, lookup: dict<variantKin
 }
 
 type makeDecoderResult<'event> = {
+  /** A view's read: `None` for a type it does not consume, and for one it cannot
+      read, with a warning, so one event does not block a projection. */
   decode: (~eventType: string, ~data: dict<JSON.t>) => option<'event>,
+  /** A decision's read: `None` for a type it does not consume; a consumed event
+      that does not fit raises `Message.UnreadableEvent`. */
+  read: (~eventType: string, ~data: dict<JSON.t>) => option<'event>,
   eventTypes: array<string>,
 }
 
@@ -95,7 +100,7 @@ let makeDecoder = (schema: S.t<'event>): makeDecoderResult<'event> => {
   let constructors = buildPayloadLessConstructors(schema, lookup)
   let eventTypes = lookup->Dict.keysToArray
 
-  let decode = (~eventType: string, ~data: dict<JSON.t>): option<'event> =>
+  let read = (~eventType: string, ~data: dict<JSON.t>): option<'event> =>
     switch lookup->Dict.get(eventType) {
     | None => None
     | Some(PayloadLess) => constructors->Dict.get(eventType)
@@ -109,21 +114,20 @@ let makeDecoder = (schema: S.t<'event>): makeDecoderResult<'event> => {
       // Reconstruct the JSON with TAG for sury parsing
       let jsonDict = data->Dict.copy
       jsonDict->Dict.set("TAG", JSON.String(eventType))
-      try {
-        // A recorded event: its shape is checked, not a value type's rule.
-        Some(Semantic.readingRecorded(() => JSON.Object(jsonDict)->Util_Sury.fromJson(schema)))
-      } catch {
-      | _ =>
-        // A parse failure here means a stored event no longer matches the
-        // current schema (drift). Dropping it silently hid real data loss;
-        // surface it as a warning so it's diagnosable.
-        Console.warn(
-          "DcbDecode: dropped event `" ++
-          eventType ++ "` — payload does not match the current schema (drift?)",
-        )
-        None
+      // A recorded event: its shape is checked, not a value type's rule.
+      switch Semantic.readingRecorded(() => JSON.Object(jsonDict)->Util_Sury.fromJson(schema)) {
+      | event => Some(event)
+      | exception exn => throw(exn->Message.unreadable(~eventType))
       }
     }
 
-  {decode, eventTypes}
+  let decode = (~eventType: string, ~data: dict<JSON.t>): option<'event> =>
+    switch read(~eventType, ~data) {
+    | event => event
+    | exception Message.UnreadableEvent({reason}) =>
+      Console.warn(`DcbDecode: skipped ${Message.unreadableMessage(~eventType, ~reason)}`)
+      None
+    }
+
+  {decode, read, eventTypes}
 }

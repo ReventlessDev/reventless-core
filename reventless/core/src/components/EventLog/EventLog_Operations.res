@@ -248,6 +248,13 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
       ->Option.getOrThrow
       ->Message.decodeEvent(Spec.eventSchema)
     } catch {
+    | Message.UnreadableEvent({eventType, reason}) =>
+      JsError.throwWithMessage(
+        `EventLog.replay: Error: ${Spec.name}(${id}): ${Message.unreadableMessage(
+            ~eventType,
+            ~reason,
+          )}`,
+      )
     | JsExn(e) =>
       // As one payload, so its marked fields are found under the event's name.
       let eventStr = switch json->JSON.Decode.object {

@@ -71,8 +71,18 @@ module Mapper = (
       Mappings.mappings,
     )->Array.filterMap((module(Mapping: Mappings.Mapping)) =>
       // Skip silently when the variant is not in this mapping's source schema —
-      // the mapping has explicitly opted out of these variants.
-      Mapping.acceptedTags->Array.includes(tag) ? Some(json->Mapping.project) : None
+      // the mapping has explicitly opted out of these variants. A view skips an
+      // event it cannot read, with a warning, so one event does not block it.
+      Mapping.acceptedTags->Array.includes(tag)
+        ? switch json->Mapping.project {
+          | action => Some(action)
+          | exception Message.UnreadableEvent({eventType, reason}) =>
+            Console.warn(
+              `${Mapping.sourceName}: skipped, ${Message.unreadableMessage(~eventType, ~reason)}`,
+            )
+            None
+          }
+        : None
     )
   }
 }

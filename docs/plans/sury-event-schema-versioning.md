@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -587,6 +587,15 @@ with it.
 sets it on a command with another meaning.
 
 ### EH2 An unreadable event stops a decision
+
+**Built 2026-12-31.** `Message.UnreadableEvent` names the event type and the field. `DcbDecode`
+gives a decision's `read`, which raises it, beside a view's `decode`, which warns and skips; a
+slice refuses the command with the platform code `UnreadableEvent` (cause `INFRASTRUCTURE`). An
+aggregate's replay fails, naming the aggregate; a read model's mapping warns and skips. The fill
+stays for the envelope, and for the event details of a schema registered with
+`Message.healOnRead`, which the plugin registry's `PluginSpec` is. The newer-version case and its
+cause of its own come with the versions ([EH7](#eh7-old-events-are-upcast-on-read)). Chosen alone, asked as Q1: the error code
+`UnreadableEvent`.
 
 `DcbDecode` tells "not a type I consume" apart from "a type I consume, but unreadable". A state-change
 slice fails on the second. Views keep warning and skipping, so one bad event does not block a

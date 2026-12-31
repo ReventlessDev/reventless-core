@@ -78,6 +78,10 @@ type event =
   // Protocol incompatibility recorded at connect; connection still proceeds.
   | IncompatiblePluginDetected(pluginDefinition)
 
+// The definitions gain fields while the registry's log lives on, so its events are
+// healed on read (`pluginStructure` says what shapes heal).
+let () = Reventless.Message.healOnRead(eventSchema)
+
 @schema
 type error =
   // Targeted version is unknown to this plugin name.

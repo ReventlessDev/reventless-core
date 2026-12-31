@@ -243,6 +243,9 @@ function Make(Spec) {
         }), undefined), Spec.eventSchema);
       } catch (raw_e) {
         let e = Primitive_exceptions.internalToException(raw_e);
+        if (e.RE_EXN_ID === Message$ReventlessCore.UnreadableEvent) {
+          return Stdlib_JsError.throwWithMessage(`EventLog.replay: Error: ` + Spec.name + `(` + id + `): ` + Message$ReventlessCore.unreadableMessage(e.eventType, e.reason));
+        }
         if (e.RE_EXN_ID === "JsExn") {
           let dict = Stdlib_JSON.Decode.object(json);
           let tmp;

@@ -127,5 +127,24 @@ describe("EventLog_Operations:", () => {
         expect((eventsA->Array.length, eventsB->Array.length))->toEqual((1, 1))
       },
     )
+
+    testPromise(
+      "stops at an event that does not fit, naming the aggregate, the type and the field",
+      async () => {
+        // `name` is missing: an older shape. No empty name is invented for it.
+        storedEvents.contents->Dict.set(
+          "item-1",
+          [`{"event":"ItemCreated","data":{"title":"Widget"}}`->JSON.parseOrThrow],
+        )
+        let message = switch await Ops.replay("item-1") {
+        | _ => None
+        | exception JsExn(e) => e->JsExn.message
+        }->Option.getOr("")
+        expect(message->String.includes("TestItemEventLog(item-1)"))->toBe(true)
+        expect(message->String.includes("ItemCreated"))->toBe(true)
+        expect(message->String.includes("name"))->toBe(true)
+        expect(message->String.includes("Widget"))->toBe(false)
+      },
+    )
   })
 })

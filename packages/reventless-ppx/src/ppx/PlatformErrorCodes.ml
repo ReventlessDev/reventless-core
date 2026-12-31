@@ -8,7 +8,8 @@ open Ppxlib
     ReScript, and a spec test keeps the two lists equal. *)
 let platform_error_codes = [
   "Forbidden"; "Conflict"; "AppendFailed"; "PluginUnavailable"; "PluginInactive";
-  "PluginRetired"; "PublishFailed"; "TranslationFailed"; "Throttled" ]
+  "PluginRetired"; "PublishFailed"; "TranslationFailed"; "Throttled";
+  "UnreadableEvent" ]
 
 let check_error_type (td : type_declaration) =
   match td.ptype_name.txt, td.ptype_kind with

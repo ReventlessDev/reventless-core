@@ -330,11 +330,90 @@ let event = json->Message.decode(Category.eventSchema)
 */
 let decode = (json, schema: S.t<'a>) => json->parseJsonTolerant(schema)
 
+/** A recorded event whose details do not fit the type that reads them. Names the
+    event type and what did not fit, never a value. */
+exception UnreadableEvent({
+  eventType: string,
+  reason: string,
+})
+
+/** The message of an `UnreadableEvent`, for a log line or a refusal. */
+let unreadableMessage = (~eventType, ~reason) => `cannot read a stored ${eventType}: ${reason}`
+
+/** Extract the variant constructor name from a sury-encoded variant JSON. */
+let variantNameOfJson = json =>
+  switch json {
+  | JSON.String(str) => str
+  | Object(dict) =>
+    switch dict->Dict.get("TAG") {
+    | Some(String(tag)) => tag
+    | _ => "unknown"
+    }
+  | _ => "unknown"
+  }
+
+// The framework's own records, whose types gain fields while their logs live on (the
+// plugin registry's), are healed on read. An app's event details are not: a value the
+// event does not hold is never invented for it.
+let healedSchemas: WeakSet.t<S.t<unknown>> = WeakSet.make()
+
+/** Heal the recorded events of this schema on read (`fillMissingDefaults`). For the
+    framework's own records only. */
+let healOnRead = (schema: S.t<'a>) => {
+  let _ = healedSchemas->WeakSet.add(schema->S.castToUnknown)
+}
+
+let healsOnRead = (schema: S.t<'a>) => healedSchemas->WeakSet.has(schema->S.castToUnknown)
+
+let unreadable = (exn, ~eventType) => UnreadableEvent({
+  eventType,
+  reason: exn->Util_Sury.exnMessage,
+})
+
 /** `decode` for a recorded event: its shape is checked, but no value type's
     rule (`Semantic.readingRecorded`), so a rule tightened after the event was
-    written still reads it. */
+    written still reads it. Strict unless the schema heals on read: a stored event
+    that does not fit raises `UnreadableEvent`. */
 let decodeEvent = (json, schema: S.t<'a>) =>
-  Semantic.readingRecorded(() => json->parseJsonTolerant(schema))
+  Semantic.readingRecorded(() =>
+    if healsOnRead(schema) {
+      json->parseJsonTolerant(schema)
+    } else {
+      switch json->Util_Sury.fromJson(schema) {
+      | value => value
+      | exception exn => throw(exn->unreadable(~eventType=json->variantNameOfJson))
+      }
+    }
+  )
+
+/** An event envelope (`{id, meta, event}`) parsed with `envelopeSchema`. The envelope
+    is healed as `parseJsonTolerant` heals it; the event's details only where
+    `eventSchema` heals on read. Otherwise details that do not fit raise
+    `UnreadableEvent`. */
+let parseRecordedEnvelope = (json, envelopeSchema: S.t<'a>, eventSchema: S.t<'e>): 'a =>
+  if healsOnRead(eventSchema) {
+    json->parseJsonTolerant(envelopeSchema)
+  } else {
+    switch json->Util_Sury.fromJson(envelopeSchema) {
+    | value => value
+    | exception _ =>
+      let event = switch json {
+      | Object(obj) => obj->Dict.get("event")
+      | _ => None
+      }
+      let eventType = event->Option.mapOr("unknown", variantNameOfJson)
+      let filled = switch (fillMissingDefaults(envelopeSchema, json, []), event) {
+      | (Object(obj), Some(event)) =>
+        obj->Dict.set("event", event)
+        JSON.Object(obj)
+      | (other, _) => other
+      }
+      switch filled->Util_Sury.fromJson(envelopeSchema) {
+      | value => value
+      | exception exn => throw(exn->unreadable(~eventType))
+      }
+    }
+  }
 
 /**
 Encode a value to JSON using a sury schema.
@@ -356,9 +435,6 @@ let toEventSchema' = (idSchema, eventSchema) =>
     event: s.field("event", eventSchema),
   })
 
-/** Decode a raw event JSON envelope into a typed `event'<'id, 'event>`. Tolerant on
-    read (see `fillMissingDefaults`) so envelopes persisted before a nested field existed
-    still decode. */
 /** An event envelope with its event's sealed personal fields opened, with the keys
     the batch prepared (`Pii.prepare`). Untouched when nothing in it is sealed. */
 let openEnvelope = (json: JSON.t, eventSchema: S.t<'e>): JSON.t =>
@@ -379,22 +455,14 @@ let openEnvelope = (json: JSON.t, eventSchema: S.t<'e>): JSON.t =>
   | _ => json
   }
 
+/** Decode a raw event JSON envelope into a typed `event'<'id, 'event>`, as
+    `parseRecordedEnvelope` reads it. */
 let decodeEvent' = (json, idSchema, eventSchema) =>
   Semantic.readingRecorded(() =>
-    json->openEnvelope(eventSchema)->parseJsonTolerant(toEventSchema'(idSchema, eventSchema))
+    json
+    ->openEnvelope(eventSchema)
+    ->parseRecordedEnvelope(toEventSchema'(idSchema, eventSchema), eventSchema)
   )
-
-/** Extract the variant constructor name from a sury-encoded variant JSON. */
-let variantNameOfJson = json =>
-  switch json {
-  | JSON.String(str) => str
-  | Object(dict) =>
-    switch dict->Dict.get("TAG") {
-    | Some(String(tag)) => tag
-    | _ => "unknown"
-    }
-  | _ => "unknown"
-  }
 
 /** Compose a raw event JSON envelope from id, meta, and event JSON. */
 let composeEventJson' = (id, meta, eventJson) =>

@@ -2,6 +2,7 @@
 
 import * as Sury from "sury";
 import * as Plugin$Reventless from "@reventlessdev/reventless-spec/src/components/Plugin.res.mjs";
+import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 import * as Api$ReventlessInfra from "@reventlessdev/reventless-infra/src/components/Api.res.mjs";
 import * as MemberRef$Reventless from "@reventlessdev/reventless-spec/src/semantic/MemberRef.res.mjs";
 
@@ -87,6 +88,8 @@ let eventSchema = Sury.union([
     _0: s.m(Plugin$Reventless.pluginDefinitionSchema)
   }))
 ]);
+
+Message$Reventless.healOnRead(eventSchema);
 
 let errorSchema = Sury.union([
   Sury.literal("UnknownVersion"),

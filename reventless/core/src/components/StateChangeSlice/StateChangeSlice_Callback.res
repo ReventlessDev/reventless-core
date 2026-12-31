@@ -421,6 +421,9 @@ module Make = (
       | None => (Decision.initialState, None, [], Dict.make())
       }
       let seen = baseSeen->Dict.copy
+      // A consumed event this code cannot read stops the decision: decided without it,
+      // the slice would act as if the event were not there.
+      let unreadable = ref(None)
       let fencesRead = switch (fenceClauses, dcbEventLog.readFences) {
       | ([], _) | (_, None) => Effect.succeed([])
       | (clauses, Some(readFences)) =>
@@ -516,7 +519,12 @@ module Make = (
           let repeated =
             repeated || (asksForRepeat && raw.meta.causationId == Some(command'.meta.msgId))
           let data = raw.data->JSON.Decode.object->Option.getOr(Dict.make())
-          switch decoder.decode(~eventType=raw.eventType, ~data) {
+          switch unreadable.contents->Option.isSome
+            ? None
+            : decoder.read(~eventType=raw.eventType, ~data) {
+          | exception Message.UnreadableEvent({eventType, reason}) =>
+            unreadable := Some(Message.unreadableMessage(~eventType, ~reason))
+            (dm, Some(raw.position), reads, owners, repeated)
           | None => (dm, Some(raw.position), reads, owners, repeated)
           | Some(event) => (
               Decision.evolve(dm, event),
@@ -580,8 +588,25 @@ module Make = (
           )
         )
         ->Effect.flatMap(((state, headPosition, _, owners, repeated)) =>
-          switch Reventless.DcbFenceCount.shortfalls(fences, fenceClauses, seen) {
-          | [] =>
+          switch (
+            unreadable.contents,
+            Reventless.DcbFenceCount.shortfalls(fences, fenceClauses, seen),
+          ) {
+          | (Some(detail), _) =>
+            cacheInvalidate()
+            CommandTopic_Helpers.reportRejected(
+              ~component=Spec.name,
+              ~correlationId=cmdJson.meta.correlationId,
+              ~claimed=cmdJson.meta.callerClaim->Option.isSome,
+              ~causationId=?cmdJson.meta.causationId,
+              ~cause=InfrastructureFailure,
+              cmdJson.meta.msgId,
+              {errorCode: Reventless.CommandOutcome.code(UnreadableEvent), errorDetail: detail},
+            )
+            EffectLogger.logError(~comp, ~ids, `not decided: ${detail}`)->Effect.map(
+              _ => Error(detail),
+            )
+          | (None, []) =>
             // Identity, not content: the decision model folds the whole matched
             // history, so serialising it here makes the line's size a function of
             // how long the entity has been in use.
@@ -848,7 +873,7 @@ module Make = (
                   }
                 },
             )
-          | missing => indexBehind(missing)
+          | (None, missing) => indexBehind(missing)
           }
         )
       )

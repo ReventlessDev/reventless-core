@@ -64,17 +64,14 @@ let toCommandSchema' = (idSchema, commandSchema) =>
     })
   )
 
-// Schema-migration-on-read: reuse the tolerant parse from `Reventless.Message`
-// (`parseJsonTolerant` / `fillMissingDefaults`, included above) so a message persisted
-// before a nested `@schema` field existed still decodes instead of bricking the
-// aggregate's log replay. These two entry points thread the memoized envelope schema;
-// `Reventless.Message.decode` (the other central decoder) is tolerant at the source.
-// See docs/plans/done/platform-infrastructure-in-plugin-list.md (durable fix option 2).
+// The two decoders with the memoized envelope schema. An event envelope is read as
+// `Reventless.Message.parseRecordedEnvelope` reads it: the envelope healed, the
+// event's details only for the framework's own records. A command is healed whole.
 let decodeEvent' = (json, idSchema, eventSchema) =>
   Reventless.Semantic.readingRecorded(() =>
     json
     ->Reventless.Message.openEnvelope(eventSchema)
-    ->parseJsonTolerant(toEventSchema'(idSchema, eventSchema))
+    ->parseRecordedEnvelope(toEventSchema'(idSchema, eventSchema), eventSchema)
   )
 
 /** A command envelope as its decision takes it, its `RequestOrigin.sentAt` field filled with

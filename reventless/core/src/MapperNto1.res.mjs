@@ -4,6 +4,7 @@ import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
+import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Message$ReventlessCore from "./Message.res.mjs";
 
 function makeGenericMap(decode, map) {
@@ -17,9 +18,21 @@ function Mapper(Spec) {
     let map = (sourceName, json) => {
       let tag = variantTagOfEnvelope(json);
       return Stdlib_Array.filterMap(findMappings(sourceName, Mappings.mappings), Mapping => {
-        if (Mapping.acceptedTags.includes(tag)) {
-          return Primitive_option.some(Mapping.project(json));
+        if (!Mapping.acceptedTags.includes(tag)) {
+          return;
         }
+        let action;
+        try {
+          action = Mapping.project(json);
+        } catch (raw_exn) {
+          let exn = Primitive_exceptions.internalToException(raw_exn);
+          if (exn.RE_EXN_ID === Message$ReventlessCore.UnreadableEvent) {
+            console.warn(Mapping.sourceName + `: skipped, ` + Message$ReventlessCore.unreadableMessage(exn.eventType, exn.reason));
+            return;
+          }
+          throw exn;
+        }
+        return Primitive_option.some(action);
       });
     };
     return {

@@ -48,7 +48,7 @@ function toCommandSchema$p(idSchema, commandSchema) {
 }
 
 function decodeEvent$p(json, idSchema, eventSchema) {
-  return Semantic$Reventless.readingRecorded(() => Message$Reventless.parseJsonTolerant(Message$Reventless.openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema)));
+  return Semantic$Reventless.readingRecorded(() => Message$Reventless.parseRecordedEnvelope(Message$Reventless.openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema), eventSchema));
 }
 
 function withSentAt(json, commandSchema) {
@@ -504,7 +504,21 @@ let parseJsonTolerant = Message$Reventless.parseJsonTolerant;
 
 let decode = Message$Reventless.decode;
 
+let UnreadableEvent = Message$Reventless.UnreadableEvent;
+
+let unreadableMessage = Message$Reventless.unreadableMessage;
+
+let healedSchemas = Message$Reventless.healedSchemas;
+
+let healOnRead = Message$Reventless.healOnRead;
+
+let healsOnRead = Message$Reventless.healsOnRead;
+
+let unreadable = Message$Reventless.unreadable;
+
 let decodeEvent = Message$Reventless.decodeEvent;
+
+let parseRecordedEnvelope = Message$Reventless.parseRecordedEnvelope;
 
 let encode = Message$Reventless.encode;
 
@@ -527,7 +541,14 @@ export {
   fillMissingDefaults,
   parseJsonTolerant,
   decode,
+  UnreadableEvent,
+  unreadableMessage,
+  healedSchemas,
+  healOnRead,
+  healsOnRead,
+  unreadable,
   decodeEvent,
+  parseRecordedEnvelope,
   encode,
   InvalidEvent,
   openEnvelope,
