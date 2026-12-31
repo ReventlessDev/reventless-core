@@ -182,6 +182,9 @@ module MakeCounterHandler = (
                 None
               }
             } catch {
+            // Written by newer code: the delivery fails and is tried again once that
+            // code is here, rather than the event being dropped.
+            | Message.NewerEvent(_) as newer => throw(newer)
             | err =>
               let errMsg = err->Message.describeExn
               EffectLogger.logError(

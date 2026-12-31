@@ -17,14 +17,14 @@ import { Make as automationSliceCallbackMake } from "@reventlessdev/reventless-c
 import { Make as outboundTranslationSliceCallbackMake } from "@reventlessdev/reventless-core/src/components/OutboundTranslationSlice/OutboundTranslationSlice_Callback.res.mjs";
 import * as StreamOps from "./StreamRoutedEntryPoint_Ops.res.mjs";
 import * as Ops from "./AutomationSliceEntryPoint_Ops.res.mjs";
-import { runtimeExtensionsReady } from "./HandlerFactoryHelpers.mjs";
+import { runtimeExtensionsReady, taskRoot } from "./HandlerFactoryHelpers.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // A specifier may name one export after `#`: a module a plugin's file applies.
 const dynamicImport = async (specifier) => {
   const [path, name] = specifier.split('#');
-  const module = await import('/var/task/node_modules/' + path);
+  const module = await import(taskRoot() + '/node_modules/' + path);
   return name ? module[name] : module;
 };
 
@@ -32,7 +32,7 @@ const dynamicImport = async (specifier) => {
 // which is why a missing file is not an error.
 const readSliceModules = () => {
   try {
-    return readFileSync(join(process.cwd(), "automationSliceModules.json"), "utf-8");
+    return readFileSync(join(taskRoot(), "automationSliceModules.json"), "utf-8");
   } catch {
     return "";
   }
@@ -50,7 +50,7 @@ async function buildAllHandlers() {
   // specifiers per slice outgrow Lambda's 4KB env-var ceiling (see the asset in
   // AutomationSliceRuntime_Builder_Single). A full-key config still wins, so a
   // caller that supplies one — every test that drives a config directly — needs
-  // no asset on disk. process.cwd() is /var/task, where the archive unpacks.
+  // no asset on disk. The task root is where the archive unpacks.
   const entries = Ops.parseHandlerConfigWithModules(
     readSliceModules(),
     process.env["HANDLER_CONFIG"] || "",

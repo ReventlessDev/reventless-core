@@ -12,14 +12,14 @@
 // references/counts stream routing live type-checked in
 // CounterEntryPoint_Ops.res.
 
-import { patchSpecId, runtimeExtensionsReady } from "./HandlerFactoryHelpers.mjs";
+import { patchSpecId, runtimeExtensionsReady, taskRoot } from "./HandlerFactoryHelpers.mjs";
 import { MakeCounterHandler } from "@reventlessdev/reventless-core/src/components/EventMapper/EventMapper_Callback.res.mjs";
 import * as Ops from "./CounterEntryPoint_Ops.res.mjs";
 
 // A specifier may name one export after `#`: a module a plugin's file applies.
 const dynamicImport = async (specifier) => {
   const [path, name] = specifier.split('#');
-  const module = await import('/var/task/node_modules/' + path);
+  const module = await import(taskRoot() + '/node_modules/' + path);
   return name ? module[name] : module;
 };
 

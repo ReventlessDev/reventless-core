@@ -462,7 +462,7 @@ function warnSkippedExtension(ext) {
 }
 
 function assetPath(fileName) {
-  return Nodepath.join(process.cwd(), fileName);
+  return Nodepath.join(Stdlib_Option.getOr(process.env["LAMBDA_TASK_ROOT"], process.cwd()), fileName);
 }
 
 function loadPluginDefinition() {

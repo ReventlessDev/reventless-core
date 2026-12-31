@@ -583,9 +583,14 @@ let warnSkippedExtension = (ext: extensionConfig) =>
 // ── Asset files (bundled alongside index.mjs in the code archive) ───────────
 // pluginDefinition is shipped as a file rather than packed into HANDLER_CONFIG
 // (UpdateFunctionConfiguration has a 5120-byte limit; pluginStructure alone blew
-// past it). process.cwd() is /var/task in Lambda, where the archive is extracted.
+// past it). The archive is extracted at the task root, /var/task, which is also the
+// working directory.
 
-let assetPath = (fileName: string): string => NodePath.join([NodeProcess.cwd(), fileName])
+let assetPath = (fileName: string): string =>
+  NodePath.join([
+    NodeProcess.env->Dict.get("LAMBDA_TASK_ROOT")->Option.getOr(NodeProcess.cwd()),
+    fileName,
+  ])
 
 // pluginDefinition.json is written through the schema's encoder (Plugin_Helpers),
 // so it holds the wire form, which is not the record's runtime shape: an @offload

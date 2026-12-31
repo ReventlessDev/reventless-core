@@ -11,7 +11,7 @@
 // HANDLER_CONFIG parsing, and the SQS dispatch boundary live type-checked in
 // ExtensionPointEntryPoint_Ops.res.
 
-import { patchSpecId, runtimeExtensionsReady } from "./HandlerFactoryHelpers.mjs";
+import { patchSpecId, runtimeExtensionsReady, taskRoot } from "./HandlerFactoryHelpers.mjs";
 import { Make as extensionPointCallbackMake } from "@reventlessdev/reventless-core/src/components/ExtensionPoint/ExtensionPoint_Callback.res.mjs";
 import { Make as commandTopicCallbackMake } from "@reventlessdev/reventless-core/src/components/CommandTopic/CommandTopic_Callback.res.mjs";
 import * as Ops from "./ExtensionPointEntryPoint_Ops.res.mjs";
@@ -19,7 +19,7 @@ import * as Ops from "./ExtensionPointEntryPoint_Ops.res.mjs";
 // A specifier may name one export after `#`: a module a plugin's file applies.
 const dynamicImport = async (specifier) => {
   const [path, name] = specifier.split('#');
-  const module = await import('/var/task/node_modules/' + path);
+  const module = await import(taskRoot() + '/node_modules/' + path);
   return name ? module[name] : module;
 };
 

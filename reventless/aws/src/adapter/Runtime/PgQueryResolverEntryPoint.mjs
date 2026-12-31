@@ -17,13 +17,13 @@
 // live type-checked in PgQueryResolverEntryPoint_Ops.res.
 
 import { handler as dispatchHandler } from "@reventlessdev/reventless-aws/src/adapter/QueryDb/PgQueryResolver_Lambda.res.mjs";
-import { patchSpecId, log, runtimeExtensionsReady } from "./HandlerFactoryHelpers.mjs";
+import { patchSpecId, log, runtimeExtensionsReady, taskRoot } from "./HandlerFactoryHelpers.mjs";
 import * as Ops from "./PgQueryResolverEntryPoint_Ops.res.mjs";
 
 // A specifier may name one export after `#`: a module a plugin's file applies.
 const dynamicImport = async (specifier) => {
   const [path, name] = specifier.split('#');
-  const module = await import('/var/task/node_modules/' + path);
+  const module = await import(taskRoot() + '/node_modules/' + path);
   return name ? module[name] : module;
 };
 

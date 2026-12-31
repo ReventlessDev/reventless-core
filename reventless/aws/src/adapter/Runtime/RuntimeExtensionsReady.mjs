@@ -19,9 +19,13 @@ import {
 } from "./RuntimeExtensionEntryPoint_Ops.res.mjs";
 import { atStart as eventVersionsReady } from "./EventVersionsLoader.res.mjs";
 
+// Where the code archive unpacks: /var/task, which Lambda names in LAMBDA_TASK_ROOT.
+// Read at each use, so a test can lay an archive out elsewhere.
+export const taskRoot = () => process.env["LAMBDA_TASK_ROOT"] || "/var/task";
+
 // Extension packages ride in the code archive rather than beside this module, so
-// they resolve under /var/task and not relative to here.
-const dynamicImport = (specifier) => import("/var/task/node_modules/" + specifier);
+// they resolve under the task root and not relative to here.
+const dynamicImport = (specifier) => import(taskRoot() + "/node_modules/" + specifier);
 
 // The framework ships four runtime callback hooks (command interception, query
 // interception, before/after publish) whose registrars are module-level refs.
@@ -47,7 +51,7 @@ const dynamicImport = (specifier) => import("/var/task/node_modules/" + specifie
 // module the archive holds but does not list rejects this promise, so the function
 // fails at its start.
 export const runtimeExtensionsReady = (async () => {
-  await eventVersionsReady(dynamicImport);
+  await eventVersionsReady(taskRoot(), dynamicImport);
   const config = parseRuntimeExtensionConfig(process.env["RUNTIME_EXTENSIONS"]);
   if (config === undefined) return;
   const hooks = [];

@@ -62,7 +62,8 @@ module Make = (Spec: Spec): T => {
 
   // EventCollector handler — for each event, finds the matching SideEffect module,
   // decodes the event id+payload, and calls SideEffect.execute.
-  // Decode and execution errors are logged and swallowed (side effects are fire-and-forget).
+  // Decode and execution errors are logged and swallowed (side effects are fire-and-forget),
+  // except an event newer than the code, which fails the delivery.
   let handleJsonEvents: EventCollector.jsonEventsHandler = stream =>
     stream
     ->Stream.mapEffect(eventJson' =>
@@ -77,12 +78,8 @@ module Make = (Spec: Spec): T => {
               eventJson',
             )}`,
         )->Effect.zipRight(
-          Effect.trySync(
-            ~catch=err => {
-              let errMsg = Util.Error.messageFromUnknown(err, "unknown")
-              `SideEffectHandler.eventHandler: Couldn't decode event: ${eventJson'->LogFormat.jsonForLog} ${errMsg}`
-            },
-            () => {
+          Effect.sync(() =>
+            try {
               let idDecoded =
                 eventObj
                 ->Dict.get("id")
@@ -90,20 +87,29 @@ module Make = (Spec: Spec): T => {
               let eventDecoded =
                 eventObj
                 ->Dict.get("event")
-                ->Option.map(json =>
-                  json->Message.decodeEvent(
-                    SideEffect.Source.eventSchema,
-                    ~versions=Reventless.EventVersions.current,
-                    ~source=Reventless.EventVersions.sourceOf(SideEffect.Source.name),
-                    ~version=JSON.Object(eventObj)->Message.envelopeVersion,
-                  )
+                ->Option.map(
+                  json =>
+                    json->Message.decodeEvent(
+                      SideEffect.Source.eventSchema,
+                      ~versions=Reventless.EventVersions.current,
+                      ~source=Reventless.EventVersions.sourceOf(SideEffect.Source.name),
+                      ~version=JSON.Object(eventObj)->Message.envelopeVersion,
+                    ),
                 )
-              (idDecoded, eventDecoded)
-            },
-          )
-          ->Effect.flatMap(decoded =>
+              Ok((idDecoded, eventDecoded))
+            } catch {
+            // Written by newer code: the delivery fails and is tried again once that
+            // code is here, rather than the event being dropped.
+            | Message.NewerEvent(_) as newer => throw(newer)
+            | err =>
+              Error(
+                `SideEffectHandler.eventHandler: Couldn't decode event: ${eventJson'->LogFormat.jsonForLog} ${err->Message.describeExn}`,
+              )
+            }
+          )->Effect.flatMap(decoded =>
             switch decoded {
-            | (Some(eventId), Some(event)) =>
+            | Error(errMsg) => EffectLogger.logError(~comp="SideEffectHandler", errMsg)
+            | Ok((Some(eventId), Some(event))) =>
               Effect.tryPromise(
                 ~catch=err => {
                   let errMsg = Util.Error.messageFromUnknown(err, "unknown")
@@ -118,8 +124,7 @@ module Make = (Spec: Spec): T => {
                 `eventHandler: Invalid event ${eventJson'->LogFormat.jsonForLog}`,
               )
             }
-          )
-          ->Effect.catchAll(errMsg => EffectLogger.logError(~comp="SideEffectHandler", errMsg)),
+          ),
         )
       | None => Effect.succeed()
       }

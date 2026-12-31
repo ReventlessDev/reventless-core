@@ -1202,10 +1202,8 @@ the whole meta, so the stamp survives it. The AWS deploy refusal is gone in the 
 module and then reads a slice's and an aggregate's old event as current and stamps new ones; an
 archive whose list leaves the module out fails at the start; an archive without one loads nothing;
 `buildCodeArchive` changes only for archives that load them; and every event-reading shell awaits the
-seam. Not done as the step asks: starting each entry point's handler from its configuration with an
-old event. Each of them reads through the process's versions, which the core tests of
-[EH7](#eh7-old-events-are-upcast-on-read) cover reader by reader; what this step adds is that the
-versions are registered before the first event, which the tests above check once for all. Follow-up.
+seam. Starting each entry point's handler from its configuration with an old event was left out
+here and is built in [EH18](#eh18-each-deployed-handler-reads-an-old-event).
 
 Added 2026-12-31, after the other steps were built for the local platform. [EH7](#eh7-old-events-are-upcast-on-read) and [EH6](#eh6-events-are-stamped-on-write) work where
 the generated `Plugin.res` is loaded, since loading it registers the plugin's versions. A deployed
@@ -1328,6 +1326,56 @@ them in; the three wordings of the refusal; that a preview stores nothing; and a
   sent again.
 
 ### EH18 Each deployed handler reads an old event
+
+**Built 2026-12-31** (`DeployedHandlersTest`, with `deployedFunction.mjs`). A small app of its own,
+`DeployedShop` in the AWS package's tests, has one component of each kind, a slice event `ItemAdded`
+and an aggregate event `Shelf.Stocked`, each with an old version 1, and its versions module
+`DeployedShopVersions` as the generator writes one. Each test lays the code archive out as a deploy
+writes it (the app's package, `eventVersions.json`, the assets a builder adds such as
+`sliceModules.json`, `pluginDefinition.json` and `queueUrls.json`), puts the handler configuration in the
+shape its builder writes into the environment, imports the entry shell and calls its exported
+handler with a stream record, a queue message or an API invocation. Only the AWS calls are stood in
+for: every DynamoDB, document client, SQS and SNS client sends through one prototype, which a store in
+memory answers. What each test checks:
+
+- the aggregate function, through its queue: the stored `"3"` is read as 3, and it stores `5` with
+  `schemaVersion: 2`;
+- the DCB command function, through the API: the stored item counts as one copy, the stored event is
+  the second, with `schemaVersion: 2`;
+- the view and the read model: the row written has the current shape;
+- the automation and the outbound translation (one function serves both): the command sent, and what
+  was handed to the outside service;
+- the event mapper: the command sent; the side effect: what it was given; the event collector: what
+  its extension point published.
+
+An event newer than the code fails the delivery of each, and the DCB command function refuses its
+command with `UnreadableEvent` and the cause `VERSION`, storing nothing. The aggregate function's
+replay fails as well rather than refusing, as [EH7](#eh7-old-events-are-upcast-on-read) designs it.
+The layout test runs the view in a process of its own, with the archive's resolve hook and the
+framework as the layer's fallback: it reads the old event; with a copy of `reventless-spec` put into
+the archive, the versions register in that copy and the handler writes no row.
+
+**Tried once, 2026-12-31:** with `DEPLOYED_WITHOUT_VERSIONS=1` the archive carries no versions and all
+eight old-event tests fail; the second layout test is the layout's failing case.
+
+**Fixed in this step:**
+
+- **The side-effect function read no event at all:** a side effect's `module Id = Order.Id` compiles
+  to nothing, and its shell, unlike the others, did not put a string id back. It does now.
+- **The event mapper and the side effect dropped an event newer than the code:** they logged it and
+  went on, so the delivery succeeded and the event was lost. They now fail the delivery.
+- **The shells read the archive at `LAMBDA_TASK_ROOT`**, which Lambda sets to `/var/task`, instead of
+  a hard-coded path, so a test can lay an archive out elsewhere; the archive files the event
+  collector, the DCB and the automation functions read follow it.
+
+**Follow-up, found here, 2026-12-31:** a deployed event collector whose extension point mapping names
+its delegate by an alias (`module Delegate = Product`, as the aggregates example's catalog does)
+fails at its start: the alias compiles to nothing, and its configuration names no delegate module,
+unlike an extension's `delegateModule`. A delegate written inline, as the DCB slices' is, works. The
+fix is a `delegateModuleUrl` on the compiled mapping (`ExtensionPointMapping.T`), carried through
+the extension point's outputs into the configuration as extensions carry theirs; `T` has hand-written
+implementers in core, local and the generator's tests, so it is not done here. The test's extension
+point includes its delegate.
 
 Added 2026-12-31. [EH15](#eh15-deployed-functions-read-old-versions) asks for these tests, and they were left out when it was built: its tests check
 once, for all functions, that the versions are loaded. With the refusal at deploy gone, nothing shows

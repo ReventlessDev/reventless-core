@@ -152,9 +152,12 @@ function MakeCounterHandler(Target) {
             Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Invalid event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p)));
             return;
           }
-        } catch (raw_err) {
-          let err = Primitive_exceptions.internalToException(raw_err);
-          let errMsg = Message$ReventlessCore.describeExn(err);
+        } catch (raw_newer) {
+          let newer = Primitive_exceptions.internalToException(raw_newer);
+          if (newer.RE_EXN_ID === Message$ReventlessCore.NewerEvent) {
+            throw newer;
+          }
+          let errMsg = Message$ReventlessCore.describeExn(newer);
           Effect.runSync(EffectLogger$ReventlessCore.logError("EventMapper", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `map: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg));
           return;
         }

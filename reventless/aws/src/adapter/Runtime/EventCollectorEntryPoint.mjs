@@ -59,7 +59,7 @@
 
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { patchSpecId, runtimeExtensionsReady } from "./HandlerFactoryHelpers.mjs";
+import { patchSpecId, runtimeExtensionsReady, taskRoot } from "./HandlerFactoryHelpers.mjs";
 import { Make as extensionPointOperationsMake } from "@reventlessdev/reventless-core/src/components/ExtensionPoint/ExtensionPoint_Operations.res.mjs";
 import { Make as extensionOperationsMake } from "@reventlessdev/reventless-core/src/components/Extension/Extension_Operations.res.mjs";
 import { Make as extensionMappingMake } from "@reventlessdev/reventless-infra/src/types/ExtensionMapping.res.mjs";
@@ -78,7 +78,7 @@ import * as Ops from "./EventCollectorEntryPoint_Ops.res.mjs";
 // targets like reventless-core still resolve too). We then turn the resolved
 // filesystem path into a file:// URL and dynamic-import it.
 const importFromAsset = (() => {
-  const requireFromAsset = createRequire(`file://${process.cwd()}/index.mjs`);
+  const requireFromAsset = createRequire(`file://${taskRoot()}/index.mjs`);
   return async (specifier) => {
     const resolved = requireFromAsset.resolve(specifier);
     return import(pathToFileURL(resolved).href);

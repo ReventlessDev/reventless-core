@@ -60,20 +60,35 @@ function Make(Spec) {
     let eventMeta = match[1];
     let eventObj = match[0];
     let sourceName = sideEffect.Source.name;
-    return Effect$1.andThen(EffectLogger$ReventlessCore.logInfo("SideEffectHandler", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `eventsHandler: handling event from source ` + sourceName + `: ` + LogFormat$ReventlessCore.event$pJsonToLogMessage(eventJson$p)), Effect$1.catch(Effect$1.flatMap(Effect.trySync(err => {
-      let errMsg = Util_Error$ReventlessCore.messageFromUnknown(err, "unknown");
-      return `SideEffectHandler.eventHandler: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg;
-    }, () => {
-      let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, sideEffect.Source.Id.schema));
-      let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decodeEvent(json, sideEffect.Source.eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(sideEffect.Source.name), Message$ReventlessCore.envelopeVersion(eventObj)));
-      return [
-        idDecoded,
-        eventDecoded
-      ];
+    return Effect$1.andThen(EffectLogger$ReventlessCore.logInfo("SideEffectHandler", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `eventsHandler: handling event from source ` + sourceName + `: ` + LogFormat$ReventlessCore.event$pJsonToLogMessage(eventJson$p)), Effect$1.flatMap(Effect$1.sync(() => {
+      try {
+        let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, sideEffect.Source.Id.schema));
+        let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decodeEvent(json, sideEffect.Source.eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(sideEffect.Source.name), Message$ReventlessCore.envelopeVersion(eventObj)));
+        return {
+          TAG: "Ok",
+          _0: [
+            idDecoded,
+            eventDecoded
+          ]
+        };
+      } catch (raw_newer) {
+        let newer = Primitive_exceptions.internalToException(raw_newer);
+        if (newer.RE_EXN_ID === Message$ReventlessCore.NewerEvent) {
+          throw newer;
+        }
+        return {
+          TAG: "Error",
+          _0: `SideEffectHandler.eventHandler: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + Message$ReventlessCore.describeExn(newer)
+        };
+      }
     }), decoded => {
-      let eventId = decoded[0];
+      if (decoded.TAG !== "Ok") {
+        return EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, undefined, decoded._0);
+      }
+      let match = decoded._0;
+      let eventId = match[0];
       if (eventId !== undefined) {
-        let event = decoded[1];
+        let event = match[1];
         if (event !== undefined) {
           let event$1 = Primitive_option.valFromOption(event);
           let eventId$1 = Primitive_option.valFromOption(eventId);
@@ -84,7 +99,7 @@ function Make(Spec) {
         }
       }
       return EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, EffectLogger$ReventlessCore.idsOf(undefined, undefined, eventMeta), `eventHandler: Invalid event ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p));
-    }), errMsg => EffectLogger$ReventlessCore.logError("SideEffectHandler", undefined, undefined, errMsg)));
+    }));
   }));
   return {
     handleJsonEvents: handleJsonEvents

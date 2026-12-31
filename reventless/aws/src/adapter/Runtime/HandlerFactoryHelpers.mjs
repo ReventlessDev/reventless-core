@@ -13,7 +13,7 @@ import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
 // Re-exported, not defined here: the seam must fire once per process, and a
 // runtime too small to want this module's other imports awaits the same binding
 // straight from its own module. See RuntimeExtensionsReady.mjs.
-export { runtimeExtensionsReady } from "./RuntimeExtensionsReady.mjs";
+export { runtimeExtensionsReady, taskRoot } from "./RuntimeExtensionsReady.mjs";
 
 // ─── Structured logging from the .mjs entry-point shims ─────────────────────
 // Mirrors ReScript's Logger.t API and Logger.emit's JSON sink shape (time,

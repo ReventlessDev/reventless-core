@@ -15,12 +15,12 @@
 
 import * as StreamOps from "./StreamRoutedEntryPoint_Ops.res.mjs";
 import * as Ops from "./StateViewSliceEntryPoint_Ops.res.mjs";
-import { runtimeExtensionsReady } from "./HandlerFactoryHelpers.mjs";
+import { runtimeExtensionsReady, taskRoot } from "./HandlerFactoryHelpers.mjs";
 
 // A specifier may name one export after `#`: a module a plugin's file applies.
 const dynamicImport = async (specifier) => {
   const [path, name] = specifier.split('#');
-  const module = await import('/var/task/node_modules/' + path);
+  const module = await import(taskRoot() + '/node_modules/' + path);
   return name ? module[name] : module;
 };
 

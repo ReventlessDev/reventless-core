@@ -138,8 +138,8 @@ async function ready(rootOpt, loadModule) {
   return await load(tmp, archivePackages(root$1), url => Nodefs.existsSync(Nodepath.join(root$1, "node_modules", url)), loadModule);
 }
 
-function atStart(loadModule) {
-  return ready(undefined, loadModule);
+function atStart(root, loadModule) {
+  return ready(root, loadModule);
 }
 
 export {

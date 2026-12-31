@@ -123,5 +123,6 @@ let ready = async (~root: string=root, ~loadModule: string => promise<unknown>):
     ~loadModule,
   )
 
-/** `ready` for the cold-start seam, which is plain JavaScript. */
-let atStart = (loadModule: string => promise<unknown>): promise<array<string>> => ready(~loadModule)
+/** `ready` for the cold-start seam, which is plain JavaScript and names the task root. */
+let atStart = (root: string, loadModule: string => promise<unknown>): promise<array<string>> =>
+  ready(~root, ~loadModule)

@@ -17,6 +17,7 @@ import {
   extractSentTimestamp,
   extractRetryCount,
   runtimeExtensionsReady,
+  taskRoot,
 } from "./HandlerFactoryHelpers.mjs";
 import { Make as dcbEventLogOperationsMake } from "@reventlessdev/reventless-core/src/components/DcbEventLog/DcbEventLog_Operations.res.mjs";
 import { makeCommandGenerator, refusedResult } from "./CommandGeneratorEntryPoint_Ops.res.mjs";
@@ -36,7 +37,7 @@ import { makeDynamoQueryDbOps } from "./QueryDbEntryPoint_Ops.res.mjs";
 // A specifier may name one export after `#`: a module a plugin's file applies.
 const dynamicImport = async (specifier) => {
   const [path, name] = specifier.split('#');
-  const module = await import('/var/task/node_modules/' + path);
+  const module = await import(taskRoot() + '/node_modules/' + path);
   return name ? module[name] : module;
 };
 
@@ -327,10 +328,10 @@ async function buildHandler() {
   // specifiers per slice outgrow Lambda's 4KB env-var ceiling (see the asset in
   // StateChangeSliceRuntime_Builder_Single). An inline registry still wins, so a
   // caller that supplies one — every test that drives a config directly — needs
-  // no asset on disk. process.cwd() is /var/task, where the archive unpacks.
+  // no asset on disk. The task root is where the archive unpacks.
   if (config.stateChangeSliceModules === undefined) {
     config.stateChangeSliceModules = JSON.parse(
-      readFileSync(join(process.cwd(), "sliceModules.json"), "utf-8"),
+      readFileSync(join(taskRoot(), "sliceModules.json"), "utf-8"),
     );
   }
   return buildHandlersForConfig(config, { loadModule: dynamicImport });
