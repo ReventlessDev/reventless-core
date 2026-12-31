@@ -245,8 +245,15 @@ None of these can be forgotten without something stopping and saying so.
 ## Commands are different
 
 A command is a request, not a stored fact, so it has no upcasts. A command that does not fit the code
-that receives it is refused and can be sent again. Change a command in one deploy only by adding an
-optional field; a rename takes two deploys (accept both names, then drop the old one).
+that receives it is refused and can be sent again: one that lacks a field, or carries one this code
+does not know. Nothing is invented for it. A caller that waits gets `CommandRejected` with the code
+`UnfitCommand` and the cause `VERSION`; a queued command is tried again and then parked. This part is
+built.
+
+- In one deploy, a command may gain an optional field, and nothing else.
+- A rename takes two deploys: accept both names, then drop the old one when the queues are empty.
+- After a breaking change, commands in a dead-letter queue are discarded or entered again by hand,
+  not redriven.
 
 ## Questions
 

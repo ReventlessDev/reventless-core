@@ -90,8 +90,56 @@ function withSentAt(json, commandSchema) {
   return out;
 }
 
+let UnfitCommand = /* @__PURE__ */Primitive_exceptions.create("Message-ReventlessCore.UnfitCommand");
+
+function unfitMessage(commandType, reason) {
+  return commandType + ` does not fit this code: ` + reason;
+}
+
+function unknownFields(commandSchema, command) {
+  let match = Semantic$Reventless.unionVariant(commandSchema, Message$Reventless.variantNameOfJson(command));
+  if (typeof command !== "object" || command === null || Array.isArray(command)) {
+    return [];
+  }
+  if (match === undefined) {
+    return [];
+  }
+  if (match.type !== "object") {
+    return [];
+  }
+  let properties = match.properties;
+  return Object.keys(command).filter(key => {
+    if (key !== "TAG") {
+      return Stdlib_Option.isNone(properties[key]);
+    } else {
+      return false;
+    }
+  });
+}
+
 function decodeCommand$p(json, idSchema, commandSchema) {
-  return Message$Reventless.parseJsonTolerant(withSentAt(json, commandSchema), toCommandSchema$p(idSchema, commandSchema));
+  let json$1 = withSentAt(json, commandSchema);
+  let commandType = Message$Reventless.payloadName(json$1, "command");
+  let fields = Stdlib_Option.mapOr(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json$1), envelope => envelope["command"]), [], command => unknownFields(commandSchema, command));
+  if (fields.length !== 0) {
+    throw {
+      RE_EXN_ID: UnfitCommand,
+      commandType: commandType,
+      reason: `unknown field(s) ` + fields.join(", "),
+      Error: new Error()
+    };
+  }
+  try {
+    return Message$Reventless.parseHealedEnvelope(json$1, toCommandSchema$p(idSchema, commandSchema), "command");
+  } catch (raw_exn) {
+    let exn = Primitive_exceptions.internalToException(raw_exn);
+    throw {
+      RE_EXN_ID: UnfitCommand,
+      commandType: commandType,
+      reason: Util_Sury$Reventless.exnMessage(exn, undefined),
+      Error: new Error()
+    };
+  }
 }
 
 function encodeEvent$p(event$p, idSchema, eventSchema) {
@@ -518,6 +566,10 @@ let unreadable = Message$Reventless.unreadable;
 
 let decodeEvent = Message$Reventless.decodeEvent;
 
+let parseHealedEnvelope = Message$Reventless.parseHealedEnvelope;
+
+let payloadName = Message$Reventless.payloadName;
+
 let parseRecordedEnvelope = Message$Reventless.parseRecordedEnvelope;
 
 let encode = Message$Reventless.encode;
@@ -548,6 +600,8 @@ export {
   healsOnRead,
   unreadable,
   decodeEvent,
+  parseHealedEnvelope,
+  payloadName,
   parseRecordedEnvelope,
   encode,
   InvalidEvent,
@@ -558,6 +612,9 @@ export {
   toCommandSchema$p,
   decodeEvent$p,
   withSentAt,
+  UnfitCommand,
+  unfitMessage,
+  unknownFields,
   decodeCommand$p,
   encodeEvent$p,
   encodeCommand$p,

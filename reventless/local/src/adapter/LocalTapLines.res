@@ -57,7 +57,7 @@ let rejectionRecord = (r: Outcome.commandOutcomeReport): option<Logger.record> =
   | OutcomeAccepted(_) => None
   | OutcomeRejected({errorCode, errorDetail, cause}) =>
     let level: Logger.level = switch cause {
-    | InfrastructureFailure => Error
+    | InfrastructureFailure | VersionMismatch => Error
     | DomainRejection | AccessRefusal => Warn
     }
     let detailJson = switch errorDetail {

@@ -246,7 +246,7 @@ module Make = (
     ~lastError: string,
   ): todoRow =>
     switch cause {
-    | InfrastructureFailure => row->afterFailedAttempt(~lastError)
+    | InfrastructureFailure | VersionMismatch => row->afterFailedAttempt(~lastError)
     | DomainRejection | AccessRefusal => {...row->afterFailedAttempt(~lastError), status: Abandoned}
     }
 

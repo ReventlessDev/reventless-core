@@ -223,6 +223,8 @@ let buildSliceHandler = (
     string,
     unit,
   > => {
+    // Commands that do not fit this code, refused beside the ones it handles.
+    let refused = []
     let decodedStream =
       jsonStream
       ->Stream.mapEffect(topicItem =>
@@ -234,6 +236,16 @@ let buildSliceHandler = (
           ) {
           | decoded =>
             Some({ReventlessInfra.CommandTopic.command: decoded, reference: topicItem.reference})
+          | exception ReventlessCore.Message.UnfitCommand({commandType, reason}) =>
+            refused->Array.push(
+              ReventlessCore.CommandTopic_Helpers.refuseUnfit(
+                ~component=specName(spec),
+                topicItem.command,
+                ~reference=topicItem.reference,
+                ~detail=ReventlessCore.Message.unfitMessage(~commandType, ~reason),
+              ),
+            )
+            None
           | exception _ => None
           }
         )
@@ -251,7 +263,7 @@ let buildSliceHandler = (
       ~partitionTag=?scope.partitionTagBySlice->Dict.get(specName(spec)),
       dcbEventLog,
       decodedStream,
-    )
+    )->Effect.map(results => results->Array.concat(refused))
   }
 }
 

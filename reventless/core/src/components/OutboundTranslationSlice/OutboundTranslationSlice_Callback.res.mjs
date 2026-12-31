@@ -113,11 +113,12 @@ function Make(Spec) {
     };
     let afterRefusal = (row, cause, lastError) => {
       switch (cause) {
-        case "InfrastructureFailure" :
-          return afterFailedAttempt(row, lastError);
         case "DomainRejection" :
         case "AccessRefusal" :
           break;
+        case "InfrastructureFailure" :
+        case "VersionMismatch" :
+          return afterFailedAttempt(row, lastError);
       }
       let newrecord = {...afterFailedAttempt(row, lastError)};
       newrecord.status = "Abandoned";

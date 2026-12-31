@@ -23,6 +23,7 @@ type refusalCause = ReventlessInfra.CommandTopic.refusalCause =
   | DomainRejection
   | InfrastructureFailure
   | AccessRefusal
+  | VersionMismatch
 
 /** The `CommandRejectionCause` enum value a client sees for a cause. */
 let refusalCauseToGraphQL = (cause: refusalCause): string =>
@@ -30,6 +31,7 @@ let refusalCauseToGraphQL = (cause: refusalCause): string =>
   | DomainRejection => "DOMAIN"
   | AccessRefusal => "ACCESS"
   | InfrastructureFailure => "INFRASTRUCTURE"
+  | VersionMismatch => "VERSION"
   }
 
 /**
@@ -261,8 +263,10 @@ let reportRejected = (
   rejectedResultChannel.contents->Option.forEach(cb => cb(reference, result, cause))
   let waiter = inlineWaiters->Dict.get(reference)
   waiter->Option.forEach(w => w.onRejected(result, cause))
-  // An infrastructure failure is not final: the queue delivers the command again.
-  let unheard = !claimed && waiter->Option.isNone && cause != InfrastructureFailure
+  // An infrastructure failure or a version mismatch is not final: the queue delivers the
+  // command again.
+  let unheard =
+    !claimed && waiter->Option.isNone && cause != InfrastructureFailure && cause != VersionMismatch
   if unheard {
     Metrics.emitCount(~metric="UnheardRefusal", ~slice=component)
   }
@@ -274,6 +278,31 @@ let reportRejected = (
     ~unheard,
     OutcomeRejected({errorCode: result.errorCode, errorDetail: result.errorDetail, cause}),
   )
+}
+
+/** Refuses a command envelope that does not fit the code that received it: reported to a
+    producer that waits, and an `Error` for its reference, so a queued command is tried
+    again and then parked. `detail` names the command and the field, never a value. */
+let refuseUnfit = (~component, json: JSON.t, ~reference, ~detail): result<string, string> => {
+  let meta =
+    json
+    ->JSON.Decode.object
+    ->Option.flatMap(envelope => envelope->Dict.get("meta"))
+    ->Option.flatMap(meta =>
+      switch meta->Reventless.Util_Sury.fromJson(Reventless.Message.metaSchema) {
+      | meta => Some(meta)
+      | exception _ => None
+      }
+    )
+  reportRejected(
+    ~component,
+    ~cause=VersionMismatch,
+    ~correlationId=?meta->Option.map(m => m.correlationId),
+    ~causationId=?meta->Option.flatMap(m => m.causationId),
+    meta->Option.mapOr(reference, m => m.msgId),
+    {errorCode: Reventless.CommandOutcome.code(UnfitCommand), errorDetail: detail},
+  )
+  Error(reference)
 }
 
 // Placed here (rather than CommandTopic.res) so runInlineAndCollect can use commandOutcome
@@ -339,6 +368,7 @@ let commandOutcomeOfJson = (json: JSON.t): option<commandOutcome> => {
     let cause = switch str("cause") {
     | Some("DOMAIN") => DomainRejection
     | Some("ACCESS") => AccessRefusal
+    | Some("VERSION") => VersionMismatch
     | _ => InfrastructureFailure
     }
     Some(

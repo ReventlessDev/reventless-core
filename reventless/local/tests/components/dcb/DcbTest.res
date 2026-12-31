@@ -55,4 +55,18 @@ describe("DcbEventLog E2E", () => {
     let result = await ops.read(~query=[{eventTypes: ["ItemAdded"]}])
     expect(result.events->Array.length > 0)->toBe(true)
   })
+
+  // A command of an older shape is refused: no value is invented, no field dropped.
+  testPromise("an AddItem without its name records nothing", async () => {
+    await dispatch(`{"TAG":"AddItem","id":"item-3"}`->JSON.parseOrThrow, "item-3")
+    expect(capturedEventCount.contents)->toBe(0)
+  })
+
+  testPromise("an AddItem with a field this code does not know records nothing", async () => {
+    await dispatch(
+      `{"TAG":"AddItem","id":"item-4","name":"Lamp","label":"Lamp"}`->JSON.parseOrThrow,
+      "item-4",
+    )
+    expect(capturedEventCount.contents)->toBe(0)
+  })
 })

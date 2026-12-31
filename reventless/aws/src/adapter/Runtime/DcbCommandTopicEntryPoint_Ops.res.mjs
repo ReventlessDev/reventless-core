@@ -105,12 +105,19 @@ function buildSliceHandler(spec, decision, scope, dcbEventLog) {
   let callback = StateChangeSlice_CallbackResMjs.Make(spec)(decision);
   let commandSchema = spec.commandSchema;
   return jsonStream => {
+    let refused = [];
     let decodedStream = Stream$1.flatMap(Stream.mapEffect(jsonStream, topicItem => Effect$1.sync(() => {
       let decoded;
       try {
         decoded = Message$ReventlessCore.decodeCommand$p(topicItem.command, Id$Reventless.$$String.schema, commandSchema);
-      } catch (exn) {
-        return;
+      } catch (raw_exn) {
+        let exn = Primitive_exceptions.internalToException(raw_exn);
+        if (exn.RE_EXN_ID === Message$ReventlessCore.UnfitCommand) {
+          refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(spec.name, topicItem.command, topicItem.reference, Message$ReventlessCore.unfitMessage(exn.commandType, exn.reason)));
+          return;
+        } else {
+          return;
+        }
       }
       return {
         command: decoded,
@@ -123,7 +130,7 @@ function buildSliceHandler(spec, decision, scope, dcbEventLog) {
         return Stream$1.empty;
       }
     });
-    return callback.handleCommands(scope.tagKeysByEventType, scope.crossPartitionTagKeys, scope.crossPartitionPairs, scope.partitionTagBySlice[spec.name], dcbEventLog, decodedStream);
+    return Effect$1.map(callback.handleCommands(scope.tagKeysByEventType, scope.crossPartitionTagKeys, scope.crossPartitionPairs, scope.partitionTagBySlice[spec.name], dcbEventLog, decodedStream), results => results.concat(refused));
   };
 }
 

@@ -88,12 +88,13 @@ function rejectionRecord(r) {
   let errorDetail = match.errorDetail;
   let level;
   switch (cause) {
-    case "InfrastructureFailure" :
-      level = "ERROR";
-      break;
     case "DomainRejection" :
     case "AccessRefusal" :
       level = "WARN";
+      break;
+    case "InfrastructureFailure" :
+    case "VersionMismatch" :
+      level = "ERROR";
       break;
   }
   let detailJson;

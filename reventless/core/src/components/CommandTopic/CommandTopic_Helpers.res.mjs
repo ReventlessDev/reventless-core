@@ -22,6 +22,8 @@ function refusalCauseToGraphQL(cause) {
       return "INFRASTRUCTURE";
     case "AccessRefusal" :
       return "ACCESS";
+    case "VersionMismatch" :
+      return "VERSION";
   }
 }
 
@@ -193,7 +195,7 @@ function reportRejected(component, cause, correlationId, causationId, claimedOpt
   Stdlib_Option.forEach(rejectedResultChannel.contents, cb => cb(reference, result, cause));
   let waiter = inlineWaiters[reference];
   Stdlib_Option.forEach(waiter, w => w.onRejected(result, cause));
-  let unheard = !claimed && Stdlib_Option.isNone(waiter) && cause !== "InfrastructureFailure";
+  let unheard = !claimed && Stdlib_Option.isNone(waiter) && cause !== "InfrastructureFailure" && cause !== "VersionMismatch";
   if (unheard) {
     Metrics$ReventlessCore.emitCount("UnheardRefusal", component, undefined);
   }
@@ -203,6 +205,26 @@ function reportRejected(component, cause, correlationId, causationId, claimedOpt
     errorDetail: result.errorDetail,
     cause: cause
   });
+}
+
+function refuseUnfit(component, json, reference, detail) {
+  let meta = Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), envelope => envelope["meta"]), meta => {
+    let meta$1;
+    try {
+      meta$1 = Util_Sury$Reventless.fromJson(meta, Message$Reventless.metaSchema);
+    } catch (exn) {
+      return;
+    }
+    return meta$1;
+  });
+  reportRejected(component, "VersionMismatch", Stdlib_Option.map(meta, m => m.correlationId), Stdlib_Option.flatMap(meta, m => m.causationId), undefined, Stdlib_Option.mapOr(meta, reference, m => m.msgId), {
+    errorCode: CommandOutcome$Reventless.code("UnfitCommand"),
+    errorDetail: detail
+  });
+  return {
+    TAG: "Error",
+    _0: reference
+  };
 }
 
 function commandOutcomeToJson(outcome) {
@@ -305,6 +327,9 @@ function commandOutcomeOfJson(json) {
             break;
           case "DOMAIN" :
             cause = "DomainRejection";
+            break;
+          case "VERSION" :
+            cause = "VersionMismatch";
             break;
           default:
             cause = "InfrastructureFailure";
@@ -472,6 +497,7 @@ export {
   ownershipRefusal,
   reportAccepted,
   reportRejected,
+  refuseUnfit,
   commandOutcomeToJson,
   commandOutcomeOfJson,
   describeRefusal,

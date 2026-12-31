@@ -51,6 +51,8 @@ let reportAccepted = CommandTopic_Helpers$ReventlessCore.reportAccepted;
 
 let reportRejected = CommandTopic_Helpers$ReventlessCore.reportRejected;
 
+let refuseUnfit = CommandTopic_Helpers$ReventlessCore.refuseUnfit;
+
 let commandOutcomeToJson = CommandTopic_Helpers$ReventlessCore.commandOutcomeToJson;
 
 let commandOutcomeOfJson = CommandTopic_Helpers$ReventlessCore.commandOutcomeOfJson;
@@ -88,6 +90,7 @@ export {
   ownershipRefusal,
   reportAccepted,
   reportRejected,
+  refuseUnfit,
   commandOutcomeToJson,
   commandOutcomeOfJson,
   describeRefusal,

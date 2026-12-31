@@ -23,6 +23,8 @@ function code(c) {
       return "Throttled";
     case "UnreadableEvent" :
       return "UnreadableEvent";
+    case "UnfitCommand" :
+      return "UnfitCommand";
   }
 }
 
@@ -36,7 +38,8 @@ let all = [
   "PublishFailed",
   "TranslationFailed",
   "Throttled",
-  "UnreadableEvent"
+  "UnreadableEvent",
+  "UnfitCommand"
 ];
 
 let platformErrorCodes = all.map(code);

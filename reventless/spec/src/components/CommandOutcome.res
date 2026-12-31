@@ -29,6 +29,9 @@ type platformErrorCode =
   | Throttled
   /** A stored event the decision consumes could not be read by this code. */
   | UnreadableEvent
+  /** A command does not fit the code that received it: a field it lacks, or one this
+      code does not know. Sent again in the current shape, it can be accepted. */
+  | UnfitCommand
 
 let code = (c: platformErrorCode): string =>
   switch c {
@@ -42,6 +45,7 @@ let code = (c: platformErrorCode): string =>
   | TranslationFailed => "TranslationFailed"
   | Throttled => "Throttled"
   | UnreadableEvent => "UnreadableEvent"
+  | UnfitCommand => "UnfitCommand"
   }
 
 /** Every constructor, in declaration order. */
@@ -56,6 +60,7 @@ let all = [
   TranslationFailed,
   Throttled,
   UnreadableEvent,
+  UnfitCommand,
 ]
 
 let platformErrorCodes = all->Array.map(code)

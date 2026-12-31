@@ -66,7 +66,7 @@ let toCommandSchema' = (idSchema, commandSchema) =>
 
 // The two decoders with the memoized envelope schema. An event envelope is read as
 // `Reventless.Message.parseRecordedEnvelope` reads it: the envelope healed, the
-// event's details only for the framework's own records. A command is healed whole.
+// event's details only for the framework's own records.
 let decodeEvent' = (json, idSchema, eventSchema) =>
   Reventless.Semantic.readingRecorded(() =>
     json
@@ -115,10 +115,50 @@ let withSentAt = (json: JSON.t, ~commandSchema: S.t<'command>): JSON.t =>
   | _ => json
   }
 
-let decodeCommand' = (json, idSchema, commandSchema) =>
-  json
-  ->withSentAt(~commandSchema)
-  ->parseJsonTolerant(toCommandSchema'(idSchema, commandSchema))
+/** A command that does not fit the code that received it: a field it lacks, or one
+    this code does not know. Names the command and the field, never a value. */
+exception UnfitCommand({
+  commandType: string,
+  reason: string,
+})
+
+let unfitMessage = (~commandType, ~reason) => `${commandType} does not fit this code: ${reason}`
+
+/** The fields of a command's case that its type does not declare. */
+let unknownFields = (commandSchema: S.t<'command>, command: JSON.t): array<string> =>
+  switch (
+    command,
+    commandSchema
+    ->S.castToUnknown
+    ->Reventless.Semantic.unionVariant(~variant=command->variantNameOfJson),
+  ) {
+  | (Object(fields), Some(Object({properties}))) =>
+    fields
+    ->Dict.keysToArray
+    ->Array.filter(key => key != "TAG" && properties->Dict.get(key)->Option.isNone)
+  | _ => []
+  }
+
+/** A command envelope decoded strictly: nothing is invented for a field it lacks, and a
+    field its type does not declare is refused, either way with `UnfitCommand`. Only
+    the envelope is healed, and `withSentAt` fills what the framework sets. */
+let decodeCommand' = (json, idSchema, commandSchema) => {
+  let json = json->withSentAt(~commandSchema)
+  let commandType = json->payloadName(~payload="command")
+  switch json
+  ->JSON.Decode.object
+  ->Option.flatMap(envelope => envelope->Dict.get("command"))
+  ->Option.mapOr([], command => unknownFields(commandSchema, command)) {
+  | [] => ()
+  | fields =>
+    throw(UnfitCommand({commandType, reason: `unknown field(s) ${fields->Array.join(", ")}`}))
+  }
+  switch json->parseHealedEnvelope(toCommandSchema'(idSchema, commandSchema), ~payload="command") {
+  | command' => command'
+  | exception exn =>
+    throw(UnfitCommand({commandType, reason: exn->Reventless.Util_Sury.exnMessage}))
+  }
+}
 
 let encodeEvent' = (event', idSchema, eventSchema) =>
   event'->Reventless.Util_Sury.toJson(toEventSchema'(idSchema, eventSchema))

@@ -48,8 +48,12 @@ so without this a consumer would read a broken event log as a business rejection
 
 `AccessRefusal` is the handler refusing before `decide` runs, because the caller does not
 own what the command acts on (`OwnerScope.decideActing`).
+
+`VersionMismatch` is the code and the message disagreeing on a shape: a command that does not
+fit the code that received it, or a stored event newer than that code. Like an infrastructure
+failure it is not final; the message is sent again, by the queue or by the client.
 */
-type refusalCause = DomainRejection | InfrastructureFailure | AccessRefusal
+type refusalCause = DomainRejection | InfrastructureFailure | AccessRefusal | VersionMismatch
 
 /** What became of one command, as the producer that waited for it hears it. */
 type commandOutcome =

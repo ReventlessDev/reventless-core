@@ -36,6 +36,12 @@ describe("CommandTopic_Helpers.commandOutcomeOfJson", () => {
         errorDetail: None,
         cause: InfrastructureFailure,
       }),
+      Rejected({
+        msgId: "g",
+        errorCode: "UnfitCommand",
+        errorDetail: Some("PlaceOrder does not fit this code: unknown field(s) label"),
+        cause: VersionMismatch,
+      }),
       Pending({msgId: "f"}),
     ]
     outcomes->Array.forEach(

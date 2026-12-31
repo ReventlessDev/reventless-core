@@ -18,12 +18,21 @@ module Make = (
     dcbEventLogOps: DcbEventLog.operations,
   ) => {
     let handler: CommandTopic.jsonCommandsHandler = stream => {
+      // Commands that do not fit this code, refused beside the ones it handles.
+      let refused = []
       let decodedStream =
         stream
         ->Stream.mapEffect(({ReventlessInfra.CommandTopic.reference: reference, command: json}) =>
           Effect.sync(() =>
             switch json->Message.decodeCommand'(Reventless.Id.String.schema, Spec.commandSchema) {
             | command' => Some({ReventlessInfra.CommandTopic.reference, command: command'})
+            | exception Message.UnfitCommand({commandType, reason}) =>
+              let detail = Message.unfitMessage(~commandType, ~reason)
+              log.error(~comp=`StateChangeSlice(${Spec.name})`, `refused: ${detail}`)
+              refused->Array.push(
+                CommandTopic_Helpers.refuseUnfit(~component=Spec.name, json, ~reference, ~detail),
+              )
+              None
             | exception err =>
               let commandStr = json->LogFormat.jsonForLog
               log.error(
@@ -48,7 +57,7 @@ module Make = (
         ~partitionTag?,
         dcbEventLogOps,
         decodedStream,
-      )
+      )->Effect.map(results => results->Array.concat(refused))
     }
     handler
   }

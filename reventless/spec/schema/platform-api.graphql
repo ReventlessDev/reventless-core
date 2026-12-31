@@ -21,6 +21,7 @@ enum CommandRejectionCause {
   ACCESS
   DOMAIN
   INFRASTRUCTURE
+  VERSION
 }
 
 union CommandResult = CommandAccepted | CommandPending | CommandRejected

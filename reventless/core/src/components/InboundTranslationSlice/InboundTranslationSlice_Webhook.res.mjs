@@ -187,10 +187,11 @@ function statusOf(result) {
       switch (match$1) {
         case "DomainRejection" :
           return 422;
-        case "InfrastructureFailure" :
-          return 503;
         case "AccessRefusal" :
           return 403;
+        case "InfrastructureFailure" :
+        case "VersionMismatch" :
+          return 503;
       }
   }
 }

@@ -386,32 +386,42 @@ let decodeEvent = (json, schema: S.t<'a>) =>
     }
   )
 
-/** An event envelope (`{id, meta, event}`) parsed with `envelopeSchema`. The envelope
-    is healed as `parseJsonTolerant` heals it; the event's details only where
-    `eventSchema` heals on read. Otherwise details that do not fit raise
-    `UnreadableEvent`. */
+/** An envelope parsed with `envelopeSchema`, its own missing fields healed as
+    `parseJsonTolerant` heals them and its payload, under the key `payload`, not:
+    raises the parse error when the payload does not fit. */
+let parseHealedEnvelope = (json, envelopeSchema: S.t<'a>, ~payload: string): 'a =>
+  switch json->Util_Sury.fromJson(envelopeSchema) {
+  | value => value
+  | exception _ =>
+    let filled = switch (
+      fillMissingDefaults(envelopeSchema, json, []),
+      json->JSON.Decode.object->Option.flatMap(obj => obj->Dict.get(payload)),
+    ) {
+    | (Object(obj), Some(inner)) =>
+      obj->Dict.set(payload, inner)
+      JSON.Object(obj)
+    | (other, _) => other
+    }
+    filled->Util_Sury.fromJson(envelopeSchema)
+  }
+
+/** The variant name of an envelope's payload, `"unknown"` where it has none. */
+let payloadName = (json, ~payload) =>
+  json
+  ->JSON.Decode.object
+  ->Option.flatMap(obj => obj->Dict.get(payload))
+  ->Option.mapOr("unknown", variantNameOfJson)
+
+/** An event envelope (`{id, meta, event}`) parsed with `envelopeSchema`: the envelope
+    healed, the event's details only where `eventSchema` heals on read. Otherwise
+    details that do not fit raise `UnreadableEvent`. */
 let parseRecordedEnvelope = (json, envelopeSchema: S.t<'a>, eventSchema: S.t<'e>): 'a =>
   if healsOnRead(eventSchema) {
     json->parseJsonTolerant(envelopeSchema)
   } else {
-    switch json->Util_Sury.fromJson(envelopeSchema) {
+    switch json->parseHealedEnvelope(envelopeSchema, ~payload="event") {
     | value => value
-    | exception _ =>
-      let event = switch json {
-      | Object(obj) => obj->Dict.get("event")
-      | _ => None
-      }
-      let eventType = event->Option.mapOr("unknown", variantNameOfJson)
-      let filled = switch (fillMissingDefaults(envelopeSchema, json, []), event) {
-      | (Object(obj), Some(event)) =>
-        obj->Dict.set("event", event)
-        JSON.Object(obj)
-      | (other, _) => other
-      }
-      switch filled->Util_Sury.fromJson(envelopeSchema) {
-      | value => value
-      | exception exn => throw(exn->unreadable(~eventType))
-      }
+    | exception exn => throw(exn->unreadable(~eventType=json->payloadName(~payload="event")))
     }
   }
 

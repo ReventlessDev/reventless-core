@@ -14,7 +14,8 @@ let log = Logger.fromEnv()
 // concatenating across plugin + admin fragments stays safe.
 //
 // `cause` says which no a rejection is: the model's (DOMAIN, `errorCode` is the
-// declared error), the caller's (ACCESS) or the platform's (INFRASTRUCTURE).
+// declared error), the caller's (ACCESS), the platform's (INFRASTRUCTURE), or a shape the
+// code and the message disagree on (VERSION), which is sent again.
 let commandResultSdlTypes: array<string> = [
   `union CommandResult = CommandAccepted | CommandRejected | CommandPending`,
   `type CommandAccepted {
@@ -26,6 +27,7 @@ let commandResultSdlTypes: array<string> = [
   DOMAIN
   ACCESS
   INFRASTRUCTURE
+  VERSION
 }`,
   `type CommandRejected {
   msgId: ID!

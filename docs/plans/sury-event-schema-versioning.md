@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -938,6 +938,13 @@ through the wrong upcast is wrong, and nothing shows it: the upcast keeps its nu
 - **What a decision already recorded** from the wrong value stays recorded. No rebuild reaches it.
 
 ### EH12 A command that does not fit is refused
+
+**Built 2026-12-31.** `Message.decodeCommand'` heals only the envelope, refuses a field the command's
+case does not declare, and raises `Message.UnfitCommand`. The three places refuse it with
+`CommandTopic_Helpers.refuseUnfit`: the code `UnfitCommand`, the new cause `VERSION`
+(`VersionMismatch`), and an `Error` for the queue. Forwarded commands are decoded by the extension
+point, not here, so they are left as they are ([EHQ12](#6-open-questions)). Chosen alone, asked as Q1: the names
+`UnfitCommand` and `VERSION`.
 
 A command is a request, not a stored fact. It needs no version: one that does not fit can be refused
 and sent again by code that knows the current shape. Today it is neither refused nor translated.

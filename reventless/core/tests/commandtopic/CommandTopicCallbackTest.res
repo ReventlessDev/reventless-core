@@ -81,4 +81,70 @@ describe("CommandTopic_Callback.handleJsonCommands:", () => {
       },
     )
   })
+
+  // A command of an older shape: nothing is invented for it, nothing unknown is dropped.
+  describe("a command that does not fit", () => {
+    let older = (fields): CommandTopic.topicItem<JSON.t> => {
+      reference: "ref-old",
+      command: JSON.Object(
+        dict{
+          "id": JSON.String("agg-1"),
+          "meta": testMeta->Reventless.Util_Sury.toJson(Message.metaSchema),
+          "command": JSON.Object(fields),
+        },
+      ),
+    }
+    let refusals = async item => {
+      let heard = []
+      let stop = CommandTopic_Helpers.registerCommandOutcome(r => heard->Array.push(r))
+      let results = await TestHandler.handleJsonCommands(
+        Stream.fromIterable([item]),
+      )->Effect.runPromise
+      stop()
+      (results, heard)
+    }
+    let refusedAsVersion = (heard: array<CommandTopic_Helpers.commandOutcomeReport>) =>
+      heard->Array.map(
+        r =>
+          switch r.outcome {
+          | OutcomeRejected({errorCode, cause: VersionMismatch}) => errorCode
+          | _ => "other"
+          },
+      )
+
+    testPromise(
+      "a required field missing is refused, naming the command",
+      async () => {
+        commandHandlerResults := []
+        let (results, heard) = await refusals(older(dict{"TAG": JSON.String("CreateItem")}))
+        expect(capturedItems.contents)->toEqual([])
+        expect(results)->toEqual([Error("ref-old")])
+        expect(heard->refusedAsVersion)->toEqual(["UnfitCommand"])
+      },
+    )
+
+    testPromise(
+      "a field this code does not know is refused",
+      async () => {
+        commandHandlerResults := []
+        let (results, heard) = await refusals(
+          older(
+            dict{
+              "TAG": JSON.String("CreateItem"),
+              "itemId": JSON.String("item-1"),
+              "label": JSON.String("Lamp"),
+            },
+          ),
+        )
+        expect(capturedItems.contents)->toEqual([])
+        expect(results)->toEqual([Error("ref-old")])
+        let detail = switch heard->Array.get(0)->Option.map(r => r.outcome) {
+        | Some(OutcomeRejected({errorDetail})) => errorDetail
+        | _ => ""
+        }
+        expect(detail->String.includes("label"))->toBe(true)
+        expect(detail->String.includes("Lamp"))->toBe(false)
+      },
+    )
+  })
 })

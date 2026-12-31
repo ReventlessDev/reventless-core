@@ -36,6 +36,7 @@ let commandResultSdlTypes = [
   DOMAIN
   ACCESS
   INFRASTRUCTURE
+  VERSION
 }`,
   `type CommandRejected {
   msgId: ID!

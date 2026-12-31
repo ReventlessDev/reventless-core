@@ -256,15 +256,12 @@ function Make(Spec) {
       return newrecord;
     };
     let afterRefusal = (row, cause, lastError) => {
-      switch (cause) {
-        case "DomainRejection" :
-        case "InfrastructureFailure" :
-          return afterFailedAttempt(row, lastError);
-        case "AccessRefusal" :
-          let newrecord = {...afterFailedAttempt(row, lastError)};
-          newrecord.status = "Abandoned";
-          return newrecord;
+      if (cause !== "AccessRefusal") {
+        return afterFailedAttempt(row, lastError);
       }
+      let newrecord = {...afterFailedAttempt(row, lastError)};
+      newrecord.status = "Abandoned";
+      return newrecord;
     };
     let abandonmentCommand = async (id, row) => {
       let match = await openRow(id, row);

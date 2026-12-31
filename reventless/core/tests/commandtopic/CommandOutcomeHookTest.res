@@ -73,6 +73,7 @@ let seen = () =>
         | DomainRejection => "rejected/domain"
         | InfrastructureFailure => "rejected/infrastructure"
         | AccessRefusal => "rejected/access"
+        | VersionMismatch => "rejected/version"
         },
         errorCode,
         0,

@@ -13,6 +13,7 @@ import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as CommandTopic$ReventlessCore from "../CommandTopic/CommandTopic.res.mjs";
 import * as ComponentType$ReventlessCore from "../../ComponentType.res.mjs";
 import * as StateChangeSlice$ReventlessCore from "./StateChangeSlice.res.mjs";
+import * as CommandTopic_Helpers$ReventlessCore from "../CommandTopic/CommandTopic_Helpers.res.mjs";
 import * as StateChangeSlice_Callback$ReventlessCore from "./StateChangeSlice_Callback.res.mjs";
 
 let log = Logger$ReventlessCore.fromEnv();
@@ -21,6 +22,7 @@ function Make(Spec) {
   return Decision => {
     let Callback = StateChangeSlice_Callback$ReventlessCore.Make(Spec)(Decision);
     let makeJsonHandler = (tagKeysByEventType, crossPartitionTagKeys, crossPartitionPairs, partitionTag, dcbEventLogOps) => (stream => {
+      let refused = [];
       let decodedStream = Stream$1.flatMap(Stream.mapEffect(stream, param => {
         let reference = param.reference;
         let json = param.command;
@@ -30,6 +32,12 @@ function Make(Spec) {
             command$p = Message$ReventlessCore.decodeCommand$p(json, Id$Reventless.$$String.schema, Spec.commandSchema);
           } catch (raw_err) {
             let err = Primitive_exceptions.internalToException(raw_err);
+            if (err.RE_EXN_ID === Message$ReventlessCore.UnfitCommand) {
+              let detail = Message$ReventlessCore.unfitMessage(err.commandType, err.reason);
+              log.error(`StateChangeSlice(` + Spec.name + `)`, undefined, `refused: ` + detail);
+              refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(Spec.name, json, reference, detail));
+              return;
+            }
             let commandStr = LogFormat$ReventlessCore.jsonForLog(json);
             log.error(`StateChangeSlice(` + Spec.name + `)`, Stdlib_Option.getOr(JSON.stringify(err), ""), `Couldn't decode command ` + commandStr);
             return;
@@ -46,7 +54,7 @@ function Make(Spec) {
           return Stream$1.empty;
         }
       });
-      return Callback.handleCommands(tagKeysByEventType, crossPartitionTagKeys, crossPartitionPairs, partitionTag, dcbEventLogOps, decodedStream);
+      return Effect.map(Callback.handleCommands(tagKeysByEventType, crossPartitionTagKeys, crossPartitionPairs, partitionTag, dcbEventLogOps, decodedStream), results => results.concat(refused));
     });
     let make = (dcbEventLog, publishJsons, tagKeysByEventTypeOpt, crossPartitionTagKeysOpt, crossPartitionPairsOpt, partitionTag, param, opts) => {
       let tagKeysByEventType = tagKeysByEventTypeOpt !== undefined ? tagKeysByEventTypeOpt : ({});

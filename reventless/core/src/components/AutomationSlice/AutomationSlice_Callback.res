@@ -401,7 +401,8 @@ module Make = (
   ): todoRow =>
     switch cause {
     | AccessRefusal => {...row->afterFailedAttempt(~lastError), status: Abandoned}
-    | DomainRejection | InfrastructureFailure => row->afterFailedAttempt(~lastError)
+    | DomainRejection | InfrastructureFailure | VersionMismatch =>
+      row->afterFailedAttempt(~lastError)
     }
 
   /** The command a slice wants published now that this item will never be

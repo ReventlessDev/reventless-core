@@ -9,7 +9,7 @@ open Ppxlib
 let platform_error_codes = [
   "Forbidden"; "Conflict"; "AppendFailed"; "PluginUnavailable"; "PluginInactive";
   "PluginRetired"; "PublishFailed"; "TranslationFailed"; "Throttled";
-  "UnreadableEvent" ]
+  "UnreadableEvent"; "UnfitCommand" ]
 
 let check_error_type (td : type_declaration) =
   match td.ptype_name.txt, td.ptype_kind with

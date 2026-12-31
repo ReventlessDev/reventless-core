@@ -9,36 +9,46 @@ import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/U
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as LogRedaction$Reventless from "@reventlessdev/reventless-spec/src/util/LogRedaction.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
+import * as CommandTopic_Helpers$ReventlessCore from "./CommandTopic_Helpers.res.mjs";
 
 function Make(Spec) {
   return Ops => {
     let comp = `CommandTopic(` + Spec.name + `)`;
-    let handleJsonCommands = stream => Ops.commandsHandler(Stream$1.flatMap(Stream.mapEffect(stream, param => {
-      let reference = param.reference;
-      let json = param.command;
-      return Effect$1.sync(() => {
-        let command$p;
-        try {
-          command$p = Message$ReventlessCore.decodeCommand$p(json, Spec.Id.schema, Spec.commandSchema);
-        } catch (raw_err) {
-          let err = Primitive_exceptions.internalToException(raw_err);
-          let commandStr = JSON.stringify(LogRedaction$Reventless.redactJson(json));
-          let errMsg = Util_Sury$Reventless.exnMessage(err, undefined);
-          Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, undefined, `decode failed: ` + commandStr + ` err=` + errMsg));
-          return;
+    let handleJsonCommands = stream => {
+      let refused = [];
+      return Effect$1.map(Ops.commandsHandler(Stream$1.flatMap(Stream.mapEffect(stream, param => {
+        let reference = param.reference;
+        let json = param.command;
+        return Effect$1.sync(() => {
+          let command$p;
+          try {
+            command$p = Message$ReventlessCore.decodeCommand$p(json, Spec.Id.schema, Spec.commandSchema);
+          } catch (raw_err) {
+            let err = Primitive_exceptions.internalToException(raw_err);
+            if (err.RE_EXN_ID === Message$ReventlessCore.UnfitCommand) {
+              let detail = Message$ReventlessCore.unfitMessage(err.commandType, err.reason);
+              Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, undefined, `refused: ` + detail));
+              refused.push(CommandTopic_Helpers$ReventlessCore.refuseUnfit(Spec.name, json, reference, detail));
+              return;
+            }
+            let commandStr = JSON.stringify(LogRedaction$Reventless.redactJson(json));
+            let errMsg = Util_Sury$Reventless.exnMessage(err, undefined);
+            Effect.runSync(EffectLogger$ReventlessCore.logError(comp, undefined, undefined, `decode failed: ` + commandStr + ` err=` + errMsg));
+            return;
+          }
+          return {
+            command: command$p,
+            reference: reference
+          };
+        });
+      }), opt => {
+        if (opt !== undefined) {
+          return Stream$1.fromIterable([opt]);
+        } else {
+          return Stream$1.empty;
         }
-        return {
-          command: command$p,
-          reference: reference
-        };
-      });
-    }), opt => {
-      if (opt !== undefined) {
-        return Stream$1.fromIterable([opt]);
-      } else {
-        return Stream$1.empty;
-      }
-    }));
+      })), results => results.concat(refused));
+    };
     return {
       handleJsonCommands: handleJsonCommands
     };
