@@ -3,13 +3,21 @@
   "logs": {
     "aggregate:Category": {
       "Added": {
-        "version": 1,
+        "version": 2,
         "shape": {
           "object": {
+            "featured": "boolean",
             "name": "string"
           }
         },
-        "tagKeys": []
+        "tagKeys": [],
+        "old": {
+          "1": {
+            "object": {
+              "name": "string"
+            }
+          }
+        }
       },
       "Archived": {
         "version": 1,

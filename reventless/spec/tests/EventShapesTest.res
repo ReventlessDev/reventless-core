@@ -233,6 +233,27 @@ describe("check-event-shapes against a repository", () => {
     expect(found)->toEqual(Ok([]))
   })
 
+  testSync("refuses a first upcast while production's framework reads no versions", () => {
+    let dir = app()
+    commitRecord(dir, {...recordOf(Kept.eventSchema), readsVersions: false})
+    let upcast = recordOf(
+      NewRequired.eventSchema,
+      ~versionsOf=(~log as _, ~eventType as _) => Some({
+        current: 2,
+        old: dict{
+          "1": (
+            recordOf(Kept.eventSchema).logs
+            ->Dict.getUnsafe("slices")
+            ->Dict.getUnsafe("ProductAdded")
+          ).shape,
+        },
+      }),
+    )
+    let found = findingsIn(dir, upcast)
+    NodeFs.rmSync(dir, {recursive: true, force: true})
+    expect(found->Result.map(fs => fs->mentions("first upcast")))->toEqual(Ok(true))
+  })
+
   testSync("refuses to guess about a branch it cannot read", () => {
     let dir = app()
     commitRecord(dir, recordOf(Kept.eventSchema))

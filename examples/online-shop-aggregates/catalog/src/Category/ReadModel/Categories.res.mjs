@@ -5,6 +5,7 @@ import * as ReadModel$Reventless from "@reventlessdev/reventless-spec/src/compon
 
 let stateSchema = Sury.$schema(s => ({
   name: s.m(Sury.string),
+  featured: s.m(Sury.boolean),
   archived: s.m(Sury.boolean)
 }));
 

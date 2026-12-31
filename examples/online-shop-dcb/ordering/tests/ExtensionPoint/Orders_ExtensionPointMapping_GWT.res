@@ -11,7 +11,7 @@ describe("Orders ExtensionPoint mapping — per-product fan-out", () => {
       Delegate.OrderPlaced({
         orderId: o1,
         customerId: c1,
-        productIds: [p1, p2],
+        items: [p1, p2],
       }),
     )->thenPublishesEvents([
       ("p1", ExtensionPoint.ItemOrdered({productId: "p1", orderId: "o1", customerId: "c1"})),

@@ -12,7 +12,7 @@ function project(param) {
           _1: {
             orderId: orderId,
             customerId: event.customerId,
-            productIds: event.productIds,
+            productIds: event.items,
             lifecycle: "Placed"
           }
         }];

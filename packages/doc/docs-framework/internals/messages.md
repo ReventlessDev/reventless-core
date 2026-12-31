@@ -549,34 +549,10 @@ let processMessage = (messageJson) => {
 
 ### Message Versioning
 
-#### Schema Evolution Strategies
-
-1. **Additive Changes**: New optional fields can be added safely
-2. **Field Renaming**: Use schema transformations to map old to new names  
-3. **Breaking Changes**: Require version-specific handlers
-
-#### Backward Compatibility
-```rescript
-// Example: Handling multiple versions of customer events
-let handleCustomerEventV1 = (event) => {
-  // Handle old format
-  switch event {
-  | CustomerCreated({name, email}) => 
-    // Convert to new format with default values
-    CustomerCreated({name, email, address: None, phone: None})
-  }
-}
-
-let handleCustomerEventV2 = (event) => {
-  // Handle new format directly
-  event
-}
-```
-
-#### Migration Patterns
-- Use event upcasting to transform old events to new formats
-- Maintain multiple schema versions during transition periods
-- Implement gradual rollout strategies for schema changes
+A stored event carries the version of its details in `meta.schemaVersion` (absent means 1), and every
+reader brings an old version to the current shape through the plugin's versions files before it
+decodes; a command has no version and is refused when it does not fit. How an app changes a stored
+event is told in [Changing an event that is already stored](/app/changing-stored-events).
 
 ## Reference Section
 

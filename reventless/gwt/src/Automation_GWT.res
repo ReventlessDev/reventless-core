@@ -592,6 +592,15 @@ module FromSlice = (
       recordedAt,
     }
     let givenEvent = (e: M.sourceEvent) => e
+    /** A stored event of an old version, as raw JSON, read through the plugin's versions
+        from the mapping's source. */
+    let storedEvent = (~version, json): M.sourceEvent =>
+      Stored_GWT.event(
+        M.sourceEventSchema,
+        ~source=Reventless.EventVersions.sourceOf(M.sourceName),
+        ~version,
+        json,
+      )
     let whenCollect = (e, ~sourceId="", ~context=testContext, ~recordedAt=?) =>
       M.collect(e, ~sourceId, context->withRecordedAt(recordedAt))
     let whenResolve = M.resolve

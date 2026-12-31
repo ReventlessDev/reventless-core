@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform), [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform), [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), [EH8](#eh8-tests-example-and-guide). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -916,7 +916,23 @@ runs a slice's decision on one and reads an aggregate's. Not offered yet: `Event
 `Delegate_GWT`, and each form tested both ways. `VersionedReplayTest` holds the three limits, measured
 against the same read without versions in the same run (on 2026-12-31: a replay of 100,000 events
 23 ms as before, 35 ms with the lookup; 88 ms three versions behind; a slice's first read 56 ms as
-before, 111 ms of old events). The example and the guide come with the third group.
+before, 111 ms of old events).
+
+**Example and guide built 2026-12-31.** In `online-shop-dcb`, `OrderPlaced`'s `productIds` became
+`items` with `PlaceOrder_Versions.res`; the CancelOrder decision, the Orders view and the AutoShipOrder
+automation each have a scenario reading a stored version 1. In `online-shop-aggregates`, Category's
+`Added` gained a required `featured` (`Category_Versions.res`), read by its decision and the
+Categories view, and the Products view reads a stored Product `Added` beside it unchanged. Both
+examples run locally only; the deployed hybrid example is left alone while AWS does not read old
+versions ([EH7](#eh7-old-events-are-upcast-on-read)). The app developer's page is
+[Changing an event that is already stored](../../packages/doc/docs-app/changing-stored-events.md); it
+replaces "Message Versioning" in
+[messages.md](../../packages/doc/docs-framework/internals/messages.md#message-versioning), and
+[the process guide](../guides/changing-an-event-that-is-already-stored.md) says what is built.
+
+Found while building: the first-upcast rule of [EH6](#eh6-events-are-stamped-on-write) first fired on an app whose production branch holds
+no record at all. By [§4.3](#43-which-deployments-keep-their-events) such an app is not in production and nothing it holds is kept, so the rule now
+fires only on a production record that says its framework reads no versions.
 
 - A GWT form that gives a stored event as raw JSON with a version, so an app can test its upcasts. It
   is offered wherever a scenario gives events: in `Decision_GWT`, which serves an aggregate's decision

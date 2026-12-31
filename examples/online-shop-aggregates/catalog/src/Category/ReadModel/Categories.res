@@ -8,5 +8,6 @@ module Id = CategoryId
 @schema
 type state = {
   name: string,
+  featured: bool,
   archived: bool,
 }

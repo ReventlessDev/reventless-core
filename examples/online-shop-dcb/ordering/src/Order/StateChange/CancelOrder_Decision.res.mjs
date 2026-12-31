@@ -32,7 +32,7 @@ function evolve(state, event) {
       exists: true,
       shipped: false,
       cancelled: false,
-      productIds: event.productIds
+      productIds: event.items
     };
   }
 }

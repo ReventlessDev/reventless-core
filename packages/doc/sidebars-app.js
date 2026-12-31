@@ -78,6 +78,7 @@ const sidebars = {
       items: ['domain-traits'],
     },
     'local-development',
+    'changing-stored-events',
     {
       type: 'category',
       label: 'Reference',

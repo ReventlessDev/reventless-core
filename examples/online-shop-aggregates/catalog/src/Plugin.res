@@ -2,7 +2,7 @@
 
 @val external uiBundleUrl: option<string> = "process.env.CATALOG_UI_BUNDLE_URL"
 
-let eventVersions: array<Reventless.EventVersions.t> = Array.flat([])
+let eventVersions: array<Reventless.EventVersions.t> = Array.flat([Category_Versions.versions])
 let () = Reventless.EventVersions.register(
   ~slicesLog="CatalogDcbEventLog",
   ~aggregates=[Category.name, Product.name, ProductDemand.name],

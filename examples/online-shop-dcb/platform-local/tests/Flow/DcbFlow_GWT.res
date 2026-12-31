@@ -88,7 +88,7 @@ describe("DCB cross-plugin flow", () => {
       OrderingPlugin.PlaceOrder.OrderPlaced({
         orderId: o1,
         customerId: c1,
-        productIds: [p1],
+        items: [p1],
       }),
     )
     ->Ordering.AutoShipOrder.whenReacts

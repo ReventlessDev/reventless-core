@@ -6,16 +6,16 @@
 @schema
 type state =
   | NotCreated
-  | Active({name: string})
+  | Active({name: string, featured: bool})
   | Archived
 
 let initialState = NotCreated
 
 let evolve = (state, event) =>
   switch (state, event) {
-  | (NotCreated, Added({name})) => Active({name: name})
-  | (Active(_), Added({name})) => Active({name: name})
-  | (Active(_), Renamed({name})) => Active({name: name})
+  | (NotCreated, Added({name, featured})) => Active({name, featured})
+  | (Active(_), Added({name, featured})) => Active({name, featured})
+  | (Active(s), Renamed({name})) => Active({...s, name})
   | (Active(_), Category.Archived) => Archived
   | (Archived, _) => state
   | (NotCreated, _) => state
@@ -23,7 +23,8 @@ let evolve = (state, event) =>
 
 let decide = (state, command) =>
   switch (state, command) {
-  | (NotCreated, Add({name})) => Ok([Added({name: name})])
+  | (NotCreated, Add({name, ?featured})) =>
+    Ok([Added({name, featured: featured->Option.getOr(false)})])
   | (NotCreated, Rename(_)) => Error(CategoryNotFound)
   | (NotCreated, Archive) => Error(CategoryNotFound)
   | (Active(_), Add(_)) => Error(CategoryAlreadyExists)

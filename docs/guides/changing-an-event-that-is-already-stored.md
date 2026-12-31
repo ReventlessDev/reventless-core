@@ -1,9 +1,14 @@
 # Changing an event that is already stored
 
-> **This describes what is planned, not what is built.** Nothing here works yet. The plan is
-> [stored events keep their meaning when their shape changes](../plans/sury-event-schema-versioning.md).
-> This guide is brought up to date as each part lands; until then, read "the framework does" as "the
-> framework will do".
+> **Built 2026-12-31, with three parts still to come.** The plan is
+> [stored events keep their meaning when their shape changes](../plans/sury-event-schema-versioning.md);
+> the app developer's page is
+> [Changing an event that is already stored](../../packages/doc/docs-app/changing-stored-events.md).
+> Not yet built: a deployed AWS function does not read old versions (it refuses an old event rather
+> than misreading it, so do not deploy an upcast to AWS yet), a deployed stack does not compare its
+> stored shapes at deploy (the build check is the gate; the local store does compare at start), and
+> the command that gives up versions production never held. Where a section below describes one of
+> these, read "the framework does" as "the framework will do".
 
 **Questions and short answers**
 
@@ -149,7 +154,8 @@ like, with one upcast. After that, each further change of it is a new version wi
 
 ## What you see when something stops
 
-The wording below is planned and may differ in detail.
+The build's and the local store's wording below is built and may differ in detail; the wording for a
+deployed stack is planned.
 
 **The build fails:**
 

@@ -545,6 +545,7 @@ function FromSlice(Spec) {
         };
       };
       let givenEvent = e => e;
+      let storedEvent = (version, json) => Stored_GWT$ReventlessGwt.event(M.sourceEventSchema, EventVersions$Reventless.sourceOf(M.sourceName), version, json);
       let whenCollect = (e, sourceIdOpt, contextOpt, recordedAt) => {
         let sourceId = sourceIdOpt !== undefined ? sourceIdOpt : "";
         let context = contextOpt !== undefined ? contextOpt : testContext;
@@ -559,6 +560,7 @@ function FromSlice(Spec) {
       return {
         event: event,
         givenEvent: givenEvent,
+        storedEvent: storedEvent,
         whenCollect: whenCollect,
         whenResolve: M.resolve,
         givenEvents: givenEvents,

@@ -15,6 +15,7 @@ import * as ProductDemands$CatalogPlugin from "./ProductDemand/ReadModel/Product
 import * as Orders_Extension$CatalogPlugin from "./Extension/Orders_Extension.res.mjs";
 import * as Product_Decision$CatalogPlugin from "./Product/Aggregate/Product_Decision.res.mjs";
 import * as Category_Decision$CatalogPlugin from "./Category/Aggregate/Category_Decision.res.mjs";
+import * as Category_Versions$CatalogPlugin from "./Category/Aggregate/Category_Versions.res.mjs";
 import * as NoEventMappings$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/NoEventMappings.res.mjs";
 import * as Orders_ExtensionPoint$OrderingSpec from "@reventlessdev/online-shop-aggregates-ordering-spec/src/Orders_ExtensionPoint.res.mjs";
 import * as Products_Projections$CatalogPlugin from "./Product/ReadModel/Products_Projections.res.mjs";
@@ -24,7 +25,7 @@ import * as ProductDemand_Decision$CatalogPlugin from "./ProductDemand/Aggregate
 import * as ProductDemands_Projections$CatalogPlugin from "./ProductDemand/ReadModel/ProductDemands_Projections.res.mjs";
 import * as Products_ExtensionPointMapping$CatalogPlugin from "./ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
 
-let eventVersions = [].flat();
+let eventVersions = [Category_Versions$CatalogPlugin.versions].flat();
 
 EventVersions$Reventless.register("CatalogDcbEventLog", [
   Category$CatalogPlugin.name,

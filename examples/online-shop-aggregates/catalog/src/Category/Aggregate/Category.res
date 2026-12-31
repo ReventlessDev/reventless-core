@@ -7,13 +7,14 @@ module Id = CategoryId
 
 @schema
 type command =
-  | Add({name: string})
+  | Add({name: string, featured?: bool})
   | Rename({name: string})
   | @authorize(AllowRoles([Admin])) Archive
 
 @schema
 type event =
-  | Added({name: string})
+  // `featured` came with version 2: Category_Versions.res reads the older ones.
+  | Added({name: string, featured: bool})
   | Renamed({name: string})
   | Archived
 

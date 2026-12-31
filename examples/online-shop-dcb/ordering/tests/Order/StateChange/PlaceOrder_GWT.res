@@ -14,7 +14,7 @@ describe("PlaceOrder StateChangeSlice", () => {
   test("placement succeeds when products are available", () =>
     givenEvents([CatalogProductSynced({productId: p1})])
     ->whenCmd(PlaceOrder({orderId: o1, customerId: c1, productIds: [p1]}))
-    ->thenEvent(OrderPlaced({orderId: o1, customerId: c1, productIds: [p1]}))
+    ->thenEvent(OrderPlaced({orderId: o1, customerId: c1, items: [p1]}))
   )
 
   // scenario-id: 7594b170-f241-4eb9-83d1-aaa651a80f66
@@ -35,6 +35,6 @@ describe("PlaceOrder StateChangeSlice", () => {
   test("a sibling OrderPlaced for a different orderId does not block placement", () =>
     givenEvents([CatalogProductSynced({productId: p1}), OrderPlaced({orderId: o2})])
     ->whenCmd(PlaceOrder({orderId: o1, customerId: c1, productIds: [p1]}))
-    ->thenEvent(OrderPlaced({orderId: o1, customerId: c1, productIds: [p1]}))
+    ->thenEvent(OrderPlaced({orderId: o1, customerId: c1, items: [p1]}))
   )
 })

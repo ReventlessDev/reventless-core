@@ -10,7 +10,7 @@ version, tag keys and partition of each event type (`EventShapes`). The check
   `environments.yaml` beside the plugins says (without it, the `main` or `prod`
   branch is production). An app whose production branch holds no file is not in
   production, and nothing is kept;
-- refuses a first upcast while production runs a framework that records no shapes.
+- refuses a first upcast while production's record says its framework reads no versions.
 
 Usage, in this repository:
 
@@ -237,22 +237,27 @@ let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file
       current.logs
       ->Dict.valuesToArray
       ->Array.some(types => types->Dict.valuesToArray->Array.some(s => s.version > 1))
-    let productionWithout =
-      refs->Array.filter(r =>
-        r.production && !(records->Array.some(((held, _)) => held.ref == r.ref))
-      )
-    let firstUpcast = switch (upcasts, inProduction, productionWithout->Array.get(0)) {
-    | (true, false, Some(r)) => [
-        `this change brings the first upcast while ${r.label} runs a framework that records no event shapes and reads no versions: deploy this framework to ${r.label} first, and the upcast in a later deploy`,
+    // Production holds a record of a framework that reads no versions: the first upcast
+    // comes in a later deploy than the framework that reads them. An app whose production
+    // branch holds no record is not in production, and nothing it holds is kept.
+    let unreading =
+      records
+      ->Array.find(((r, kept)) => r.production && !kept.readsVersions)
+      ->Option.map(Pair.first)
+    let firstUpcast = switch (upcasts, unreading) {
+    | (true, Some(r)) => [
+        `this change brings the first upcast while ${r.label} runs a framework that reads no versions: deploy this framework to ${r.label} first, and the upcast in a later deploy`,
       ]
     | _ => []
     }
     Ok(
-      inProduction
-        ? records->Array.flatMap(((r, kept)) =>
-            EventShapes.unreadable(~where=`${r.label} holds`, ~kept, ~current)
-          )
-        : firstUpcast,
+      firstUpcast->Array.concat(
+        inProduction
+          ? records->Array.flatMap(((r, kept)) =>
+              EventShapes.unreadable(~where=`${r.label} holds`, ~kept, ~current)
+            )
+          : [],
+      ),
     )
   }
 }

@@ -61,6 +61,13 @@ let dcbSliceSchemas: array<Reventless.DcbTag.sliceSchemas> = [
   },
 ]
 
+let eventVersions: array<Reventless.EventVersions.t> = Array.flat([PlaceOrder_Versions.versions])
+let () = Reventless.EventVersions.register(
+  ~slicesLog="OrderingDcbEventLog",
+  ~aggregates=[],
+  eventVersions,
+)
+
 module Make = (Platform: ReventlessInfra.Platform.T) => {
   // StateChangeSlices
   module CancelOrderSlice = Platform.StateChangeSlice.Make(CancelOrder, CancelOrder_Decision)

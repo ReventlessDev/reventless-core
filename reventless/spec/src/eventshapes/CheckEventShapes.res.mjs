@@ -305,22 +305,19 @@ function keptFindings(pluginDir, refs, current) {
   });
   let inProduction = records.some(param => param[0].production);
   let upcasts = Object.values(current.logs).some(types => Object.values(types).some(s => s.version > 1));
-  let productionWithout = refs.filter(r => {
-    if (r.production) {
-      return !records.some(param => param[0].ref === r.ref);
+  let unreading = Stdlib_Option.map(records.find(param => {
+    if (param[0].production) {
+      return !param[1].readsVersions;
     } else {
       return false;
     }
-  });
-  let match$1 = productionWithout[0];
+  }), prim => prim[0]);
   let firstUpcast = upcasts ? (
-      inProduction ? [] : (
-          match$1 !== undefined ? [`this change brings the first upcast while ` + match$1.label + ` runs a framework that records no event shapes and reads no versions: deploy this framework to ` + match$1.label + ` first, and the upcast in a later deploy`] : []
-        )
+      unreading !== undefined ? [`this change brings the first upcast while ` + unreading.label + ` runs a framework that reads no versions: deploy this framework to ` + unreading.label + ` first, and the upcast in a later deploy`] : []
     ) : [];
   return {
     TAG: "Ok",
-    _0: inProduction ? records.flatMap(param => EventShapes$Reventless.unreadable(param[0].label + ` holds`, param[1], current)) : firstUpcast
+    _0: firstUpcast.concat(inProduction ? records.flatMap(param => EventShapes$Reventless.unreadable(param[0].label + ` holds`, param[1], current)) : [])
   };
 }
 

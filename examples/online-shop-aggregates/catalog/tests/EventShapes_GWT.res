@@ -5,4 +5,5 @@ ReventlessGwt.EventShapes_GWT.test(
   ~system="Catalog",
   ~testUrl=ReventlessGwt.EventShapes_GWT.here,
   ~aggregates=Plugin.aggregateEventSchemas,
+  ~versions=Plugin.eventVersions,
 )

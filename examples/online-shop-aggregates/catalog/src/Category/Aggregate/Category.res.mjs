@@ -5,7 +5,8 @@ import * as Sury from "sury";
 let commandSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "Add",
-    name: s.m(Sury.string)
+    name: s.m(Sury.string),
+    featured: s.m(Sury.$option(Sury.boolean))
   })),
   Sury.$schema(s => ({
     TAG: "Rename",
@@ -17,7 +18,8 @@ let commandSchema = Sury.union([
 let eventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "Added",
-    name: s.m(Sury.string)
+    name: s.m(Sury.string),
+    featured: s.m(Sury.boolean)
   })),
   Sury.$schema(s => ({
     TAG: "Renamed",

@@ -26,7 +26,7 @@ type consumedEvent =
   | OrderPlaced({
       orderId: OrderId.t,
       customerId: CustomerId.t,
-      productIds: array<CatalogSpec.ProductId.t>,
+      items: array<CatalogSpec.ProductId.t>,
     })
   | OrderShipped({orderId: OrderId.t})
   | OrderCancelled({orderId: OrderId.t})

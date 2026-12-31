@@ -1,5 +1,8 @@
 @@reventless.gwt(Products_Projections.ProductMapping)
 
+// A Category `Added` has old versions; a Product `Added` beside it has none.
+let () = Reventless.EventVersions.register(Plugin.eventVersions)
+
 let added = Product.Added({
   name: "Laptop",
   description: "A laptop",
@@ -65,6 +68,22 @@ describe("Products ReadModel ← Product", () => {
       description: "A laptop",
       price: 999.99,
       imageUrl: "/productImages/laptop-v2.jpg",
+    })
+  )
+
+  test("a stored Product Added is read as it is, though a Category Added has old versions", () =>
+    givenEvents([])
+    ->whenEvent(
+      storedEvent(
+        ~version=1,
+        `{"TAG":"Added","name":"Laptop","description":"A laptop","price":999.99,"imageUrl":"/productImages/laptop.jpg"}`,
+      ),
+    )
+    ->thenState({
+      Products.name: "Laptop",
+      description: "A laptop",
+      price: 999.99,
+      imageUrl: "/productImages/laptop.jpg",
     })
   )
 })

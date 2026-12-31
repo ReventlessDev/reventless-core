@@ -37,7 +37,7 @@ let eventSchema = Sury.$schema(s => ({
   TAG: "OrderPlaced",
   orderId: s.m(DcbTag$Reventless.mark(OrderId$OrderingPlugin.schema)),
   customerId: s.m(DcbTag$Reventless.mark(CustomerId$OrderingPlugin.schema)),
-  productIds: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema)))
+  items: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema)))
 }));
 
 function authorizationOf(param) {

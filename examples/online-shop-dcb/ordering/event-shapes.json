@@ -178,14 +178,14 @@
         "partition": "orderId"
       },
       "OrderPlaced": {
-        "version": 1,
+        "version": 2,
         "shape": {
           "object": {
             "customerId": "string",
-            "orderId": "string",
-            "productIds": {
+            "items": {
               "array": "string"
-            }
+            },
+            "orderId": "string"
           }
         },
         "tagKeys": [
@@ -193,7 +193,18 @@
           "orderId",
           "productId"
         ],
-        "partition": "orderId"
+        "partition": "orderId",
+        "old": {
+          "1": {
+            "object": {
+              "customerId": "string",
+              "orderId": "string",
+              "productIds": {
+                "array": "string"
+              }
+            }
+          }
+        }
       },
       "OrderShipped": {
         "version": 1,

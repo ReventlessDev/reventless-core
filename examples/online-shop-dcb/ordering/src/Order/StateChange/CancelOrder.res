@@ -4,7 +4,7 @@
 
 @schema
 type consumedEvent =
-  | OrderPlaced({productIds: array<CatalogSpec.ProductId.t>})
+  | OrderPlaced({items: array<CatalogSpec.ProductId.t>})
   | OrderShipped
   | OrderCancelled
 

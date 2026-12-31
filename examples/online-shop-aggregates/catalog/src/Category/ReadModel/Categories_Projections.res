@@ -9,7 +9,7 @@ module CategoryMapping = Mapping.Make(
     open Category
     let project = ({event, id, _}) =>
       switch event {
-      | Added({name}) => Set(id, {Categories.name, archived: false})
+      | Added({name, featured}) => Set(id, {Categories.name, featured, archived: false})
       | Renamed({name}) => Update(id, state => {...state, name})
       | Archived => Update(id, state => {...state, archived: true})
       }

@@ -5,4 +5,5 @@ ReventlessGwt.EventShapes_GWT.test(
   ~system="Ordering",
   ~testUrl=ReventlessGwt.EventShapes_GWT.here,
   ~slices=Plugin.dcbSliceSchemas,
+  ~versions=Plugin.eventVersions,
 )

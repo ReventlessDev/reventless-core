@@ -34,7 +34,7 @@ let decide = (state, command) =>
       if missing->Array.length > 0 {
         Error(ProductsNotAvailable({missing: missing}))
       } else {
-        Ok([OrderPlaced({orderId, customerId, productIds})])
+        Ok([OrderPlaced({orderId, customerId, items: productIds})])
       }
     }
   }

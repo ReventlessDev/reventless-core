@@ -8,7 +8,7 @@ import * as OrderId$OrderingPlugin from "../OrderId.res.mjs";
 let consumedEventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "OrderPlaced",
-    productIds: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema)))
+    items: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema)))
   })),
   Sury.literal("OrderShipped"),
   Sury.literal("OrderCancelled")

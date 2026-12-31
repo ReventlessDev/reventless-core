@@ -4,6 +4,10 @@ include Mapping(FromOrderingDcb)
 
 open Ordering_Examples
 
+// The plugin's versions, as its Plugin.res registers them: a stored `OrderPlaced` of
+// version 1 said `productIds`.
+let () = Reventless.EventVersions.register(Plugin.eventVersions)
+
 describe("AutoShipOrder AutomationSlice", () => {
   // scenario-id: 02131883-ffbd-430f-a186-86d79daf5fb4
   test("collect: OrderPlaced creates a pending TODO", () =>
@@ -38,5 +42,16 @@ describe("AutoShipOrder AutomationSlice", () => {
     givenTodo("o1", {orderId: o1})
     ->whenProcess
     ->thenCommand("o1", ShipOrder({orderId: o1}))
+  )
+
+  test("collect: an order placed before items were called so creates a pending TODO", () =>
+    givenEvent(
+      storedEvent(
+        ~version=1,
+        `{"TAG":"OrderPlaced","orderId":"o1","customerId":"c1","productIds":["p1","p2"]}`,
+      ),
+    )
+    ->whenCollect
+    ->thenTodos([("o1", {orderId: o1})])
   )
 })

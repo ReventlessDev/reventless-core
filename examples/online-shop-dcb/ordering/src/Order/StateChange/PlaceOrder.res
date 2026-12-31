@@ -22,10 +22,11 @@ type error =
   | OrderAlreadyPlaced
   | ProductsNotAvailable({missing: array<CatalogSpec.ProductId.t>})
 
+// `items` was `productIds` until version 2: PlaceOrder_Versions.res reads the older ones.
 @schema
 type event =
   | OrderPlaced({
       orderId: OrderId.t,
       customerId: CustomerId.t,
-      productIds: array<CatalogSpec.ProductId.t>,
+      items: array<CatalogSpec.ProductId.t>,
     })

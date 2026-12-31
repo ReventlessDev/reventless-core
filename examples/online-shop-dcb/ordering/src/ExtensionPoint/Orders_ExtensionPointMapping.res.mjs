@@ -13,7 +13,7 @@ let eventSchema = Sury.union([
     TAG: "OrderPlaced",
     orderId: s.m(DcbTag$Reventless.mark(OrderId$OrderingPlugin.schema)),
     customerId: s.m(DcbTag$Reventless.mark(CustomerId$OrderingPlugin.schema)),
-    productIds: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema)))
+    items: s.m(Sury.array(DcbTag$Reventless.mark(ProductId$CatalogSpec.schema)))
   })),
   Sury.$schema(s => ({
     TAG: "OrderCancelled",
@@ -54,7 +54,7 @@ let mapOutgoingEvent = (_id, event, _meta, _queryEngine) => {
   if (event.TAG === "OrderPlaced") {
     let customerId = event.customerId;
     let orderId = event.orderId;
-    return event.productIds.map(productId => {
+    return event.items.map(productId => {
       let productId$1 = ProductId$CatalogSpec.toString(productId);
       return {
         TAG: "PublishEvent",

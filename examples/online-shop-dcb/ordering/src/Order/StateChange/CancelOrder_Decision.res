@@ -11,7 +11,7 @@ let initialState = {exists: false, shipped: false, cancelled: false, productIds:
 
 let evolve = (state, event) =>
   switch event {
-  | OrderPlaced({productIds}) => {exists: true, shipped: false, cancelled: false, productIds}
+  | OrderPlaced({items}) => {exists: true, shipped: false, cancelled: false, productIds: items}
   | OrderShipped => {...state, shipped: true}
   | OrderCancelled => {...state, cancelled: true}
   }

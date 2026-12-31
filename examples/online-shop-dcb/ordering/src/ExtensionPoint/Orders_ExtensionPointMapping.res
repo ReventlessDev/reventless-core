@@ -12,7 +12,7 @@ module Delegate = {
     | OrderPlaced({
         orderId: OrderId.t,
         customerId: CustomerId.t,
-        productIds: array<CatalogSpec.ProductId.t>,
+        items: array<CatalogSpec.ProductId.t>,
       })
     | OrderCancelled({orderId: OrderId.t, productIds: array<CatalogSpec.ProductId.t>})
 }
@@ -24,8 +24,8 @@ let mapOutgoingEvent = Some(
     // The published contract carries plain strings: a consumer outside this
     // plugin has no OrderId or CustomerId type to hold them in.
     switch event {
-    | Delegate.OrderPlaced({orderId, customerId, productIds}) =>
-      productIds->Array.map(productId => {
+    | Delegate.OrderPlaced({orderId, customerId, items}) =>
+      items->Array.map(productId => {
         let productId = productId->CatalogSpec.ProductId.toString
         PublishEvent(
           productId,

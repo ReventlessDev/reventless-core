@@ -21,6 +21,7 @@ function project(param) {
       _0: id,
       _1: state => ({
         name: state.name,
+        featured: state.featured,
         archived: true
       })
     };
@@ -31,6 +32,7 @@ function project(param) {
       _0: id,
       _1: {
         name: event.name,
+        featured: event.featured,
         archived: false
       }
     };
@@ -41,6 +43,7 @@ function project(param) {
     _0: id,
     _1: state => ({
       name: name,
+      featured: state.featured,
       archived: state.archived
     })
   };
