@@ -106,6 +106,18 @@ function normalize(m) {
         }
       ];
       break;
+    case "EventShapesDisagree" :
+      fields = [
+        {
+          TAG: "Expected",
+          _0: m.boundary + `: every event read as it is stored and produced`
+        },
+        {
+          TAG: "Actual",
+          _0: m.findings.join(" | ")
+        }
+      ];
+      break;
     case "Throw" :
       fields = [
         {

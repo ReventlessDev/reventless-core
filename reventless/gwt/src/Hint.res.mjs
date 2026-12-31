@@ -109,6 +109,12 @@ function forMismatchAt(slice, m) {
         branch: undefined,
         message: "A slice in this boundary has no derivable partition key, or a @partitionTag names a key inference contradicts. Deploy and boot refuse the boundary. Follow the named reason: usually a consumed arm declaring the slice's own id, or an annotation to add or move."
       };
+    case "EventShapesDisagree" :
+      return {
+        locus: slice + ` (event shapes)`,
+        branch: undefined,
+        message: "What this plugin reads of an event does not fit what is produced or stored of it. Start refuses a reader that needs what no producer writes; the shape check refuses a stored shape the code no longer reads. Follow the named finding: make a field optional, add an upcast, pin a stored name, or refresh event-shapes.json with check-event-shapes --update."
+      };
     case "Throw" :
       return {
         locus: slice,

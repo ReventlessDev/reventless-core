@@ -41,6 +41,7 @@ type composed = {
   source: string,
   flowSteps: option<string>,
   boundaryTest: option<string>,
+  eventShapesTest: option<string>,
 }
 
 let compose = (~srcDir: string, ~variant: Config.variant): composed => {
@@ -80,6 +81,7 @@ let compose = (~srcDir: string, ~variant: Config.variant): composed => {
     source,
     flowSteps: Codegen.renderFlowSteps(~resolved, ~discovered),
     boundaryTest: Codegen.renderBoundaryTest(~config, ~resolved),
+    eventShapesTest: Codegen.renderEventShapesTest(~config, ~resolved),
   }
 }
 
@@ -114,7 +116,7 @@ let main = () =>
   CliArgs.run(cli, async ({variant, srcDir: srcDirArg}) => {
     // Resolve to absolute path (handles relative paths and trailing slashes)
     let srcDir = NodePath.resolve([srcDirArg])
-    let {config, source, flowSteps, boundaryTest} = compose(~srcDir, ~variant)
+    let {config, source, flowSteps, boundaryTest, eventShapesTest} = compose(~srcDir, ~variant)
 
     let outputDir = switch variant {
     | Config.Composition => srcDir
@@ -137,6 +139,7 @@ let main = () =>
         }
       writeTest(flowSteps, ~file="Flow.res")
       writeTest(boundaryTest, ~file="DcbBoundary_GWT.res")
+      writeTest(eventShapesTest, ~file="EventShapes_GWT.res")
     | Config.Aws(_) =>
       let mainSource = Codegen.renderMain(~config)
       let mainPath = NodePath.join([outputDir, "Main.res"])

@@ -25,6 +25,21 @@ import * as CatalogProduct_Decision$OrderingPlugin from "./CatalogProduct/Aggreg
 import * as Orders_ExtensionPointMapping$OrderingPlugin from "./ExtensionPoint/Orders_ExtensionPointMapping.res.mjs";
 import * as AvailableProducts_Projections$OrderingPlugin from "./CatalogProduct/ReadModel/AvailableProducts_Projections.res.mjs";
 
+let aggregateEventSchemas = [
+  [
+    CatalogProduct$OrderingPlugin.name,
+    CatalogProduct$OrderingPlugin.eventSchema
+  ],
+  [
+    Customer$OrderingPlugin.name,
+    Customer$OrderingPlugin.eventSchema
+  ],
+  [
+    Order$OrderingPlugin.name,
+    Order$OrderingPlugin.eventSchema
+  ]
+];
+
 function Make(Platform) {
   let CatalogProductAggregate = Platform.Aggregate.Make({
     Id: ProductId$CatalogSpec,
@@ -270,6 +285,7 @@ function Make(Platform) {
 }
 
 export {
+  aggregateEventSchemas,
   Make,
 }
 /* Order-OrderingPlugin Not a pure module */

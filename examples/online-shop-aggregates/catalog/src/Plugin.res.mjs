@@ -23,6 +23,21 @@ import * as ProductDemand_Decision$CatalogPlugin from "./ProductDemand/Aggregate
 import * as ProductDemands_Projections$CatalogPlugin from "./ProductDemand/ReadModel/ProductDemands_Projections.res.mjs";
 import * as Products_ExtensionPointMapping$CatalogPlugin from "./ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
 
+let aggregateEventSchemas = [
+  [
+    Category$CatalogPlugin.name,
+    Category$CatalogPlugin.eventSchema
+  ],
+  [
+    Product$CatalogPlugin.name,
+    Product$CatalogPlugin.eventSchema
+  ],
+  [
+    ProductDemand$CatalogPlugin.name,
+    ProductDemand$CatalogPlugin.eventSchema
+  ]
+];
+
 function Make(Platform) {
   let CategoryAggregate = Platform.Aggregate.Make({
     Id: CategoryId$CatalogPlugin,
@@ -265,6 +280,7 @@ function Make(Platform) {
 }
 
 export {
+  aggregateEventSchemas,
   Make,
 }
 /* Product-CatalogPlugin Not a pure module */

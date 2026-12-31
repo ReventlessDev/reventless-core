@@ -1,0 +1,51 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "slices": {
+      "ChargerRegistered": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "chargerId": "string",
+            "maxPowerKw": "number",
+            "name": "string"
+          }
+        },
+        "tagKeys": [
+          "chargerId"
+        ],
+        "partition": "chargerId"
+      },
+      "PowerLimited": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "chargerId": "string",
+            "powerKw": "number"
+          }
+        },
+        "tagKeys": [
+          "chargerId"
+        ],
+        "partition": "chargerId"
+      },
+      "ReadingRecorded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "at": "string",
+            "chargerId": "string",
+            "energyWh": "number",
+            "powerW": "number",
+            "readingId": "string",
+            "sessionId": "string"
+          }
+        },
+        "tagKeys": [
+          "readingId"
+        ],
+        "partition": "readingId"
+      }
+    }
+  }
+}

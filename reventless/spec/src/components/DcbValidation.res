@@ -104,6 +104,29 @@ and propsCompatible = (aProps: dict<S.t<unknown>>, bProps: dict<S.t<unknown>>): 
     )
 }
 
+// The schema inside an optional field's (`f?: T`), which sury writes as a union
+// that admits `undefined`; `None` for a field that is required.
+let optionalInner = (schema: S.t<unknown>): option<S.t<unknown>> =>
+  switch schema {
+  | AnyOf({anyOf})
+    if anyOf->Array.some(m =>
+      switch m {
+      | Undefined(_) => true
+      | _ => false
+      }
+    ) =>
+    switch anyOf->Array.filter(m =>
+      switch m {
+      | Undefined(_) => false
+      | _ => true
+      }
+    ) {
+    | [inner] => Some(inner)
+    | _ => None
+    }
+  | _ => None
+  }
+
 // Get a human-readable type name for a schema
 let schemaTypeName = (schema: S.t<unknown>): string =>
   switch schema {
@@ -381,15 +404,27 @@ let validateProducedAndConsumed = (
                     )}) but produced '${variant.tagName}' has no field '${fieldName}'`,
                 })
               | Some(producedFieldSchema) =>
-                if !schemasAreCompatible(consumedFieldSchema, producedFieldSchema) {
+                // A field the producer makes optional is absent from older events, so a
+                // reader that requires it could not read them. A reader may make a
+                // required field optional.
+                switch (optionalInner(producedFieldSchema), optionalInner(consumedFieldSchema)) {
+                | (Some(_), None) =>
                   let _ = errors->Array.push({
                     sliceName,
-                    message: `Slice '${sliceName}' consumes '${variant.tagName}.${fieldName}' as ${describeSchema(
-                        consumedFieldSchema,
-                      )} but producer '${producer.sliceName}' declares it as ${describeSchema(
-                        producedFieldSchema,
-                      )}`,
+                    message: `Slice '${sliceName}' requires '${variant.tagName}.${fieldName}', which producer '${producer.sliceName}' makes optional: events stored without it could not be read. Make it optional in the consumedEvent`,
                   })
+                | (None, Some(inner)) if schemasAreCompatible(inner, producedFieldSchema) => ()
+                | _ =>
+                  if !schemasAreCompatible(consumedFieldSchema, producedFieldSchema) {
+                    let _ = errors->Array.push({
+                      sliceName,
+                      message: `Slice '${sliceName}' consumes '${variant.tagName}.${fieldName}' as ${describeSchema(
+                          consumedFieldSchema,
+                        )} but producer '${producer.sliceName}' declares it as ${describeSchema(
+                          producedFieldSchema,
+                        )}`,
+                    })
+                  }
                 }
               }
             },
@@ -399,8 +434,14 @@ let validateProducedAndConsumed = (
     })
   })
 
+  // Each finding stops the start.
   if errors->Array.length > 0 {
-    Error(errors)
+    Error(
+      errors->Array.map(e => {
+        ...e,
+        refusal: StartRefusal.EventShapeMismatch({slice: e.sliceName, detail: e.message}),
+      }),
+    )
   } else {
     Ok()
   }

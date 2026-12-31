@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -617,6 +617,23 @@ A caller who waits for a command's answer and meets this during a deploy gets `C
 a cause of its own, so a client can send the command again instead of showing an error.
 
 ### EH3 A changed event shape fails the build
+
+**Built 2026-12-31.** `EventShapes` (in `reventless-spec`) reads each case's stored shape off the
+schema, with its version, the tag keys its schema annotates and its writers' partition, and says why
+kept events cannot be read through a change. The `check-event-shapes` bin (`pnpm run
+check:event-shapes`, in CI) writes and compares `<plugin>/event-shapes.json`, reads the kept files with
+`git show` off the branches `environments.yaml` names (a branch absent on the remote holds nothing; one
+on the remote but not fetched fails with the fetch), and refuses a first upcast while production's
+branch holds no record. `generate-plugin` exports `aggregateEventSchemas` and writes
+`tests/EventShapes_GWT.res`, which fails on a stale record (the kept comparison needs git and stays in
+the bin). `validateProducedAndConsumed` refuses a reader that requires what its producer makes
+optional (and accepts one that makes a required field optional); its findings are a start refusal
+(`event-shape-mismatch`) and fail the generated boundary test, which is now given the aggregates' events.
+
+Found while building: the compiler already refuses two cases, or two fields, under one stored name
+(`Duplicate literal`, `defined several times`), so the check adds nothing there. The tag keys recorded
+are those the schemas annotate, not the inferred read scope. Chosen alone 2026-12-31: a deploy
+wrapper (`generate-plugin --aws`) is not checked on its own, since it stores its wrapped plugin's events.
 
 `pnpm run check:event-shapes`, with a committed file that records, for each event type, its version,
 its JSON Schema, **its tag keys and its partition key**. The JSON Schema alone is not enough: it does

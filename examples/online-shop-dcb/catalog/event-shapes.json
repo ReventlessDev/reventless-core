@@ -1,0 +1,127 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "slices": {
+      "CategoryAdded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "name": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryArchived": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryRenamed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "name": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "ProductAdded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "description": "string",
+            "name": "string",
+            "price": "number",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDemandRecorded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "orderId",
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDemandRevoked": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "orderId",
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDescriptionChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "description": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductNameChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductPriceChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "price": "number",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      }
+    }
+  }
+}

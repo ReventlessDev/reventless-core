@@ -1,0 +1,180 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "aggregate:CatalogProduct": {
+      "PriceUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "price": "number"
+          }
+        },
+        "tagKeys": []
+      },
+      "Synced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string",
+            "price": "number"
+          }
+        },
+        "tagKeys": []
+      }
+    },
+    "aggregate:Customer": {
+      "AddressUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "Deactivated": {
+        "version": 1,
+        "shape": "none",
+        "tagKeys": []
+      },
+      "EmailUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "Registered": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      }
+    },
+    "aggregate:Order": {
+      "Cancelled": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productIds": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "Placed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "productIds": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "Refunded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "reason": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "Shipped": {
+        "version": 1,
+        "shape": "none",
+        "tagKeys": []
+      }
+    }
+  }
+}

@@ -1,0 +1,1546 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "aggregate:Customer": {
+      "AddressLocated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "location": {
+              "object": {
+                "lat": "number",
+                "lng": "number"
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "AddressUnresolvable": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "reason": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "AddressUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "Deactivated": {
+        "version": 1,
+        "shape": "none",
+        "tagKeys": []
+      },
+      "EmailUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "EmailVerified": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "LocationSet": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "location": {
+              "object": {
+                "lat": "number",
+                "lng": "number"
+              }
+            },
+            "resolvedFrom": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      },
+      "Reactivated": {
+        "version": 1,
+        "shape": "none",
+        "tagKeys": []
+      },
+      "Registered": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": []
+      }
+    },
+    "slices": {
+      "CatalogProductImageChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string",
+            "productImage": {
+              "optional": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "CatalogProductPriceChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "price": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            },
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "CatalogProductRelisted": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string",
+            "price": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            },
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "CatalogProductSynced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string",
+            "price": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            },
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "CatalogProductWithdrawn": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "DeviceAnnounced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "device": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "devices": "int",
+            "recipientId": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "DeviceFailed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "device": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "devices": "int",
+            "recipientId": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "DeviceWithdrawn": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "device": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "devices": "int",
+            "recipientId": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "DigestTimeChosen": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "hour": "int",
+            "minute": "int",
+            "recipientId": "string",
+            "zone": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "EmailChallengeIssued": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "issuedAt": "string",
+            "proofHash": "string",
+            "purpose": "string"
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "EmailProofAccepted": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "EmailProofRefused": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "reason": "string"
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "NotificationCameDue": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "recipientId": "string",
+            "reference": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationDeferred": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "recipientId": "string",
+            "reference": "string",
+            "sourceKey": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationDelivered": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "deliveryRef": "string",
+            "providerRef": "string",
+            "recipientId": "string",
+            "reference": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationDropped": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "recipientId": "string",
+            "reference": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationFailed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "deliveryRef": "string",
+            "reason": "string",
+            "recipientId": "string",
+            "reference": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationHeld": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "body": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "holdSeconds": "int",
+            "origin": {
+              "anyOf": [
+                {
+                  "const": "Default"
+                },
+                {
+                  "object": {
+                    "TAG": {
+                      "const": "Configured"
+                    },
+                    "ruleId": "string",
+                    "ruleVersion": "string"
+                  }
+                }
+              ]
+            },
+            "recipientId": "string",
+            "reference": "string",
+            "subject": "string",
+            "subjectRef": "string",
+            "subjectType": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationJoined": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "joinedTo": "string",
+            "origin": {
+              "anyOf": [
+                {
+                  "const": "Default"
+                },
+                {
+                  "object": {
+                    "TAG": {
+                      "const": "Configured"
+                    },
+                    "ruleId": "string",
+                    "ruleVersion": "string"
+                  }
+                }
+              ]
+            },
+            "recipientId": "string",
+            "reference": "string",
+            "subjectRef": "string",
+            "subjectType": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationRead": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "recipientId": "string",
+            "reference": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationRequested": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "body": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "channel": {
+              "anyOf": [
+                {
+                  "const": "Email"
+                },
+                {
+                  "const": "Sms"
+                },
+                {
+                  "const": "Push"
+                },
+                {
+                  "const": "Inbox"
+                }
+              ]
+            },
+            "deliveryRef": "string",
+            "origin": {
+              "anyOf": [
+                {
+                  "const": "Default"
+                },
+                {
+                  "object": {
+                    "TAG": {
+                      "const": "Configured"
+                    },
+                    "ruleId": "string",
+                    "ruleVersion": "string"
+                  }
+                }
+              ]
+            },
+            "recipientId": "string",
+            "reference": "string",
+            "subject": "string",
+            "subjectRef": "string",
+            "subjectType": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationSourceClaimed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "by": "string",
+            "sourceId": "string"
+          }
+        },
+        "tagKeys": [
+          "sourceId"
+        ],
+        "partition": "sourceId"
+      },
+      "NotificationSourceReleased": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "sourceId": "string"
+          }
+        },
+        "tagKeys": [
+          "sourceId"
+        ],
+        "partition": "sourceId"
+      },
+      "NotificationSubscribed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "channel": {
+              "anyOf": [
+                {
+                  "const": "Email"
+                },
+                {
+                  "const": "Sms"
+                },
+                {
+                  "const": "Push"
+                },
+                {
+                  "const": "Inbox"
+                }
+              ]
+            },
+            "recipientId": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationSuppressed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "const": "Default"
+                },
+                {
+                  "object": {
+                    "TAG": {
+                      "const": "Configured"
+                    },
+                    "ruleId": "string",
+                    "ruleVersion": "string"
+                  }
+                }
+              ]
+            },
+            "recipientId": "string",
+            "reference": "string",
+            "subjectRef": "string",
+            "subjectType": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationUndeliverable": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "const": "Default"
+                },
+                {
+                  "object": {
+                    "TAG": {
+                      "const": "Configured"
+                    },
+                    "ruleId": "string",
+                    "ruleVersion": "string"
+                  }
+                }
+              ]
+            },
+            "recipientId": "string",
+            "reference": "string",
+            "subjectRef": "string",
+            "subjectType": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "NotificationUnsubscribed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "category": {
+              "anyOf": [
+                {
+                  "const": "OrderConfirmation"
+                },
+                {
+                  "const": "ShippingUpdate"
+                },
+                {
+                  "const": "Marketing"
+                }
+              ]
+            },
+            "channel": {
+              "anyOf": [
+                {
+                  "const": "Email"
+                },
+                {
+                  "const": "Sms"
+                },
+                {
+                  "const": "Push"
+                },
+                {
+                  "const": "Inbox"
+                }
+              ]
+            },
+            "recipientId": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "OrderCancelled": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string",
+            "productIds": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "orderId",
+          "productId"
+        ],
+        "partition": "orderId"
+      },
+      "OrderPlaced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "deliveryWindow": {
+              "optional": {
+                "object": {
+                  "end": "string",
+                  "start": "string"
+                }
+              }
+            },
+            "firstProductImage": {
+              "optional": "string"
+            },
+            "firstProductName": {
+              "optional": "string"
+            },
+            "lines": {
+              "array": {
+                "object": {
+                  "lineTotal": {
+                    "object": {
+                      "amount": "number",
+                      "currency": {
+                        "anyOf": [
+                          {
+                            "const": "AUD"
+                          },
+                          {
+                            "const": "CAD"
+                          },
+                          {
+                            "const": "CHF"
+                          },
+                          {
+                            "const": "CNY"
+                          },
+                          {
+                            "const": "EUR"
+                          },
+                          {
+                            "const": "GBP"
+                          },
+                          {
+                            "const": "JPY"
+                          },
+                          {
+                            "const": "NOK"
+                          },
+                          {
+                            "const": "SEK"
+                          },
+                          {
+                            "const": "USD"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "name": "string",
+                  "productId": "string",
+                  "quantity": "int",
+                  "unitPrice": {
+                    "object": {
+                      "amount": "number",
+                      "currency": {
+                        "anyOf": [
+                          {
+                            "const": "AUD"
+                          },
+                          {
+                            "const": "CAD"
+                          },
+                          {
+                            "const": "CHF"
+                          },
+                          {
+                            "const": "CNY"
+                          },
+                          {
+                            "const": "EUR"
+                          },
+                          {
+                            "const": "GBP"
+                          },
+                          {
+                            "const": "JPY"
+                          },
+                          {
+                            "const": "NOK"
+                          },
+                          {
+                            "const": "SEK"
+                          },
+                          {
+                            "const": "USD"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "orderId": "string",
+            "placedFrom": {
+              "pii": {
+                "optional": {
+                  "pii": {
+                    "anyOf": [
+                      {
+                        "object": {
+                          "$pii": {
+                            "const": "erased:v1"
+                          }
+                        }
+                      },
+                      {
+                        "object": {
+                          "$pii": {
+                            "const": "forgotten:v1"
+                          }
+                        }
+                      },
+                      "string"
+                    ]
+                  }
+                }
+              }
+            },
+            "placedIn": {
+              "optional": "string"
+            },
+            "placedWith": {
+              "pii": {
+                "optional": {
+                  "pii": {
+                    "anyOf": [
+                      {
+                        "object": {
+                          "$pii": {
+                            "const": "erased:v1"
+                          }
+                        }
+                      },
+                      {
+                        "object": {
+                          "$pii": {
+                            "const": "forgotten:v1"
+                          }
+                        }
+                      },
+                      "string"
+                    ]
+                  }
+                }
+              }
+            },
+            "productIds": {
+              "array": "string"
+            },
+            "reference": {
+              "optional": "string"
+            },
+            "shippingFee": {
+              "optional": {
+                "object": {
+                  "amount": "number",
+                  "currency": {
+                    "anyOf": [
+                      {
+                        "const": "AUD"
+                      },
+                      {
+                        "const": "CAD"
+                      },
+                      {
+                        "const": "CHF"
+                      },
+                      {
+                        "const": "CNY"
+                      },
+                      {
+                        "const": "EUR"
+                      },
+                      {
+                        "const": "GBP"
+                      },
+                      {
+                        "const": "JPY"
+                      },
+                      {
+                        "const": "NOK"
+                      },
+                      {
+                        "const": "SEK"
+                      },
+                      {
+                        "const": "USD"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "shippingMethod": {
+              "anyOf": [
+                {
+                  "const": "Standard"
+                },
+                {
+                  "const": "Express"
+                },
+                {
+                  "const": "Pickup"
+                }
+              ]
+            },
+            "total": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tagKeys": [
+          "customerId",
+          "orderId",
+          "productId"
+        ],
+        "partition": "orderId"
+      },
+      "OrderReopened": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string"
+          }
+        },
+        "tagKeys": [
+          "orderId"
+        ],
+        "partition": "orderId"
+      },
+      "OrderShipped": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "orderId": "string"
+          }
+        },
+        "tagKeys": [
+          "customerId",
+          "orderId"
+        ],
+        "partition": "orderId"
+      },
+      "RecipientAnnounced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "recipientId": "string"
+          }
+        },
+        "tagKeys": [
+          "recipientId"
+        ],
+        "partition": "recipientId"
+      },
+      "ShippingFeeSet": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "fee": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            },
+            "shippingMethodId": "string"
+          }
+        },
+        "tagKeys": [
+          "shippingMethodId"
+        ],
+        "partition": "shippingMethodId"
+      }
+    }
+  }
+}

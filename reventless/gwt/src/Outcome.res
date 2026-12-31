@@ -72,6 +72,10 @@ type mismatch =
   // with no inferable key, or a `@partitionTag` inference contradicts. Deploy and
   // boot refuse such a boundary, so its flow test fails with the same reasons.
   | PartitionUnresolved({boundary: string, reasons: array<string>, step?: step})
+  // What a plugin stores or reads of its events does not fit: a reader that needs what no
+  // producer writes, or a stored shape the code no longer reads. Start and the shape check
+  // refuse it, so the plugin's test fails with the same findings.
+  | EventShapesDisagree({boundary: string, findings: array<string>, step?: step})
   | Throw({error: string, stack: string, step?: step})
 
 type outcome = result<unit, mismatch>
@@ -93,6 +97,7 @@ let stepOf = (m: mismatch): option<step> =>
   | PublishedActionsMismatch({?step})
   | ScopeDegraded({?step})
   | PartitionUnresolved({?step})
+  | EventShapesDisagree({?step})
   | Throw({?step}) => step
   }
 
@@ -110,6 +115,7 @@ let atStep = (m: mismatch, step: step): mismatch =>
   | PublishedActionsMismatch(r) => PublishedActionsMismatch({...r, step})
   | ScopeDegraded(r) => ScopeDegraded({...r, step})
   | PartitionUnresolved(r) => PartitionUnresolved({...r, step})
+  | EventShapesDisagree(r) => EventShapesDisagree({...r, step})
   | Throw(r) => Throw({...r, step})
   }
 
@@ -135,6 +141,7 @@ type mismatchKind =
   | @as("PublishedActionsMismatch") PublishedActionsMismatchKind
   | @as("ScopeDegraded") ScopeDegradedKind
   | @as("PartitionUnresolved") PartitionUnresolvedKind
+  | @as("EventShapesDisagree") EventShapesDisagreeKind
   | @as("Throw") ThrowKind
 
 let kindOf = (m: mismatch): mismatchKind =>
@@ -150,6 +157,7 @@ let kindOf = (m: mismatch): mismatchKind =>
   | PublishedActionsMismatch(_) => PublishedActionsMismatchKind
   | ScopeDegraded(_) => ScopeDegradedKind
   | PartitionUnresolved(_) => PartitionUnresolvedKind
+  | EventShapesDisagree(_) => EventShapesDisagreeKind
   | Throw(_) => ThrowKind
   }
 
@@ -209,5 +217,7 @@ let format = (m: mismatch) =>
       )}\n  cause:    ${ambiguities->Array.join(" | ")}`
   | PartitionUnresolved({boundary, reasons}) =>
     `PartitionUnresolved:\n  boundary: ${boundary}\n  cause:    ${reasons->Array.join(" | ")}`
+  | EventShapesDisagree({boundary, findings}) =>
+    `EventShapesDisagree:\n  boundary: ${boundary}\n  findings: ${findings->Array.join(" | ")}`
   | Throw({error, stack}) => `Throw: ${error}\n${stack}`
   }

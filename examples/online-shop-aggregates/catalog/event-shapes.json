@@ -1,0 +1,100 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "aggregate:Category": {
+      "Added": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "Archived": {
+        "version": 1,
+        "shape": "none",
+        "tagKeys": []
+      },
+      "Renamed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string"
+          }
+        },
+        "tagKeys": []
+      }
+    },
+    "aggregate:Product": {
+      "Added": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "description": "string",
+            "imageUrl": "string",
+            "name": "string",
+            "price": "number"
+          }
+        },
+        "tagKeys": []
+      },
+      "DescriptionUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "description": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "ImageUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "imageUrl": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "NameUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "PriceUpdated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "price": "number"
+          }
+        },
+        "tagKeys": []
+      }
+    },
+    "aggregate:ProductDemand": {
+      "Recorded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string"
+          }
+        },
+        "tagKeys": []
+      },
+      "Revoked": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string"
+          }
+        },
+        "tagKeys": []
+      }
+    }
+  }
+}

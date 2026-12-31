@@ -96,7 +96,8 @@ function compose(srcDir, variant) {
     config: newrecord,
     source: source,
     flowSteps: Codegen$Reventless.renderFlowSteps(resolved, discovered),
-    boundaryTest: Codegen$Reventless.renderBoundaryTest(newrecord, resolved)
+    boundaryTest: Codegen$Reventless.renderBoundaryTest(newrecord, resolved),
+    eventShapesTest: Codegen$Reventless.renderEventShapesTest(newrecord, resolved)
   };
 }
 
@@ -141,7 +142,8 @@ function main() {
         console.log("Generated: " + path);
       };
       writeTest(match.flowSteps, "Flow.res");
-      return writeTest(match.boundaryTest, "DcbBoundary_GWT.res");
+      writeTest(match.boundaryTest, "DcbBoundary_GWT.res");
+      return writeTest(match.eventShapesTest, "EventShapes_GWT.res");
     }
     let mainSource = Codegen$Reventless.renderMain(match.config);
     let mainPath = Nodepath.join(outputDir, "Main.res");

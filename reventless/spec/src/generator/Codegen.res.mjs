@@ -518,15 +518,32 @@ function renderFlowSteps(resolved, discovered) {
 function renderBoundaryTest(config, resolved) {
   if (resolved.stateChangeSlices.length === 0) {
     return;
-  } else {
-    return [
-      "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
-      "",
-      `// The ` + config.name + ` boundary derives its DCB scope over all its slices.`,
-      `ReventlessGwt.Boundary_GWT.test(~system="` + config.name + `", Plugin.dcbSliceSchemas)`,
-      ""
-    ].join("\n");
   }
+  let aggregates = resolved.aggregates.length !== 0 ? ", ~aggregates=Plugin.aggregateEventSchemas" : "";
+  return [
+    "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
+    "",
+    `// The ` + config.name + ` boundary derives its DCB scope over all its slices.`,
+    `ReventlessGwt.Boundary_GWT.test(~system="` + config.name + `"` + aggregates + `, Plugin.dcbSliceSchemas)`,
+    ""
+  ].join("\n");
+}
+
+function renderEventShapesTest(config, resolved) {
+  if (resolved.stateChangeSlices.length === 0 && resolved.aggregates.length === 0) {
+    return;
+  }
+  let args = [
+    `~system="` + config.name + `"`,
+    "~testUrl=ReventlessGwt.EventShapes_GWT.here"
+  ].concat(resolved.stateChangeSlices.length !== 0 ? ["~slices=Plugin.dcbSliceSchemas"] : []).concat(resolved.aggregates.length !== 0 ? ["~aggregates=Plugin.aggregateEventSchemas"] : []);
+  return [
+    "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
+    "",
+    `// The ` + config.name + ` events are stored as event-shapes.json records them.`,
+    `ReventlessGwt.EventShapes_GWT.test(` + args.join(", ") + `)`,
+    ""
+  ].join("\n");
 }
 
 function renderComposition(config, resolved, componentChapters, hasLifecycleModel, identities, hasAdmission, admissionDoors, aliases) {
@@ -545,6 +562,15 @@ function renderComposition(config, resolved, componentChapters, hasLifecycleMode
     lines.push("let dcbSliceSchemas: array<Reventless.DcbTag.sliceSchemas> = [");
     resolved.stateChangeSlices.forEach(stem => {
       lines.push("  {" + (`name: ` + stem + `.name, `) + (`commandSchema: ` + stem + `.commandSchema->S.castToUnknown, `) + (`consumedEventSchema: ` + stem + `.consumedEventSchema->S.castToUnknown, `) + (`eventSchema: ` + stem + `.eventSchema->S.castToUnknown, `) + (`moduleUrl: ` + stem + `.moduleUrl`) + "},");
+    });
+    lines.push("]");
+  }
+  if (resolved.aggregates.length !== 0) {
+    lines.push("");
+    lines.push("let aggregateEventSchemas: array<(string, S.t<unknown>)> = [");
+    resolved.aggregates.forEach(param => {
+      let spec = param.spec;
+      lines.push(`  (` + spec + `.name, ` + spec + `.eventSchema->S.castToUnknown),`);
     });
     lines.push("]");
   }
@@ -715,6 +741,7 @@ export {
   renderAwsWrapper,
   renderFlowSteps,
   renderBoundaryTest,
+  renderEventShapesTest,
   renderComposition,
   render,
 }

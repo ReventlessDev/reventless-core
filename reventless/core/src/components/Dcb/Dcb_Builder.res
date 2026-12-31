@@ -296,10 +296,7 @@ module Make = (
         ~produced=produced->Array.concat(aggregateProducedEvents),
         ~consumed,
       ) {
-      | Error(errors) =>
-        errors->Array.forEach(err =>
-          log.error(~comp="Dcb_Builder", `DCB validation error (${err.sliceName}): ${err.message}`)
-        )
+      | Error(errors) => refuse(~component=name, errors)
       | Ok() => ()
       }
 

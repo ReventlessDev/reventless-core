@@ -9,7 +9,8 @@ import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as DcbValidation$Reventless from "@reventlessdev/reventless-spec/src/components/DcbValidation.res.mjs";
 import * as DcbScopeInference$Reventless from "@reventlessdev/reventless-spec/src/components/DcbScopeInference.res.mjs";
 
-function resolves(name, slices) {
+function resolves(name, aggregatesOpt, slices) {
+  let aggregates = aggregatesOpt !== undefined ? aggregatesOpt : [];
   let scope = DcbTag$Reventless.deriveEffectiveScope(slices);
   let shapes = slices.map(DcbTag$Reventless.sliceShape);
   let hints = DcbValidation$Reventless.validatePartitionHintsVsInference(shapes);
@@ -27,11 +28,26 @@ function resolves(name, slices) {
       throw err;
     }
   }
+  let errors = DcbValidation$Reventless.validateProducedAndConsumed(slices.map(s => [
+    s.name,
+    s.eventSchema
+  ]).concat(aggregates), slices.map(s => [
+    s.name,
+    s.consumedEventSchema
+  ]));
+  let shapeFindings;
+  shapeFindings = errors.TAG === "Ok" ? [] : errors._0.map(e => e.sliceName + `: ` + e.message);
   if (partitionReasons.length !== 0) {
     return Outcome$ReventlessGwt.fail({
       TAG: "PartitionUnresolved",
       boundary: name,
       reasons: partitionReasons
+    });
+  } else if (shapeFindings.length !== 0) {
+    return Outcome$ReventlessGwt.fail({
+      TAG: "EventShapesDisagree",
+      boundary: name,
+      findings: shapeFindings
     });
   } else if (scope.droppedCrossPartitionTagKeys.length !== 0) {
     return Outcome$ReventlessGwt.fail({
@@ -45,8 +61,9 @@ function resolves(name, slices) {
   }
 }
 
-function test(system, slices) {
-  JestBind$ReventlessGwt.test(system, `the ` + system + ` boundary derives its DCB scope`, () => resolves(system, slices));
+function test(system, aggregatesOpt, slices) {
+  let aggregates = aggregatesOpt !== undefined ? aggregatesOpt : [];
+  JestBind$ReventlessGwt.test(system, `the ` + system + ` boundary derives its DCB scope`, () => resolves(system, aggregates, slices));
 }
 
 export {

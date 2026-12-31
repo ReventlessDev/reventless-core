@@ -23,6 +23,7 @@ module Code = {
     | @as("store-in-use") StoreInUse
     | @as("roles-unhonoured") RolesUnhonoured
     | @as("whole-read-unwritten") WholeReadUnwritten
+    | @as("event-shape-mismatch") EventShapeMismatch
     | @as("unknown") Unknown
 
   let toString = (code: t): string => (code :> string)
@@ -59,6 +60,10 @@ type refusal =
   /** A slice reads a kind whole (`@readWhole`) that no slice of its boundary writes, so no
       event of it carries the kind tag. */
   | WholeReadUnwritten({slice: string, eventType: string})
+  /** What a slice reads of an event does not fit what is produced of it: no producer, a
+      field the producer lacks or types otherwise, one it makes optional and the reader
+      requires, or two producers that disagree. */
+  | EventShapeMismatch({slice: string, detail: string})
 
 /** One refused start: the findings of one check, and the component it refused. */
 type t = {
@@ -75,6 +80,7 @@ let code = (r: refusal): Code.t =>
   | StoreInUse(_) => StoreInUse
   | RoleUnhonoured(_) => RolesUnhonoured
   | WholeReadUnwritten(_) => WholeReadUnwritten
+  | EventShapeMismatch(_) => EventShapeMismatch
   }
 
 /** The slice a finding is about, for the findings that are about one. */
@@ -84,7 +90,8 @@ let slice = (r: refusal): option<string> =>
   | PartitionUnreachable({slice})
   | ScopeContradiction({slice})
   | NoPartitionKey({slice})
-  | WholeReadUnwritten({slice}) =>
+  | WholeReadUnwritten({slice})
+  | EventShapeMismatch({slice}) =>
     Some(slice)
   | StoreInUse(_) | RoleUnhonoured(_) => None
   }
@@ -120,6 +127,7 @@ let describe = (r: refusal): string =>
   | StoreInUse({path, app, port, pid}) =>
     `refusing to reset ${path}: it is the store of ${app} running at :${port->Int.toString} (pid ${pid->Int.toString}). ` ++ `Stop that platform first, or start this one without ?reset.`
   | RoleUnhonoured({plugin, role, why}) => `${plugin}: ${role} ${why}`
+  | EventShapeMismatch({detail}) => detail
   | WholeReadUnwritten({eventType}) =>
     `${eventType} is read whole, but no slice of the boundary writes it. Only a slice's append tags an event by its kind, so the read would find none: read it by its tags, or write it from a slice of this boundary.`
   }
@@ -140,6 +148,7 @@ let message = (t: t): string => {
   | Some(ScopeContradiction(_)) => `DCB scope contradiction (${component}): ${bySlice()}`
   | Some(NoPartitionKey(_)) => `DCB partition key cannot be inferred — ${bySlice()}`
   | Some(WholeReadUnwritten(_)) => `DCB whole read refused (${component}): ${bySlice()}`
+  | Some(EventShapeMismatch(_)) => `DCB event shapes disagree (${component}): ${bySlice()}`
   | Some(StoreInUse(_)) => t.refusals->Array.map(describe)->Array.join(" ")
   | Some(RoleUnhonoured(_)) =>
     `Admission this platform cannot honor — the people it is for could not get in:\n` ++
@@ -192,6 +201,10 @@ let refusalToJson = (r: refusal): JSON.t => {
   | WholeReadUnwritten({slice, eventType}) => [
       ("slice", JSON.Encode.string(slice)),
       ("eventType", JSON.Encode.string(eventType)),
+    ]
+  | EventShapeMismatch({slice, detail}) => [
+      ("slice", JSON.Encode.string(slice)),
+      ("detail", JSON.Encode.string(detail)),
     ]
   }
   [

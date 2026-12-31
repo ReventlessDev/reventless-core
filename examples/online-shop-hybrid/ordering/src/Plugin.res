@@ -61,6 +61,10 @@ let dcbSliceSchemas: array<Reventless.DcbTag.sliceSchemas> = [
   },
 ]
 
+let aggregateEventSchemas: array<(string, S.t<unknown>)> = [
+  (Customer.name, Customer.eventSchema->S.castToUnknown),
+]
+
 module Make = (Platform: ReventlessInfra.Platform.T) => {
   // StateChangeSlices
   module CancelOrderSlice = Platform.StateChangeSlice.Make(CancelOrder, CancelOrder_Decision)

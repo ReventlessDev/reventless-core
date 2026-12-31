@@ -145,6 +145,8 @@ A second committed artifact sits beside it: `src/LifecycleModel.res`, what the p
 - Refresh it in the commit that moves it, like the GraphQL goldens: `pnpm run check:lifecycle` fails on drift, and CI runs it.
 - After a first harvest, re-run `generate-plugin` (`pnpm run generate` in the plugin) so `src/Plugin.res` picks up `~lifecycleModel=LifecycleModel.model`. The root `build` is a chain of `rescript build` invocations and does **not** fire per-package `prebuild`.
 
+A third, `event-shapes.json` beside the plugin's `package.json`, records what each log stores: every event type's stored shape (pinned names, not names in the code), version, tag keys and partition, read off the compiled schemas (`EventShapes`). `pnpm run check:event-shapes` fails when it is stale and when a change would leave events a kept deployment holds unreadable, comparing with the file on the branch that feeds each kept deployment (`environments.yaml`; production only once its branch holds a file); `check:event-shapes:update` rewrites it. `generate-plugin` writes `tests/EventShapes_GWT.res` for every plugin that stores events, which fails on a stale file, and exports `aggregateEventSchemas` beside `dcbSliceSchemas`. Refresh it in the commit that moves it.
+
 The generator also passes `~identities=[CategoryId.key, …]`: each `<Name>Id.res` in the plugin's own `src/` that calls `Id.Make(`. A field typed by one of these identities that no view lists is logged as information at start, not as a warning; an identity from a spec package keeps the warning, since its field needs an `@ref`.
 
 Plugin modules are referenced from the platform as `<Namespace>.Plugin.Make(Platform)` (e.g. `CatalogPlugin.Plugin.Make(Platform)`).

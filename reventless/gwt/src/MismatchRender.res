@@ -80,6 +80,10 @@ let normalize = (m: Outcome.mismatch): normalized => {
       Expected(`${boundary}: every slice's partition key derived`),
       Actual(reasons->Array.join(" | ")),
     ]
+  | EventShapesDisagree({boundary, findings}) => [
+      Expected(`${boundary}: every event read as it is stored and produced`),
+      Actual(findings->Array.join(" | ")),
+    ]
   | Throw({error, stack}) => [Error(error), Stack(stack)]
   }
   {kind: Outcome.kindOf(m), fields}

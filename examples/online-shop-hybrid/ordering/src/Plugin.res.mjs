@@ -119,6 +119,11 @@ let dcbSliceSchemas = [
   }
 ];
 
+let aggregateEventSchemas = [[
+    Customer$OrderingPlugin.name,
+    Customer$OrderingPlugin.eventSchema
+  ]];
+
 function Make(Platform) {
   let CancelOrderSlice = Platform.StateChangeSlice.Make({
     name: CancelOrder$OrderingPlugin.name,
@@ -819,6 +824,7 @@ function Make(Platform) {
 
 export {
   dcbSliceSchemas,
+  aggregateEventSchemas,
   Make,
 }
 /* Id-Reventless Not a pure module */

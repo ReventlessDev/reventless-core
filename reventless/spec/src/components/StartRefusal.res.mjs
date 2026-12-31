@@ -28,6 +28,8 @@ function code(r) {
       return "roles-unhonoured";
     case "WholeReadUnwritten" :
       return "whole-read-unwritten";
+    case "EventShapeMismatch" :
+      return "event-shape-mismatch";
   }
 }
 
@@ -72,6 +74,8 @@ function describe(r) {
       return r.plugin + `: ` + r.role + ` ` + r.why;
     case "WholeReadUnwritten" :
       return r.eventType + ` is read whole, but no slice of the boundary writes it. Only a slice's append tags an event by its kind, so the read would find none: read it by its tags, or write it from a slice of this boundary.`;
+    case "EventShapeMismatch" :
+      return r.detail;
   }
 }
 
@@ -96,6 +100,8 @@ function message(t) {
       return `Admission this platform cannot honor — the people it is for could not get in:\n` + t.refusals.map(r => `  ` + describe(r)).join("\n");
     case "WholeReadUnwritten" :
       return `DCB whole read refused (` + component + `): ` + bySlice();
+    case "EventShapeMismatch" :
+      return `DCB event shapes disagree (` + component + `): ` + bySlice();
   }
   return `DCB partition contradiction (` + component + `): ` + bySlice();
 }
@@ -226,6 +232,18 @@ function refusalToJson(r) {
         [
           "eventType",
           r.eventType
+        ]
+      ];
+      break;
+    case "EventShapeMismatch" :
+      fields = [
+        [
+          "slice",
+          r.slice
+        ],
+        [
+          "detail",
+          r.detail
         ]
       ];
       break;

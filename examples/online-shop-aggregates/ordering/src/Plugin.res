@@ -2,6 +2,12 @@
 
 @val external uiBundleUrl: option<string> = "process.env.ORDERING_UI_BUNDLE_URL"
 
+let aggregateEventSchemas: array<(string, S.t<unknown>)> = [
+  (CatalogProduct.name, CatalogProduct.eventSchema->S.castToUnknown),
+  (Customer.name, Customer.eventSchema->S.castToUnknown),
+  (Order.name, Order.eventSchema->S.castToUnknown),
+]
+
 module Make = (Platform: ReventlessInfra.Platform.T) => {
   // Aggregates
   module CatalogProductAggregate = Platform.Aggregate.Make(

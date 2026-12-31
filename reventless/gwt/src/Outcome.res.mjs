@@ -77,6 +77,8 @@ function kindOf(m) {
       return "ScopeDegraded";
     case "PartitionUnresolved" :
       return "PartitionUnresolved";
+    case "EventShapesDisagree" :
+      return "EventShapesDisagree";
     case "Throw" :
       return "Throw";
   }
@@ -125,6 +127,8 @@ function format(m) {
       return `ScopeDegraded:\n  boundary: ` + m.boundary + `\n  dropped:  ` + m.dropped.join(", ") + `\n  cause:    ` + m.ambiguities.join(" | ");
     case "PartitionUnresolved" :
       return `PartitionUnresolved:\n  boundary: ` + m.boundary + `\n  cause:    ` + m.reasons.join(" | ");
+    case "EventShapesDisagree" :
+      return `EventShapesDisagree:\n  boundary: ` + m.boundary + `\n  findings: ` + m.findings.join(" | ");
     case "Throw" :
       return `Throw: ` + m.error + `\n` + m.stack;
   }

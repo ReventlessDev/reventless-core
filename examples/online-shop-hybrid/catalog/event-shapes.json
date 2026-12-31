@@ -1,0 +1,414 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "slices": {
+      "CategoryAdded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "name": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryArchived": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryEffectiveImageChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "categoryImage": {
+              "optional": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryImageAltTextSet": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "altText": "string",
+            "categoryId": "string",
+            "categoryImage": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryImageAttached": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "altText": {
+              "optional": "string"
+            },
+            "categoryId": "string",
+            "categoryImage": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryImageRemoved": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "categoryImage": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryRenamed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "name": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "CategoryUnarchived": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId"
+        ],
+        "partition": "categoryId"
+      },
+      "ProductAdded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "description": "string",
+            "name": "string",
+            "price": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            },
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId",
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductArchived": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDemandRecorded": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "orderId",
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDemandRevoked": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "orderId",
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDescriptionChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "description": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductDiscontinued": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductEffectiveImageChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string",
+            "productImage": {
+              "optional": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductImageAltTextSet": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "altText": "string",
+            "productId": "string",
+            "productImage": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductImageAttached": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "altText": {
+              "optional": "string"
+            },
+            "productId": "string",
+            "productImage": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductImageRemoved": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string",
+            "productImage": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductNameChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductPriceChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "price": {
+              "object": {
+                "amount": "number",
+                "currency": {
+                  "anyOf": [
+                    {
+                      "const": "AUD"
+                    },
+                    {
+                      "const": "CAD"
+                    },
+                    {
+                      "const": "CHF"
+                    },
+                    {
+                      "const": "CNY"
+                    },
+                    {
+                      "const": "EUR"
+                    },
+                    {
+                      "const": "GBP"
+                    },
+                    {
+                      "const": "JPY"
+                    },
+                    {
+                      "const": "NOK"
+                    },
+                    {
+                      "const": "SEK"
+                    },
+                    {
+                      "const": "USD"
+                    }
+                  ]
+                }
+              }
+            },
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductPrimaryImageSet": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string",
+            "productImage": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "ProductUnarchived": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "SaleAnnounced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "categoryId": "string",
+            "ends": "string",
+            "percentOff": "number",
+            "saleId": "string",
+            "starts": "string"
+          }
+        },
+        "tagKeys": [
+          "categoryId",
+          "saleId"
+        ],
+        "partition": "saleId"
+      },
+      "SalePriceApplied": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "percentOff": "number",
+            "productId": "string",
+            "saleId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId",
+          "saleId"
+        ],
+        "partition": "productId"
+      }
+    }
+  }
+}

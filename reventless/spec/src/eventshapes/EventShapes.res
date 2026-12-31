@@ -1,0 +1,383 @@
+/***
+The stored shape of each event type of a plugin's logs, as its `event-shapes.json`
+records it, and whether events stored under one shape are read by code of another.
+
+A shape is what is stored: the field names after any pin (`@as`), their types and
+whether they may be absent, read off the sury schema. Beside it: the event type's
+version, its tag keys and its partition key, which the JSON alone does not show, and
+the shapes of its old versions. Comparing two records says what a change does to
+events a deployment holds; it never looks at a value.
+*/
+
+// ── Shapes ──────────────────────────────────────────────────────────────────
+
+let str = JSON.Encode.string
+let obj = (entries: array<(string, JSON.t)>) => entries->Dict.fromArray->JSON.Encode.object
+
+external numberFormatName: S.numberFormat => string = "%identity"
+
+/** A schema as stored, in a canonical form: sorted fields, no titles or
+    descriptions, no rule a value type adds. */
+let rec describe = (schema: S.t<unknown>): JSON.t =>
+  switch Pii.fieldMarker(schema) {
+  | Some(_) => obj([("pii", describePlain(schema))])
+  | None => describePlain(schema)
+  }
+and describePlain = (schema: S.t<unknown>): JSON.t =>
+  switch schema {
+  | String({const}) => obj([("const", str(const))])
+  | String(_) => str("string")
+  | Number({const}) => obj([("const", JSON.Encode.float(const))])
+  | Number({format}) => str(format->numberFormatName == "int32" ? "int" : "number")
+  | Number(_) => str("number")
+  | Boolean({const}) => obj([("const", JSON.Encode.bool(const))])
+  | Boolean(_) => str("boolean")
+  | BigInt(_) => str("bigint")
+  | Null(_) => str("null")
+  | Undefined(_) => str("undefined")
+  | NaN(_) => str("nan")
+  | Unknown(_) => str("unknown")
+  | Never(_) => str("never")
+  | Symbol(_) | Function(_) | Instance(_) => str("other")
+  | Ref({ref}) => obj([("ref", str(ref))])
+  | Array({additionalItems: Schema(item)}) => obj([("array", describe(item))])
+  | Array({items}) => obj([("tuple", items->Array.map(describe)->JSON.Encode.array)])
+  | Object({properties, additionalItems: Schema(value)})
+    if properties->Dict.keysToArray->Array.length == 0 =>
+    obj([("dict", describe(value))])
+  | Object({properties}) => obj([("object", fields(properties))])
+  | AnyOf({anyOf}) =>
+    let isUndefined = (m: S.t<unknown>) =>
+      switch m {
+      | Undefined(_) => true
+      | _ => false
+      }
+    let isNull = (m: S.t<unknown>) =>
+      switch m {
+      | Null(_) => true
+      | _ => false
+      }
+    let rest = anyOf->Array.filter(m => !isUndefined(m) && !isNull(m))
+    let inner = switch rest {
+    | [single] => describe(single)
+    | many => obj([("anyOf", many->Array.map(describe)->JSON.Encode.array)])
+    }
+    let inner = anyOf->Array.some(isNull) ? obj([("nullable", inner)]) : inner
+    anyOf->Array.some(isUndefined) ? obj([("optional", inner)]) : inner
+  }
+and fields = (properties: dict<S.t<unknown>>): JSON.t =>
+  properties
+  ->Dict.toArray
+  ->Array.toSorted(((a, _), (b, _)) => String.compare(a, b))
+  ->Array.map(((name, field)) => (name, describe(field)))
+  ->obj
+
+/** Each case of an event type, by its stored name, with the shape of its details
+    (`"none"` for a case without details). The compiler refuses two cases, or two
+    fields, under one stored name. */
+let cases = (eventSchema: S.t<unknown>): array<(string, JSON.t)> => {
+  let caseOf = (arm: S.t<unknown>) =>
+    switch arm {
+    | Object({properties}) =>
+      switch properties->Dict.get("TAG") {
+      | Some(String({const: name})) =>
+        let details = properties->Dict.toArray->Array.filter(((k, _)) => k != "TAG")
+        Some((name, obj([("object", details->Dict.fromArray->fields)])))
+      | _ => None
+      }
+    | String({const: name}) => Some((name, str("none")))
+    | _ => None
+    }
+  switch eventSchema {
+  | AnyOf({anyOf}) => anyOf->Array.filterMap(caseOf)
+  | arm => arm->caseOf->Option.mapOr([], c => [c])
+  }
+}
+
+// ── The record ──────────────────────────────────────────────────────────────
+
+/** One event type as a log stores it. */
+@schema
+type eventShape = {
+  version: int,
+  shape: JSON.t,
+  tagKeys: array<string>,
+  partition?: string,
+  /** The shapes of its old versions, by number. */
+  old?: dict<JSON.t>,
+  /** Raised when an upcast is corrected: what was read through it before is not trusted. */
+  corrected?: int,
+}
+
+/** A plugin's logs: the slices' shared log, and one per aggregate (`aggregate:<Name>`). */
+@schema
+type file = {
+  /** Built on a framework that reads versions, so a stamped event is not misread. */
+  readsVersions: bool,
+  logs: dict<dict<eventShape>>,
+}
+
+let slicesLog = "slices"
+let aggregateLog = (name: string) => `aggregate:${name}`
+
+let sortedDict = (entries: array<(string, 'a)>): dict<'a> =>
+  entries->Array.toSorted(((a, _), (b, _)) => String.compare(a, b))->Dict.fromArray
+
+let unique = (xs: array<string>): array<string> =>
+  xs->Array.reduce([], (acc, x) => acc->Array.includes(x) ? acc : acc->Array.concat([x]))
+
+/** What one event type's versions say: its current version and the shapes of the old
+    ones. A type without old versions is version 1. */
+type versions = {current: int, old: dict<JSON.t>}
+
+let shapeOf = (
+  ~versions: option<versions>,
+  ~tagKeys: array<string>,
+  ~partition: option<string>,
+  shape: JSON.t,
+): eventShape => {
+  version: versions->Option.mapOr(1, v => v.current),
+  shape,
+  tagKeys: tagKeys->unique->Array.toSorted(String.compare),
+  ?partition,
+  old: ?(versions->Option.flatMap(v => v.old->Dict.keysToArray == [] ? None : Some(v.old))),
+}
+
+/** The record for a plugin: its slices' log and its aggregates'. `versionsOf` answers
+    for a log and an event type. */
+let ofPlugin = (
+  ~slices: array<DcbTag.sliceSchemas>,
+  ~aggregates: array<(string, S.t<unknown>)>,
+  ~versionsOf: (~log: string, ~eventType: string) => option<versions>=(
+    ~log as _,
+    ~eventType as _,
+  ) => None,
+): file => {
+  let slicesLogShapes = switch slices {
+  | [] => []
+  | _ =>
+    // The tags stored events carry, as their schemas annotate them.
+    let tagKeys =
+      slices
+      ->Array.map(s => s.eventSchema->DcbTag.extractTagKeysByEventType)
+      ->DcbTag.mergeTagKeysByEventType
+    let partitions = DcbScopeInference.resolvePartitions(
+      slices->Array.map(DcbTag.sliceShape),
+    ).partitionBySlice
+    let byType: dict<(JSON.t, array<string>)> = Dict.make()
+    slices->Array.forEach(s =>
+      s.eventSchema
+      ->cases
+      ->Array.forEach(((eventType, shape)) => {
+        let writers = byType->Dict.get(eventType)->Option.mapOr([], ((_, w)) => w)
+        let partition = partitions->Dict.get(s.name)->Option.mapOr([], p => [p])
+        byType->Dict.set(eventType, (shape, writers->Array.concat(partition)->unique))
+      })
+    )
+    [
+      (
+        slicesLog,
+        byType
+        ->Dict.toArray
+        ->Array.map(((eventType, (shape, partitions))) => (
+          eventType,
+          shapeOf(
+            ~versions=versionsOf(~log=slicesLog, ~eventType),
+            ~tagKeys=tagKeys->Dict.get(eventType)->Option.getOr([]),
+            ~partition=switch partitions->Array.toSorted(String.compare) {
+            | [] => None
+            | keys => Some(keys->Array.join(","))
+            },
+            shape,
+          ),
+        ))
+        ->sortedDict,
+      ),
+    ]
+  }
+  let aggregateLogs = aggregates->Array.map(((name, eventSchema)) => {
+    let log = aggregateLog(name)
+    (
+      log,
+      eventSchema
+      ->cases
+      ->Array.map(((eventType, shape)) => (
+        eventType,
+        shapeOf(~versions=versionsOf(~log, ~eventType), ~tagKeys=[], ~partition=None, shape),
+      ))
+      ->sortedDict,
+    )
+  })
+  {readsVersions: true, logs: slicesLogShapes->Array.concat(aggregateLogs)->sortedDict}
+}
+
+/** The record as the file holds it: two-space JSON, keys in a stable order. */
+let print = (file: file): string => file->Util_Sury.toJsonString(fileSchema, ~space=2) ++ "\n"
+
+let parse = (text: string): result<file, string> =>
+  switch text->Util_Sury.fromJsonString(fileSchema) {
+  | file => Ok(file)
+  | exception exn => Error(exn->Util_Sury.exnMessage)
+  }
+
+// ── Findings ─────────────────────────────────────────────────────────────────
+
+let field = (json: JSON.t, key: string): option<JSON.t> =>
+  json->JSON.Decode.object->Option.flatMap(d => d->Dict.get(key))
+
+/** How the fields of a stored shape fit a newer one, as the reasons they do not:
+    a field removed, retyped, newly required or newly personal. A field may be added
+    if it is optional, and a required one may become optional. */
+let rec misfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> =>
+  if kept == current {
+    []
+  } else {
+    switch (
+      kept->field("object")->Option.flatMap(JSON.Decode.object),
+      current->field("object")->Option.flatMap(JSON.Decode.object),
+    ) {
+    | (Some(k), Some(c)) =>
+      let at = name => path == "" ? name : `${path}.${name}`
+      let removedOrChanged =
+        k
+        ->Dict.toArray
+        ->Array.flatMap(((name, kf)) =>
+          switch c->Dict.get(name) {
+          | None => [`${at(name)} removed`]
+          | Some(cf) => fieldMisfits(~path=at(name), kf, cf)
+          }
+        )
+      let added =
+        c
+        ->Dict.toArray
+        ->Array.filterMap(((name, cf)) =>
+          switch (k->Dict.get(name), cf->field("optional")) {
+          | (None, None) => Some(`${at(name)} added as required`)
+          | _ => None
+          }
+        )
+      removedOrChanged->Array.concat(added)
+    | _ => [`${path == "" ? "the details" : path} changed`]
+    }
+  }
+and fieldMisfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> =>
+  switch (kept->field("pii"), current->field("pii")) {
+  | (None, Some(_)) => [`${path} newly marked @pii`]
+  | (Some(k), Some(c)) => fieldMisfits(~path, k, c)
+  | (Some(_), None) => [`${path} no longer marked @pii`]
+  | (None, None) =>
+    switch (kept->field("optional"), current->field("optional")) {
+    | (Some(k), Some(c)) => fieldMisfits(~path, k, c)
+    | (None, Some(c)) => fieldMisfits(~path, kept, c)
+    | (Some(_), None) => [`${path} now required`]
+    | (None, None) =>
+      switch (kept->field("object"), current->field("object")) {
+      | (Some(_), Some(_)) => misfits(~path, kept, current)
+      | _ => kept == current ? [] : [`${path} changed type`]
+      }
+    }
+  }
+
+let describeShape = (shape: JSON.t): string =>
+  switch shape->field("object")->Option.flatMap(JSON.Decode.object) {
+  | Some(fields) => `{${fields->Dict.keysToArray->Array.join(", ")}}`
+  | None => shape->JSON.stringify
+  }
+
+/** Why code recorded as `current` cannot read the events a deployment recorded as
+    `kept` holds: one sentence per event type, naming it and its fields, never a value.
+    `where` names the deployment ("production holds"). */
+let unreadable = (~where: string, ~kept: file, ~current: file): array<string> =>
+  kept.logs
+  ->Dict.toArray
+  ->Array.flatMap(((log, keptTypes)) => {
+    let currentTypes = current.logs->Dict.get(log)->Option.getOr(Dict.make())
+    keptTypes
+    ->Dict.toArray
+    ->Array.flatMap(((eventType, k)) => {
+      let says = what =>
+        `${eventType} (${log}): ${where} version ${k.version->Int.toString} ${describeShape(
+            k.shape,
+          )}; ${what}`
+      switch currentTypes->Dict.get(eventType) {
+      | None if log == slicesLog => []
+      | None => [says("this code has no such event, and the aggregate replays every event")]
+      | Some(c) =>
+        let byVersion = if c.version == k.version {
+          switch misfits(~path="", k.shape, c.shape) {
+          | [] => []
+          | reasons => [
+              says(
+                `this code changed it at the same version (${reasons->Array.join(
+                    ", ",
+                  )}). Pin the stored names, or add an upcast from version ${k.version->Int.toString}`,
+              ),
+            ]
+          }
+        } else if c.version < k.version {
+          [says(`this code is older: it has version ${c.version->Int.toString}`)]
+        } else {
+          switch c.old->Option.flatMap(o => o->Dict.get(k.version->Int.toString)) {
+          | None => [says(`this code has no upcast from version ${k.version->Int.toString}`)]
+          | Some(oldShape) =>
+            switch misfits(~path="", k.shape, oldShape) {
+            | [] => []
+            | reasons => [
+                says(
+                  `its versions file describes version ${k.version->Int.toString} otherwise (${reasons->Array.join(
+                      ", ",
+                    )})`,
+                ),
+              ]
+            }
+          }
+        }
+        let keptFields =
+          k.shape->field("object")->Option.flatMap(JSON.Decode.object)->Option.getOr(Dict.make())
+        let lostTags = k.tagKeys->Array.filter(key => !(c.tagKeys->Array.includes(key)))
+        let tagsOnOld =
+          c.tagKeys->Array.filter(
+            key => !(k.tagKeys->Array.includes(key)) && keptFields->Dict.get(key)->Option.isSome,
+          )
+        let byTags =
+          (
+            lostTags == []
+              ? []
+              : [
+                  says(
+                    `this code no longer tags it ${lostTags->Array.join(
+                        ", ",
+                      )}: stored events keep their tags and would not be found`,
+                  ),
+                ]
+          )->Array.concat(
+            tagsOnOld == []
+              ? []
+              : [
+                  says(
+                    `this code tags ${tagsOnOld->Array.join(
+                        ", ",
+                      )}, which stored events carry untagged`,
+                  ),
+                ],
+          )
+        let byPartition =
+          k.partition != c.partition
+            ? [
+                says(
+                  `this code stores it under ${c.partition->Option.getOr(
+                      "no partition",
+                    )}, not ${k.partition->Option.getOr(
+                      "no partition",
+                    )}: stored events would not be found`,
+                ),
+              ]
+            : []
+        byVersion->Array.concat(byTags)->Array.concat(byPartition)
+      }
+    })
+  })
+
+/** Whether the record `current` holds every event type `committed` holds, as it holds
+    it: a stale file is refreshed, never edited by hand. */
+let stale = (~committed: file, ~current: file): bool => print(committed) != print(current)

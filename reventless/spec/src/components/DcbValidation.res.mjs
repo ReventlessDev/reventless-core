@@ -143,6 +143,22 @@ function propsCompatible(aProps, bProps) {
   }
 }
 
+function optionalInner(schema) {
+  if (schema.type !== "anyOf") {
+    return;
+  }
+  let anyOf = schema.anyOf;
+  if (!anyOf.some(m => m.type === "undefined")) {
+    return;
+  }
+  let match = anyOf.filter(m => m.type !== "undefined");
+  if (match.length !== 1) {
+    return;
+  } else {
+    return match[0];
+  }
+}
+
 function schemaTypeName(schema) {
   switch (schema.type) {
     case "never" :
@@ -327,6 +343,19 @@ function validateProducedAndConsumed(produced, consumed) {
             let fieldName = param[0];
             let producedFieldSchema = producer.variant.fields[fieldName];
             if (producedFieldSchema !== undefined) {
+              let match = optionalInner(producedFieldSchema);
+              let match$1 = optionalInner(consumedFieldSchema);
+              if (match !== undefined) {
+                if (match$1 === undefined) {
+                  errors.push({
+                    sliceName: sliceName,
+                    message: `Slice '` + sliceName + `' requires '` + variant.tagName + `.` + fieldName + `', which producer '` + producer.sliceName + `' makes optional: events stored without it could not be read. Make it optional in the consumedEvent`
+                  });
+                  return;
+                }
+              } else if (match$1 !== undefined && schemasAreCompatible(match$1, producedFieldSchema)) {
+                return;
+              }
               if (!schemasAreCompatible(consumedFieldSchema, producedFieldSchema)) {
                 errors.push({
                   sliceName: sliceName,
@@ -336,13 +365,11 @@ function validateProducedAndConsumed(produced, consumed) {
               } else {
                 return;
               }
-            } else {
-              errors.push({
-                sliceName: sliceName,
-                message: `Slice '` + sliceName + `' consumes '` + variant.tagName + `.` + fieldName + `' (` + schemaTypeName(consumedFieldSchema) + `) but produced '` + variant.tagName + `' has no field '` + fieldName + `'`
-              });
-              return;
             }
+            errors.push({
+              sliceName: sliceName,
+              message: `Slice '` + sliceName + `' consumes '` + variant.tagName + `.` + fieldName + `' (` + schemaTypeName(consumedFieldSchema) + `) but produced '` + variant.tagName + `' has no field '` + fieldName + `'`
+            });
           });
           return;
         } else {
@@ -358,7 +385,15 @@ function validateProducedAndConsumed(produced, consumed) {
   if (errors.length !== 0) {
     return {
       TAG: "Error",
-      _0: errors
+      _0: errors.map(e => {
+        let newrecord = {...e};
+        newrecord.refusal = {
+          TAG: "EventShapeMismatch",
+          slice: e.sliceName,
+          detail: e.message
+        };
+        return newrecord;
+      })
     };
   } else {
     return {
@@ -656,6 +691,7 @@ export {
   isPayloadLess,
   schemasAreCompatible,
   propsCompatible,
+  optionalInner,
   schemaTypeName,
   describeSchema,
   dedupeKeys,

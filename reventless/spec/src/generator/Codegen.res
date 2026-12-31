@@ -758,12 +758,40 @@ let renderBoundaryTest = (~config: Config.config, ~resolved: Pairing.resolved): 
   if resolved.stateChangeSlices->Array.length == 0 {
     None
   } else {
+    let aggregates =
+      resolved.aggregates->Array.length > 0 ? ", ~aggregates=Plugin.aggregateEventSchemas" : ""
     Some(
       [
         "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
         "",
         `// The ${config.name} boundary derives its DCB scope over all its slices.`,
-        `ReventlessGwt.Boundary_GWT.test(~system="${config.name}", Plugin.dcbSliceSchemas)`,
+        `ReventlessGwt.Boundary_GWT.test(~system="${config.name}"${aggregates}, Plugin.dcbSliceSchemas)`,
+        "",
+      ]->Array.join("\n"),
+    )
+  }
+
+// ── Event shapes test (tests/EventShapes_GWT.res) ────────────────────────────
+// The check that the plugin's `event-shapes.json` says what its code stores, for every
+// plugin that stores events.
+let renderEventShapesTest = (~config: Config.config, ~resolved: Pairing.resolved): option<string> =>
+  if resolved.stateChangeSlices->Array.length == 0 && resolved.aggregates->Array.length == 0 {
+    None
+  } else {
+    let args =
+      [`~system="${config.name}"`, "~testUrl=ReventlessGwt.EventShapes_GWT.here"]
+      ->Array.concat(
+        resolved.stateChangeSlices->Array.length > 0 ? ["~slices=Plugin.dcbSliceSchemas"] : [],
+      )
+      ->Array.concat(
+        resolved.aggregates->Array.length > 0 ? ["~aggregates=Plugin.aggregateEventSchemas"] : [],
+      )
+    Some(
+      [
+        "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
+        "",
+        `// The ${config.name} events are stored as event-shapes.json records them.`,
+        `ReventlessGwt.EventShapes_GWT.test(${args->Array.join(", ")})`,
         "",
       ]->Array.join("\n"),
     )
@@ -819,6 +847,17 @@ let renderComposition = (
         `eventSchema: ${stem}.eventSchema->S.castToUnknown, ` ++
         `moduleUrl: ${stem}.moduleUrl` ++ "},",
       )
+    )
+    lines->Array.push("]")
+  }
+
+  // The aggregates' events, each under its aggregate's name, for the same reason: what
+  // the plugin stores is read without applying the functor.
+  if resolved.aggregates->Array.length > 0 {
+    lines->Array.push("")
+    lines->Array.push("let aggregateEventSchemas: array<(string, S.t<unknown>)> = [")
+    resolved.aggregates->Array.forEach(({spec}) =>
+      lines->Array.push(`  (${spec}.name, ${spec}.eventSchema->S.castToUnknown),`)
     )
     lines->Array.push("]")
   }

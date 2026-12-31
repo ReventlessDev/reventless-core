@@ -228,6 +228,14 @@ jobs:
         if: steps.build.outcome == 'success'
         run: pnpm run check:dcb-scope
 
+      # Each plugin's event-shapes.json records what it stores. A stale file fails, and so
+      # does a change the events a kept deployment holds could not be read through: the
+      # check compares with the file on the branch that feeds each of them, which the
+      # full-depth checkout above makes readable.
+      - name: Check event shapes against the kept deployments
+        if: steps.build.outcome == 'success'
+        run: pnpm run check:event-shapes
+
       # A package's server messages are written in English in code, and a translator works
       # from the `i18n/en.json` it ships; the two must say the same.
       - name: Check server message catalogues match their code

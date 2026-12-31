@@ -1,0 +1,212 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "slices": {
+      "AddressChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "customerId": "string"
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "CatalogProductPriceChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "price": "number",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "CatalogProductSynced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "name": "string",
+            "price": "number",
+            "productId": "string"
+          }
+        },
+        "tagKeys": [
+          "productId"
+        ],
+        "partition": "productId"
+      },
+      "CustomerDeactivated": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string"
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "CustomerRegistered": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "address": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "customerId": "string",
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "EmailChanged": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "tagKeys": [
+          "customerId"
+        ],
+        "partition": "customerId"
+      },
+      "OrderCancelled": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string",
+            "productIds": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "orderId",
+          "productId"
+        ],
+        "partition": "orderId"
+      },
+      "OrderPlaced": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "customerId": "string",
+            "orderId": "string",
+            "productIds": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "customerId",
+          "orderId",
+          "productId"
+        ],
+        "partition": "orderId"
+      },
+      "OrderShipped": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "orderId": "string"
+          }
+        },
+        "tagKeys": [
+          "orderId"
+        ],
+        "partition": "orderId"
+      }
+    }
+  }
+}

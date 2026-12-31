@@ -1,0 +1,318 @@
+{
+  "readsVersions": true,
+  "logs": {
+    "slices": {
+      "RegistrationAttemptedOnTakenAddress": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "attemptedAt": "string",
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "emailId": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationChallengeIssued": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "emailId": "string",
+            "issuedAt": "string",
+            "language": {
+              "optional": "string"
+            },
+            "messageKey": {
+              "optional": "string"
+            },
+            "proofHash": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationChallengeReissued": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "emailId": "string",
+            "invitedBy": {
+              "optional": "string"
+            },
+            "language": {
+              "optional": "string"
+            },
+            "reissuedAt": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationClosed": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "role": "string"
+          }
+        },
+        "tagKeys": [
+          "role"
+        ],
+        "partition": "role"
+      },
+      "RegistrationCompleted": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "emailId": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationExpired": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "emailId": "string",
+            "invitedBy": {
+              "optional": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationInvited": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "emailId": "string",
+            "invitedAt": "string",
+            "invitedBy": "string",
+            "language": {
+              "optional": "string"
+            },
+            "roles": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationOpened": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "role": "string",
+            "until": {
+              "optional": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "role"
+        ],
+        "partition": "role"
+      },
+      "RegistrationProofAccepted": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "emailId": "string",
+            "invitedBy": {
+              "optional": "string"
+            },
+            "proofHash": "string",
+            "roles": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationProofRefused": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "emailId": "string",
+            "reason": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationReleased": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "emailId": "string",
+            "releasedAt": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationRequested": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "email": {
+              "pii": {
+                "anyOf": [
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "erased:v1"
+                      }
+                    }
+                  },
+                  {
+                    "object": {
+                      "$pii": {
+                        "const": "forgotten:v1"
+                      }
+                    }
+                  },
+                  "string"
+                ]
+              }
+            },
+            "emailId": "string",
+            "language": {
+              "optional": "string"
+            },
+            "requestedAt": "string",
+            "roles": {
+              "array": "string"
+            }
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      },
+      "RegistrationWithdrawn": {
+        "version": 1,
+        "shape": {
+          "object": {
+            "emailId": "string",
+            "invitedBy": {
+              "optional": "string"
+            },
+            "withdrawnAt": "string"
+          }
+        },
+        "tagKeys": [
+          "contactAddress"
+        ],
+        "partition": "contactAddress"
+      }
+    }
+  }
+}
