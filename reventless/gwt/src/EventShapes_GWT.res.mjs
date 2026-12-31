@@ -8,9 +8,9 @@ import * as EventShapes$Reventless from "@reventlessdev/reventless-spec/src/even
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as CheckEventShapes$Reventless from "@reventlessdev/reventless-spec/src/eventshapes/CheckEventShapes.res.mjs";
 
-function check(system, testUrl, slices, aggregates) {
+function check(system, testUrl, slices, aggregates, versions) {
   let dir = Nodepath.dirname(Nodeurl.fileURLToPath(testUrl));
-  let current = EventShapes$Reventless.ofPlugin(slices, aggregates, undefined);
+  let current = EventShapes$Reventless.ofPlugin(slices, aggregates, EventShapes$Reventless.versionsFrom(versions));
   let path = Nodepath.join(dir, "..", CheckEventShapes$Reventless.fileName);
   let recorded;
   let exit = 0;
@@ -37,10 +37,11 @@ function check(system, testUrl, slices, aggregates) {
   }
 }
 
-function test(system, testUrl, slicesOpt, aggregatesOpt) {
+function test(system, testUrl, slicesOpt, aggregatesOpt, versionsOpt) {
   let slices = slicesOpt !== undefined ? slicesOpt : [];
   let aggregates = aggregatesOpt !== undefined ? aggregatesOpt : [];
-  JestBind$ReventlessGwt.test(system, `the ` + system + ` events are stored as event-shapes.json says`, () => check(system, testUrl, slices, aggregates));
+  let versions = versionsOpt !== undefined ? versionsOpt : [];
+  JestBind$ReventlessGwt.test(system, `the ` + system + ` events are stored as event-shapes.json says`, () => check(system, testUrl, slices, aggregates, versions));
 }
 
 export {

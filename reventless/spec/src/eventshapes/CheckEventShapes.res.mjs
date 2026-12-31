@@ -86,7 +86,7 @@ function appDirs(given) {
 }
 
 function recordOf(loaded) {
-  return EventShapes$Reventless.ofPlugin(Stdlib_Option.getOr(loaded.slices, []), Stdlib_Option.getOr(loaded.aggregates, []), undefined);
+  return EventShapes$Reventless.ofPlugin(Stdlib_Option.getOr(loaded.slices, []), Stdlib_Option.getOr(loaded.aggregates, []), EventShapes$Reventless.versionsFrom(Stdlib_Option.getOr(loaded.versions, [])));
 }
 
 let git = DeploymentProvenance$Reventless.run;

@@ -66,6 +66,37 @@ let compose = (~srcDir: string, ~variant: Config.variant): composed => {
   // model: it is a declaration about the plugin, not a component.
   let hasAdmission = NodePath.join([srcDir, "Admission.res"])->NodeFs.existsSync
   let admissionDoors = Discovery.scanAdmissionDoors(~srcDir, discovered)
+  // Every versions file of the plugin and of the packages it lists, as the module that
+  // holds it. Any slice may read any event of the boundary, so the list is the plugin's.
+  let versionsFiles =
+    Discovery.scanVersions(~srcDir, ~exclude=config.exclude)
+    ->Array.map(f => (f.stem, NodePath.join([srcDir, f.relPath])))
+    ->Array.concat(
+      packaged->Array.flatMap(p =>
+        Discovery.scanVersions(~srcDir=p.origin.srcDir, ~exclude=[])->Array.map(f => (
+          `${p.origin.namespace}.${f.stem}`,
+          NodePath.join([p.origin.srcDir, f.relPath]),
+        ))
+      ),
+    )
+  // An event type several slices produce has one versions file.
+  let slicesFiles =
+    versionsFiles->Array.filter(((_, path)) => !(path->String.includes("/Aggregate/")))
+  slicesFiles->Array.forEach(((_, path)) =>
+    path
+    ->Discovery.versionedEvents
+    ->Array.forEach(event =>
+      switch slicesFiles->Array.find(
+        ((_, other)) => other != path && other->Discovery.versionedEvents->Array.includes(event),
+      ) {
+      | Some((_, other)) if path < other =>
+        JsError.throwWithMessage(
+          `Generator: ${event} has old versions in ${path} and in ${other}; an event several slices produce has one versions file.`,
+        )
+      | _ => ()
+      }
+    )
+  )
   let source = Codegen.render(
     ~config,
     ~resolved,
@@ -75,13 +106,18 @@ let compose = (~srcDir: string, ~variant: Config.variant): composed => {
     ~hasAdmission,
     ~admissionDoors,
     ~aliases=Packaged.aliases(packaged),
+    ~versions=versionsFiles->Array.map(((m, _)) => m),
   )
   {
     config,
     source,
     flowSteps: Codegen.renderFlowSteps(~resolved, ~discovered),
     boundaryTest: Codegen.renderBoundaryTest(~config, ~resolved),
-    eventShapesTest: Codegen.renderEventShapesTest(~config, ~resolved),
+    eventShapesTest: Codegen.renderEventShapesTest(
+      ~config,
+      ~resolved,
+      ~hasVersions=versionsFiles->Array.length > 0,
+    ),
   }
 }
 

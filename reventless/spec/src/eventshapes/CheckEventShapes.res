@@ -53,6 +53,7 @@ type loaded = {
   error?: string,
   slices?: array<DcbTag.sliceSchemas>,
   aggregates?: array<(string, S.t<unknown>)>,
+  versions?: array<EventVersions.t>,
 }
 
 @module("./loadPluginEvents.mjs")
@@ -100,6 +101,7 @@ let recordOf = (loaded: loaded): EventShapes.file =>
   EventShapes.ofPlugin(
     ~slices=loaded.slices->Option.getOr([]),
     ~aggregates=loaded.aggregates->Option.getOr([]),
+    ~versionsOf=EventShapes.versionsFrom(loaded.versions->Option.getOr([])),
   )
 
 // ── What the kept deployments hold ──────────────────────────────────────────

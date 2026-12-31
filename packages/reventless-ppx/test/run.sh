@@ -3718,6 +3718,47 @@ fi
 rm -f "$ERROR/src/StateChange/Shelf_Decision.res"
 
 echo ""
+echo "=== Test: PPX error — a versions file the PPX refuses ==="
+versions_error() {
+  local label="$1" expected="$2" body="$3"
+  printf '@@reventless.versions\n\n%s\n' "$body" > "$ERROR/src/StateChange/Shelf_Versions.res"
+  if OUTPUT=$(cd "$ERROR" && npx rescript build 2>&1); then
+    fail "$label" "expected compilation to fail but it succeeded"
+  elif echo "$OUTPUT" | grep -q "$expected"; then
+    pass "$label"
+  else
+    fail "$label" "error did not say '$expected': $OUTPUT"
+  fi
+  rm -f "$ERROR/src/StateChange/Shelf_Versions.res"
+}
+versions_error "a missing version number is refused" "has no V2 between V1 and V3" '
+module ShelfAdded = {
+  module V3 = { @schema type event = ShelfAdded({shelfId: string}); let upcast = x => x }
+  module V1 = { @schema type event = ShelfAdded({shelfId: string}); let upcast = x => x }
+}'
+versions_error "a lower version above a higher one is refused" "the newest version comes first" '
+module ShelfAdded = {
+  module V1 = { @schema type event = ShelfAdded({shelfId: string}); let upcast = x => x }
+  module V2 = { @schema type event = ShelfAdded({shelfId: string}); let upcast = x => x }
+}'
+versions_error "a version without an upcast is refused" "has no upcast" '
+module ShelfAdded = {
+  module V1 = { @schema type event = ShelfAdded({shelfId: string}) }
+}'
+versions_error "a version without an event type is refused" "has no @schema type event" '
+module ShelfAdded = {
+  module V1 = { let upcast = x => x }
+}'
+versions_error "a version stored under another name is refused" "a versions module is named by the event" '
+module ShelfAdded = {
+  module V1 = { @schema type event = ShelfPlaced({shelfId: string}); let upcast = x => x }
+}'
+versions_error "a version with two cases is refused" "other than one case" '
+module ShelfAdded = {
+  module V1 = { @schema type event = ShelfAdded({shelfId: string}) | ShelfPlaced; let upcast = x => x }
+}'
+
+echo ""
 echo "=== Test: PPX error — @readWhole outside a consumedEvent ==="
 cat > "$ERROR/src/StateChange/SetFee.res" <<'EOF'
 @@reventless.spec

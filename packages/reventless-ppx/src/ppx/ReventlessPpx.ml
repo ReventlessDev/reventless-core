@@ -720,6 +720,30 @@ let is_shared_types_module ~fname (str : structure) : bool =
   && GwtInference.find_gwt_attr str = None
   && not (SidecarEmit.looks_like_gwt_file fname)
 
+(* The field-marker passes a spec's types go through, for the types of an old event
+   version ([VersionsInference]): tags, references, store markers, personal data, owner
+   and the wrapping passes, in the spec pipeline's order. *)
+let version_field_passes ~loc (body : structure) : structure =
+  let fname = loc.Location.loc_start.pos_fname in
+  let body = ReferenceInference.transform_structure body in
+  let body = StorageRefInference.transform_structure body in
+  let body = UploadableInference.transform_structure body in
+  let body = OffloadInference.transform_structure body in
+  let body =
+    if Util.is_in_slice_folder fname then DcbTagInference.transform_structure ~loc body else body
+  in
+  let body = DcbTagInference.transform_partition_tags ~loc body in
+  let body = DcbTagInference.transform_cross_partition_tags ~loc body in
+  let body = DcbTagInference.transform_composite_partition_tags ~loc body in
+  let body = DcbTagInference.transform_explicit_dcb_tags ~loc body in
+  let body = DcbTagInference.strip_no_tag_attrs body in
+  let body = PiiInference.transform_structure ~stream:(Util.is_in_aggregate_folder fname) body in
+  let body = OwnerInference.transform_structure body in
+  let body = IssuedInference.transform_structure body in
+  let body = OriginInference.transform_structure body in
+  let body = SensitiveInference.transform_structure body in
+  DefaultInference.transform_structure body
+
 let transform (str : structure) : structure =
   check_no_behavior_attr str;
   GwtInference.check_no_behavior_gwt str;
@@ -770,6 +794,10 @@ let transform (str : structure) : structure =
   (* Mapping-shaped inner modules — the framework's own ports and test fixtures —
      get their translation table derived independent of any file-level mode. *)
   let str = TranslationTable.walk_inline_mappings str in
+  if VersionsInference.has_attr str then
+    let loc = match str with item :: _ -> item.pstr_loc | [] -> Location.none in
+    VersionsInference.transform ~field_passes:(version_field_passes ~loc) ~loc str
+  else
   let initial_mode = detect_mode str in
   let has_mode = initial_mode <> None in
   let is_spec = match initial_mode with Some (Spec _, _) -> true | _ -> false in

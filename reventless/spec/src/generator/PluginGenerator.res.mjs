@@ -5,6 +5,7 @@ import * as Nodepath from "node:path";
 import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
+import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as Config$Reventless from "./Config.res.mjs";
 import * as CliArgs$Reventless from "../CliArgs.res.mjs";
@@ -91,13 +92,41 @@ function compose(srcDir, variant) {
   let identities = Discovery$Reventless.scanIdentities(srcDir, newrecord.exclude).concat(packaged.flatMap(p => p.identities)).toSorted(Primitive_string.compare);
   let hasAdmission = Nodefs.existsSync(Nodepath.join(srcDir, "Admission.res"));
   let admissionDoors = Discovery$Reventless.scanAdmissionDoors(srcDir, discovered);
-  let source = Codegen$Reventless.render(newrecord, resolved, discovered, hasLifecycleModel, identities, hasAdmission, admissionDoors, Packaged$Reventless.aliases(packaged));
+  let versionsFiles = Discovery$Reventless.scanVersions(srcDir, newrecord.exclude).map(f => [
+    f.stem,
+    Nodepath.join(srcDir, f.relPath)
+  ]).concat(packaged.flatMap(p => Discovery$Reventless.scanVersions(p.origin.srcDir, []).map(f => [
+    p.origin.namespace + `.` + f.stem,
+    Nodepath.join(p.origin.srcDir, f.relPath)
+  ])));
+  let slicesFiles = versionsFiles.filter(param => !param[1].includes("/Aggregate/"));
+  slicesFiles.forEach(param => {
+    let path = param[1];
+    Discovery$Reventless.versionedEvents(path).forEach(event => {
+      let match = slicesFiles.find(param => {
+        let other = param[1];
+        if (other !== path) {
+          return Discovery$Reventless.versionedEvents(other).includes(event);
+        } else {
+          return false;
+        }
+      });
+      if (match === undefined) {
+        return;
+      }
+      let other = match[1];
+      if (path < other) {
+        return Stdlib_JsError.throwWithMessage(`Generator: ` + event + ` has old versions in ` + path + ` and in ` + other + `; an event several slices produce has one versions file.`);
+      }
+    });
+  });
+  let source = Codegen$Reventless.render(newrecord, resolved, discovered, hasLifecycleModel, identities, hasAdmission, admissionDoors, Packaged$Reventless.aliases(packaged), versionsFiles.map(param => param[0]));
   return {
     config: newrecord,
     source: source,
     flowSteps: Codegen$Reventless.renderFlowSteps(resolved, discovered),
     boundaryTest: Codegen$Reventless.renderBoundaryTest(newrecord, resolved),
-    eventShapesTest: Codegen$Reventless.renderEventShapesTest(newrecord, resolved)
+    eventShapesTest: Codegen$Reventless.renderEventShapesTest(newrecord, resolved, versionsFiles.length !== 0)
   };
 }
 

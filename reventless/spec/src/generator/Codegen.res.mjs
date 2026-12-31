@@ -529,14 +529,15 @@ function renderBoundaryTest(config, resolved) {
   ].join("\n");
 }
 
-function renderEventShapesTest(config, resolved) {
+function renderEventShapesTest(config, resolved, hasVersionsOpt) {
+  let hasVersions = hasVersionsOpt !== undefined ? hasVersionsOpt : false;
   if (resolved.stateChangeSlices.length === 0 && resolved.aggregates.length === 0) {
     return;
   }
   let args = [
     `~system="` + config.name + `"`,
     "~testUrl=ReventlessGwt.EventShapes_GWT.here"
-  ].concat(resolved.stateChangeSlices.length !== 0 ? ["~slices=Plugin.dcbSliceSchemas"] : []).concat(resolved.aggregates.length !== 0 ? ["~aggregates=Plugin.aggregateEventSchemas"] : []);
+  ].concat(resolved.stateChangeSlices.length !== 0 ? ["~slices=Plugin.dcbSliceSchemas"] : []).concat(resolved.aggregates.length !== 0 ? ["~aggregates=Plugin.aggregateEventSchemas"] : []).concat(hasVersions ? ["~versions=Plugin.eventVersions"] : []);
   return [
     "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
     "",
@@ -546,7 +547,8 @@ function renderEventShapesTest(config, resolved) {
   ].join("\n");
 }
 
-function renderComposition(config, resolved, componentChapters, hasLifecycleModel, identities, hasAdmission, admissionDoors, aliases) {
+function renderComposition(config, resolved, componentChapters, hasLifecycleModel, identities, hasAdmission, admissionDoors, aliases, versionsOpt) {
+  let versions = versionsOpt !== undefined ? versionsOpt : [];
   let lines = [];
   lines.push("// AUTO-GENERATED — do not edit. Run `npm run generate` to update.");
   lines.push("");
@@ -564,6 +566,11 @@ function renderComposition(config, resolved, componentChapters, hasLifecycleMode
       lines.push("  {" + (`name: ` + stem + `.name, `) + (`commandSchema: ` + stem + `.commandSchema->S.castToUnknown, `) + (`consumedEventSchema: ` + stem + `.consumedEventSchema->S.castToUnknown, `) + (`eventSchema: ` + stem + `.eventSchema->S.castToUnknown, `) + (`moduleUrl: ` + stem + `.moduleUrl`) + "},");
     });
     lines.push("]");
+  }
+  if (versions.length !== 0) {
+    lines.push("");
+    lines.push("let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" + versions.map(m => m + `.versions`).join(", ") + "])");
+    lines.push("let () = Reventless.EventVersions.register(eventVersions)");
   }
   if (resolved.aggregates.length !== 0) {
     lines.push("");
@@ -684,12 +691,13 @@ function renderComposition(config, resolved, componentChapters, hasLifecycleMode
   return lines.join("\n");
 }
 
-function render(config, resolved, discovered, hasLifecycleModelOpt, identitiesOpt, hasAdmissionOpt, admissionDoorsOpt, aliasesOpt) {
+function render(config, resolved, discovered, hasLifecycleModelOpt, identitiesOpt, hasAdmissionOpt, admissionDoorsOpt, aliasesOpt, versionsOpt) {
   let hasLifecycleModel = hasLifecycleModelOpt !== undefined ? hasLifecycleModelOpt : false;
   let identities = identitiesOpt !== undefined ? identitiesOpt : [];
   let hasAdmission = hasAdmissionOpt !== undefined ? hasAdmissionOpt : false;
   let admissionDoors = admissionDoorsOpt !== undefined ? admissionDoorsOpt : [];
   let aliases = aliasesOpt !== undefined ? aliasesOpt : [];
+  let versions = versionsOpt !== undefined ? versionsOpt : [];
   validateUniqueSpecStems(discovered);
   validateSliceTargets(resolved);
   let componentStems = [
@@ -705,7 +713,7 @@ function render(config, resolved, discovered, hasLifecycleModelOpt, identitiesOp
   let componentChapters = Discovery$Reventless.chaptersByStem(discovered).filter(param => componentStems.includes(param[0]));
   let match = config.variant;
   if (typeof match !== "object") {
-    return renderComposition(config, resolved, componentChapters, hasLifecycleModel, identities, hasAdmission, admissionDoors, aliases);
+    return renderComposition(config, resolved, componentChapters, hasLifecycleModel, identities, hasAdmission, admissionDoors, aliases, versions);
   } else {
     return renderAwsWrapper(match.compositionNamespace);
   }

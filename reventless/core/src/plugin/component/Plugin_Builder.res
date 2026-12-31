@@ -1217,6 +1217,9 @@ module Make = (
           ~aggregates=aggregates->Array.map((
             module(A: ReventlessInfra.Aggregate.T with type api = api),
           ) => (A.Spec.name, A.Spec.eventSchema->S.castToUnknown)),
+          ~versionsOf=Reventless.EventShapes.versionsFrom(
+            Reventless.EventVersions.current()->Dict.valuesToArray,
+          ),
         ),
       )
     )

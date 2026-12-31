@@ -93,6 +93,9 @@ let all : entry list =
     e ~args:Required ~ex:"50" "reventless.snapshots" [ File ]
       "Snapshots this aggregate's state every N events."
       [ "SnapshotInjection" ];
+    e "reventless.versions" [ File ]
+      "Marks a `_Versions` file: an event's old versions, each given its Next and its number, listed for reading old events."
+      [ "VersionsInference" ];
     e "reventless.examples" [ File ] "Marks a module of named example values that scenarios refer to."
       [ "SidecarEmit" ];
     e "reventless.delegate" [ Module ]

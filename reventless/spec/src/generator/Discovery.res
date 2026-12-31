@@ -132,7 +132,10 @@ let isSkipped = (stem: string): bool =>
   // treating them as Aggregate specs would hunt for a non-existent
   // `_EventMappings_Decision` / `_Mappings_Decision`.
   stem->String.endsWith("_EventMappings") ||
-  stem->String.endsWith("_Mappings")
+  stem->String.endsWith("_Mappings") ||
+  // A `_Versions` file holds an event's old versions, not a component; `scanVersions`
+  // finds it.
+  stem->String.endsWith("_Versions")
 
 // Collect .res files directly in dir (non-recursive) into acc.
 let collectFiles = (
@@ -312,3 +315,42 @@ let scanIdentities = (~srcDir: string, ~exclude: array<string>): array<string> =
   walk(~dir=srcDir, ~relDir="")
   found->Array.toSorted(String.compare)
 }
+
+/** A `<Stem>_Versions.res` file: an event's old versions, beside its slice or aggregate. */
+type versionsFile = {stem: string, relPath: string}
+
+/** Every versions file under `srcDir`, sorted by path. */
+let scanVersions = (~srcDir: string, ~exclude: array<string>): array<versionsFile> => {
+  let acc = []
+  let rec walk = (~dir, ~relDir) =>
+    Generator_Node.readDir(dir)->Array.forEach(entry => {
+      let name = entry->NodeFs.direntName
+      let relPath = relDir === "" ? name : relDir ++ "/" ++ name
+      if isExcluded(relPath, exclude) {
+        ()
+      } else if entry->NodeFs.isDirectory {
+        if !isAlwaysExcludedDir(name) {
+          walk(~dir=NodePath.join([dir, name]), ~relDir=relPath)
+        }
+      } else if name->String.endsWith("_Versions.res") {
+        acc->Array.push({stem: name->String.slice(~start=0, ~end=name->String.length - 4), relPath})
+      }
+    })
+  walk(~dir=srcDir, ~relDir="")
+  acc->Array.toSorted((a, b) => String.compare(a.relPath, b.relPath))
+}
+
+/** The event types a versions file holds old versions of: its top-level modules. */
+let versionedEvents = (path: string): array<string> =>
+  switch NodeFs.readFileSync(path) {
+  | text =>
+    text
+    ->String.split("\n")
+    ->Array.filterMap(line =>
+      switch line->String.match(/^module ([A-Z][A-Za-z0-9_]*) = \{/) {
+      | Some([_, Some(name)]) => Some(name)
+      | _ => None
+      }
+    )
+  | exception _ => []
+  }

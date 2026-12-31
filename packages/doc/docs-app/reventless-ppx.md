@@ -232,6 +232,40 @@ hand.
 
 ---
 
+### `@@reventless.versions` — an event's old versions
+
+When an event a deployment keeps must change shape in a way old events cannot be read
+through, its old shape moves to `<SpecStem>_Versions.res` beside the slice or aggregate,
+with the function that turns it into the next shape:
+
+```rescript
+// StateChange/AddProduct_Versions.res
+@@reventless.versions
+
+module ProductAdded = {
+  module V2 = {
+    @schema type event = ProductAdded({productId: string, title: string})
+    // Before drafts existed, every added product was listed.
+    let upcast = (ProductAdded({productId, title})) => Next.ProductAdded({productId, title, listed: true})
+  }
+
+  module V1 = {
+    @schema type event = ProductAdded({productId: string, name: string})
+    let upcast = (ProductAdded({productId, name})) => Next.ProductAdded({productId, title: name})
+  }
+}
+```
+
+One outer module per event type, named by its stored name; in it one module per old
+version, the newest first. The PPX gives each its `Next` (the version above, or the spec
+after the highest) and its `version`, runs the field passes in it as in a spec, and adds
+`let versions`: for each version one typed function straight to the current shape, so a
+stored event three versions behind is parsed once and written once. `generate-plugin`
+lists the plugin's versions files in `Plugin.res` and registers them for every reader. An
+upcast is pure: the same old event must always give the same new one.
+
+---
+
 ### Markers on a record inside an array
 
 A command or event field may hold a list of **records** — an order line, a

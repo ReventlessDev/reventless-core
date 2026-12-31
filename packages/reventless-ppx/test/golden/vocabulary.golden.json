@@ -120,6 +120,13 @@
       "readBy": [ "SnapshotInjection" ]
     },
     {
+      "name": "reventless.versions",
+      "positions": [ "file" ],
+      "args": "none",
+      "summary": "Marks a `_Versions` file: an event's old versions, each given its Next and its number, listed for reading old events.",
+      "readBy": [ "VersionsInference" ]
+    },
+    {
       "name": "reventless.examples",
       "positions": [ "file" ],
       "args": "none",

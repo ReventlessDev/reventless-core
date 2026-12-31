@@ -2,6 +2,7 @@
 
 import * as Nodefs from "node:fs";
 import * as Nodepath from "node:path";
+import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as ComponentKind$Reventless from "../components/ComponentKind.res.mjs";
 import * as Generator_Node$Reventless from "./Generator_Node.res.mjs";
@@ -97,10 +98,10 @@ function stemOf(filename) {
 }
 
 function isSkipped(stem) {
-  if (stem.endsWith("Test") || stem.endsWith("Fixtures") || stem.endsWith("_EventMappings")) {
+  if (stem.endsWith("Test") || stem.endsWith("Fixtures") || stem.endsWith("_EventMappings") || stem.endsWith("_Mappings")) {
     return true;
   } else {
-    return stem.endsWith("_Mappings");
+    return stem.endsWith("_Versions");
   }
 }
 
@@ -246,6 +247,57 @@ function scanIdentities(srcDir, exclude) {
   return found.toSorted(Primitive_string.compare);
 }
 
+function scanVersions(srcDir, exclude) {
+  let acc = [];
+  let walk = (dir, relDir) => {
+    Generator_Node$Reventless.readDir(dir).forEach(entry => {
+      let name = entry.name;
+      let relPath = relDir === "" ? name : relDir + "/" + name;
+      if (isExcluded(relPath, exclude)) {
+        return;
+      } else if (entry.isDirectory()) {
+        if (!isAlwaysExcludedDir(name)) {
+          return walk(Nodepath.join(dir, name), relPath);
+        } else {
+          return;
+        }
+      } else if (name.endsWith("_Versions.res")) {
+        acc.push({
+          stem: name.slice(0, name.length - 4 | 0),
+          relPath: relPath
+        });
+        return;
+      } else {
+        return;
+      }
+    });
+  };
+  walk(srcDir, "");
+  return acc.toSorted((a, b) => Primitive_string.compare(a.relPath, b.relPath));
+}
+
+function versionedEvents(path) {
+  let text;
+  try {
+    text = Nodefs.readFileSync(path, "utf8");
+  } catch (exn) {
+    return [];
+  }
+  return Stdlib_Array.filterMap(text.split("\n"), line => {
+    let match = line.match(/^module ([A-Z][A-Za-z0-9_]*) = \{/);
+    if (match == null) {
+      return;
+    }
+    if (match.length !== 2) {
+      return;
+    }
+    let name = match[1];
+    if (name !== undefined) {
+      return name;
+    }
+  });
+}
+
 let folderToComponentType = ComponentKind$Reventless.folderToKind;
 
 export {
@@ -263,5 +315,7 @@ export {
   scan,
   scanAdmissionDoors,
   scanIdentities,
+  scanVersions,
+  versionedEvents,
 }
 /* node:fs Not a pure module */

@@ -774,7 +774,11 @@ let renderBoundaryTest = (~config: Config.config, ~resolved: Pairing.resolved): 
 // ── Event shapes test (tests/EventShapes_GWT.res) ────────────────────────────
 // The check that the plugin's `event-shapes.json` says what its code stores, for every
 // plugin that stores events.
-let renderEventShapesTest = (~config: Config.config, ~resolved: Pairing.resolved): option<string> =>
+let renderEventShapesTest = (
+  ~config: Config.config,
+  ~resolved: Pairing.resolved,
+  ~hasVersions: bool=false,
+): option<string> =>
   if resolved.stateChangeSlices->Array.length == 0 && resolved.aggregates->Array.length == 0 {
     None
   } else {
@@ -786,6 +790,7 @@ let renderEventShapesTest = (~config: Config.config, ~resolved: Pairing.resolved
       ->Array.concat(
         resolved.aggregates->Array.length > 0 ? ["~aggregates=Plugin.aggregateEventSchemas"] : [],
       )
+      ->Array.concat(hasVersions ? ["~versions=Plugin.eventVersions"] : [])
     Some(
       [
         "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
@@ -808,6 +813,7 @@ let renderComposition = (
   ~hasAdmission: bool,
   ~admissionDoors: array<string>,
   ~aliases: array<string>,
+  ~versions: array<string>=[],
 ): string => {
   let lines: array<string> = []
 
@@ -849,6 +855,18 @@ let renderComposition = (
       )
     )
     lines->Array.push("]")
+  }
+
+  // The old versions of the plugin's events, registered for every reader in this process
+  // as the module loads: before any component is made, and in a function that loads
+  // only what it reads.
+  if versions->Array.length > 0 {
+    lines->Array.push("")
+    lines->Array.push(
+      "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" ++
+      versions->Array.map(m => `${m}.versions`)->Array.join(", ") ++ "])",
+    )
+    lines->Array.push("let () = Reventless.EventVersions.register(eventVersions)")
   }
 
   // The aggregates' events, each under its aggregate's name, for the same reason: what
@@ -1080,6 +1098,7 @@ let render = (
   ~hasAdmission: bool=false,
   ~admissionDoors: array<string>=[],
   ~aliases: array<string>=[],
+  ~versions: array<string>=[],
 ): string => {
   validateUniqueSpecStems(~discovered)
   validateSliceTargets(~resolved)
@@ -1115,6 +1134,7 @@ let render = (
       ~hasAdmission,
       ~admissionDoors,
       ~aliases,
+      ~versions,
     )
   }
 }

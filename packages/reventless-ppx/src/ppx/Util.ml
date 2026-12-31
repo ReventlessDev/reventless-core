@@ -361,7 +361,7 @@ let strip_suffix s suffix =
 (* Slice-layer suffixes: describe the category of a slice.
    Stripped everywhere, including inside slice folders. *)
 let slice_layer_suffixes = [
-  "View"; "Slice"; "Spec"
+  "View"; "Slice"; "Spec"; "_Versions"
 ]
 
 (* Framework component suffixes: describe top-level architectural types.

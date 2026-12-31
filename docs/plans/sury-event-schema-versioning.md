@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -740,6 +740,16 @@ without details that gains one, and each upcast run twice on the same event with
 [EH3](#eh3-a-changed-event-shape-fails-the-build) covers a tag renamed without one.
 
 ### EH5 Versions files in the PPX and the generator
+
+**Built 2026-12-31.** `VersionsInference` in the PPX, as described below, with two additions found
+while building: each `upcast`'s result is typed `Next.event`, since the spec's `consumedEvent` often
+shares the case name and the compiler would otherwise take the last type; and an outer module may say
+`let current = N` for versions given up ([EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose)). The field passes run inside each version (`version_field_passes`,
+the spec pipeline's field-marker passes). `generate-plugin` skips `_Versions` files as components, lists
+them (and a `slicesFrom` package's) as `eventVersions` in `Plugin.res`, registers them with
+`EventVersions.register` as the module loads, and passes them to the event-shapes test; the duplicate
+check reads the files' top-level modules. The PPX suite covers the refusals; `VersionsFileTest` (core)
+reads old events through a versions file in a slice folder.
 
 `@@reventless.versions` adds `module Next` to each version and `let versions` at the end of the file, as
 in [§4.1](#41-what-an-app-author-writes). For each version it also writes the one function that leads

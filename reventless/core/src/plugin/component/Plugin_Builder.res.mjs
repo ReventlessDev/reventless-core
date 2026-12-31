@@ -20,6 +20,7 @@ import * as RoleCoverage$Reventless from "@reventlessdev/reventless-spec/src/typ
 import * as Aggregate$ReventlessCore from "../../components/Aggregate/Aggregate.res.mjs";
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
 import * as Component$ReventlessCore from "../../components/Component.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as ReadModel$ReventlessCore from "../../components/ReadModel/ReadModel.res.mjs";
 import * as Api_Naming$ReventlessCore from "../../components/Api/Api_Naming.res.mjs";
 import * as Interstack$ReventlessCore from "../../util/Interstack.res.mjs";
@@ -138,7 +139,7 @@ function Make(Spec) {
       })), aggregates.map(A => [
         A.Spec.name,
         A.Spec.eventSchema
-      ]), undefined)));
+      ]), EventShapes$Reventless.versionsFrom(Object.values(EventVersions$Reventless.current())))));
       let version = PackageVersion$Reventless.fromCaller();
       return Component$ReventlessCore.make(ComponentType$ReventlessCore.toString(Plugin$ReventlessCore.componentType), name, (extra, extra$1) => {
         let _prevPluginName = Logger$ReventlessCore.currentPluginName.contents;
