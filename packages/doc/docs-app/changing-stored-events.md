@@ -192,8 +192,9 @@ is written only by a deploy that got as far as its functions, and a reset remove
 **A message refused while a deploy runs.** An event newer than the code that reads it, or a command
 that does not fit, is refused so that the newer code can take it:
 
-- A command sent through the API is answered at once with `CommandRejected` and the cause `VERSION`;
-  the client sends it again.
+- A command sent through the API to a slice is answered at once with `CommandRejected` and the
+  cause `VERSION`; the client sends it again. One sent to an aggregate fails instead, since the
+  aggregate's replay stops at the newer event; the client sees an error and sends it again.
 - A queued command is tried 5 times, 3 minutes apart, about 15 minutes in all, and then moved to one
   of the platform's two dead-letter queues (one for FIFO queues, one for the others), where it stays
   for 14 days. A deploy can take about as long, so such a command may land there before the newer
@@ -201,12 +202,15 @@ that does not fit, is refused so that the newer code can take it:
   console, *Start DLQ redrive* on the dead-letter queue (or `aws sqs start-message-move-task
   --source-arn <its ARN>`) moves each message back to the queue it came from. That moves every message
   there, so look at the dead-letter function's log first: it names each message's kind, never its
-  body. The dead-letter function holds each message it receives out of sight for 15 minutes, so a
-  redrive can take that long to reach all of them.
+  body. A message the dead-letter function holds at that moment is out of sight for up to 15
+  minutes and may be left behind; look again after that, and redrive once more.
 - An event a log's stream delivers (to a view, a read model, an automation, an outbound translation,
   an event mapper, a side effect, an extension point) is tried again and again, holding back the
   events after it in its shard, until newer code reads it, or until the stream drops it after 24
-  hours.
+  hours. Each try runs the whole batch again, so an event mapper may send the commands of the
+  events before it again, and a side effect may run again for them.
+- With the logs on Postgres, the views and read models get their events through a queue instead: 5
+  tries, 2 minutes apart, then the dead-letter queue, and the redrive above sends them back.
 
 ## Not yet
 

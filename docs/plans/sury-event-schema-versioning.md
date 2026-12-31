@@ -1327,8 +1327,9 @@ them in; the three wordings of the refusal; that a preview stores nothing; and a
   [`scripts/measure-versions-start.mjs`](../../scripts/measure-versions-start.mjs) (21 fresh node
   processes each, median): the seam every shell awaits takes 24.2 ms with an archive of the
   aggregates catalog without a versions module and 26.2 ms with its `PluginEventVersions` (which
-  loads `Category_Versions` and what it imports); the whole process 44.7 ms and 46.1 ms. An upper
-  bound: a real function loads most of those modules for its handler anyway.
+  loads `Category_Versions` and what it imports); the whole process 44.7 ms and 46.1 ms. A function
+  that reads the plugin's events loads most of those modules for its handler anyway; one that reads
+  none gets no versions packages since the group's review (below).
 - **The documentation:** the documentation page gained *On AWS* (the two deploys, the comparison at
   deploy, and what happens to a message refused during a deploy); the process guide and this plan's
   status no longer say that AWS does not read old versions.
@@ -1338,6 +1339,44 @@ them in; the three wordings of the refusal; that a preview stores nothing; and a
   and is sent again by a redrive by hand; an event a log's stream delivers is retried, holding back
   its shard, until newer code reads it or the stream drops it after 24 hours (the stream mappings
   set no retry limit).
+
+**Group 4's review, 2026-12-31** (a second reader, over the diff of [EH15](#eh15-deployed-functions-read-old-versions) to [EH19](#eh19-a-deployed-extension-point-finds-an-aliased-delegate)). Fixed:
+
+- Every archive that fires the cold-start seam carried the packages of every versions module, the
+  query interceptor's too. `Util_Bundle.buildCodeArchive` takes `~readsAppEvents`, and the eight
+  functions [EH15](#eh15-deployed-functions-read-old-versions) found reading no app event pass `false`: they get the list, and load only what
+  their own packages hold (which they must, or the loader refuses them).
+- The loader counted only real folders as an archive's packages, so a package linked into the
+  archive escaped the check that every versions module it holds is listed. A link to a folder counts
+  now; `DeployedHandlersTest`'s archive lists the aggregates catalog's module as a deploy would.
+- The tests of an event newer than the code accepted any failure; they now expect `NewerEvent`, and
+  the view and the read model no row.
+- The counter's function reads app events and was in neither list: its shell is in the seam test
+  now. It is not started in `DeployedHandlersTest`: it reads the events a count holds back in its
+  counts table, and the test app has no count.
+- The documentation page: an aggregate's command through the API fails rather than being refused
+  with `VERSION`; a stream retries the whole batch; with the logs on Postgres the views get their
+  events through a queue (5 tries, then the dead-letter queue). Step 4 of the list below stamped
+  nothing (`Renamed` has no old versions).
+
+Follow-ups, dated 2026-12-31:
+
+- **The record can come before the functions** ([EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold)). `Platform_EventShapes.write` depends on
+  `RuntimeEnvironment_Lambda.made` as it stands after `P.make()`, but the aggregate, read model and
+  task functions are made later, in `finish` calls inside `Output.apply`. An `up` that fails while
+  updating one of them may already have written the record. Fixing it needs a point at which every
+  function is known; it cannot be tried without a deploy. Until then a deploy that fails halfway
+  should be followed by the same code once more before older code is deployed.
+- **A retried stream batch repeats work:** the event mapper and the side effect fail the whole batch
+  on a newer event, and with no bisecting a retry sends the commands and runs the side effects of
+  the events before it again. A partial batch response would keep them done.
+- **The Postgres logs are not tested** in `DeployedHandlersTest`, which delivers through DynamoDB
+  streams and the API only.
+- Kept as it is: `PluginEventVersions` imports the aggregates' spec modules for their names. A name
+  written as text by the generator could differ from the one the spec computes and register the
+  versions under a name nothing reads. `EventVersionsLoader.conventionPath` assumes a plugin's
+  sources are in `src/`, as `generate-plugin` writes them. The reset the refusal names refuses a
+  stack whose name is not `alpha`, `dev` or `pr-…`.
 
 **For the author to walk through on the `pr-verify` stacks** (the run deploys nothing):
 
@@ -1351,9 +1390,10 @@ them in; the three wordings of the refusal; that a preview stores nothing; and a
 2. Store a category (`Add` on `Category`) through the API, and note its id.
 3. **The upcast in a later deploy:** move `pr-verify` to this branch's tip and deploy again. The
    deploy compares the record (version 1) with the code (version 2, an upcast from 1) and goes on.
-4. Read the category in the Categories view: it shows `featured: false`, the upcast's value. Send a
-   command that changes it; the event it stores carries `schemaVersion: 2` (look at the item in the
-   Category log's table).
+4. Read the category in the Categories view: it shows `featured: false`, the upcast's value.
+   `Rename` it: the decision replays the old `Added` and accepts, and the `Renamed` it stores is
+   unstamped (it has no old versions). `Add` a second category: its `Added` carries
+   `schemaVersion: 2` (look at the items in the Category log's table).
 5. **The older code again:** deploy the commit of step 1 once more. The preview, before anything
    changes, refuses with the reset wording: the log holds `Category.Added` at version 2, newer than
    that code.
@@ -1410,7 +1450,9 @@ framework as the layer's fallback: it reads the old event; with a copy of `reven
 the archive, the versions register in that copy and the handler writes no row.
 
 **Tried once, 2026-12-31:** with `DEPLOYED_WITHOUT_VERSIONS=1` the archive carries no versions and all
-eight old-event tests fail; the second layout test is the layout's failing case.
+eight old-event tests fail; the second layout test is the layout's failing case. Tried again after
+[EH19](#eh19-a-deployed-extension-point-finds-an-aliased-delegate) and the group's review: the nine old-event tests fail (the aliased delegate's is the ninth),
+and so do the two of the aggregates example, whose packages that mode leaves out.
 
 **Fixed in this step:**
 

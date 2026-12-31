@@ -63,6 +63,7 @@ let buildInterceptor = (~api: Types.AppSync.api, ~opts) => {
   let {code, sourceCodeHash} = Util_Bundle.buildCodeArchive(
     ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/QueryInterceptorEntryPoint.mjs",
     ~packageDirs,
+    ~readsAppEvents=false,
   )
 
   // Framework default sizing, deliberately, and it took an outage to get here.

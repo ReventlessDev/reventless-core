@@ -110,7 +110,18 @@ function archivePackages(root) {
     } catch (exn) {
       return [];
     }
-    return entries.filter(e => e.isDirectory()).map(e => e.name);
+    return entries.filter(e => {
+      if (e.isDirectory()) {
+        return true;
+      }
+      let stats;
+      try {
+        stats = Nodefs.statSync(Nodepath.join(path, e.name));
+      } catch (exn) {
+        return false;
+      }
+      return stats.isDirectory();
+    }).map(e => e.name);
   };
   return names(dir).flatMap(name => {
     if (name.startsWith("@")) {

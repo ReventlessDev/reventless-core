@@ -934,6 +934,7 @@ module Make = (
       let {code, sourceCodeHash} = Util_Bundle.buildCodeArchive(
         ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/HeartbeatEntryPoint.res.mjs",
         ~packageDirs=Dict.make(),
+        ~readsAppEvents=false,
       )
 
       let runtime = RuntimeEnvironment_Lambda.makeFromCodeAsset(

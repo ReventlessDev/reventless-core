@@ -132,6 +132,7 @@ let provision = (
     let {code, sourceCodeHash} = Util_Bundle.buildCodeArchive(
       ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/PgQueryResolverEntryPoint.mjs",
       ~packageDirs,
+      ~readsAppEvents=false,
     )
 
     // In-VPC on the DB-access security group + private subnets (reach RDS).

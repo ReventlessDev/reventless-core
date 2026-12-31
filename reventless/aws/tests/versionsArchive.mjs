@@ -1,6 +1,6 @@
 // A code archive laid out as a deployed function finds it, for EventVersionsLoaderTest:
 // a package under node_modules whose generated versions module imports the fixture.
-import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, readFileSync, renameSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -16,6 +16,16 @@ export function makeArchive(withModule) {
   if (withModule) {
     writeFileSync(join(pkg, "src", "PluginEventVersions.res.mjs"), `import ${JSON.stringify(fixture)};\n`);
   }
+  return root;
+}
+
+// The same, with the package a link to a folder outside the archive.
+export function makeLinkedArchive() {
+  const root = makeArchive(true);
+  const elsewhere = realpathSync(mkdtempSync(join(tmpdir(), "versions-package-")));
+  const pkg = join(root, "node_modules", "@fixture", "shop");
+  renameSync(pkg, join(elsewhere, "shop"));
+  symlinkSync(join(elsewhere, "shop"), pkg);
   return root;
 }
 

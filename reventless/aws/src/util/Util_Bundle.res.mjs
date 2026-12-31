@@ -395,9 +395,10 @@ function assertRuntimeExtensionImportsResolvable(extensionPackages, bundledPacka
   });
 }
 
-function buildCodeArchive(entryPointModule, packageDirs, extraStringAssetsOpt, bundleRuntimeExtensionsOpt) {
+function buildCodeArchive(entryPointModule, packageDirs, extraStringAssetsOpt, bundleRuntimeExtensionsOpt, readsAppEventsOpt) {
   let extraStringAssets = extraStringAssetsOpt !== undefined ? extraStringAssetsOpt : ({});
   let bundleRuntimeExtensions = bundleRuntimeExtensionsOpt !== undefined ? bundleRuntimeExtensionsOpt : true;
+  let readsAppEvents = readsAppEventsOpt !== undefined ? readsAppEventsOpt : true;
   let reExportCode = `export { handler } from "` + entryPointModule + `";`;
   let archiveContents = {};
   archiveContents["index.mjs"] = new (Pulumi.asset.StringAsset)(reExportCode);
@@ -412,7 +413,7 @@ function buildCodeArchive(entryPointModule, packageDirs, extraStringAssetsOpt, b
     extraStringAssets$1 = extraStringAssets;
   }
   let packageDirs$1;
-  if (bundleRuntimeExtensions && Primitive_object.notequal(EventVersionsLoader$ReventlessAws.modules(), [])) {
+  if (bundleRuntimeExtensions && readsAppEvents && Primitive_object.notequal(EventVersionsLoader$ReventlessAws.modules(), [])) {
     let dirs = Object.assign({}, packageDirs);
     EventVersionsLoader$ReventlessAws.modules().forEach(specifier => {
       let pkgName = extractPackageName(specifier);

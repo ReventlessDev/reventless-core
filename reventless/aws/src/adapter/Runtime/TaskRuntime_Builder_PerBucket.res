@@ -68,6 +68,7 @@ let forBucketCallback = (
   let {code, sourceCodeHash} = Util_Bundle.buildCodeArchive(
     ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/TaskBucketEntryPoint.mjs",
     ~packageDirs,
+    ~readsAppEvents=false,
   )
 
   let runtime = RuntimeEnvironment_Lambda.makeFromCodeAsset(

@@ -25,6 +25,9 @@ external lstatSync: string => stats = "lstatSync"
 
 @send external isSymbolicLink: stats => bool = "isSymbolicLink"
 
+/** Whether the path names a folder; `statSync`'s, a link's target. */
+@send external statsIsDirectory: stats => bool = "isDirectory"
+
 /** Stats what the path names, following a symbolic link to its target. Throws
     when nothing is there (`ENOENT`). */
 @module("node:fs")

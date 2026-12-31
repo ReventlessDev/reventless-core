@@ -51,6 +51,7 @@ let make = (
   let {code, sourceCodeHash} = Util_Bundle.buildCodeArchive(
     ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/PgChangeFeedRelayEntryPoint.res.mjs",
     ~packageDirs=Dict.make(),
+    ~readsAppEvents=false,
   )
 
   // HANDLER_CONFIG.logs[], serialized from the deploy-time-resolved Outputs.

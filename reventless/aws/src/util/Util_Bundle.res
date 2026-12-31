@@ -622,6 +622,10 @@ let buildCodeArchive = (
   // storage adapter. Support Lambdas that never fire the seam pass `false`
   // rather than carry modules they will not import.
   ~bundleRuntimeExtensions: bool=true,
+  // Whether this function reads or stores an app's event, and so needs the packages
+  // holding the versions modules. Default-on for the same reason as above; a function
+  // that reads none passes `false` and loads only those its own packages carry.
+  ~readsAppEvents: bool=true,
 ): codeArchive => {
   let reExportCode = `export { handler } from "${entryPointModule}";`
   let archiveContents: dict<Pulumi.Archive.assetOrArchive> = Dict.make()
@@ -641,7 +645,9 @@ let buildCodeArchive = (
     assets
   | _ => extraStringAssets
   }
-  let packageDirs = if bundleRuntimeExtensions && EventVersionsLoader.modules() != [] {
+  let packageDirs = if (
+    bundleRuntimeExtensions && readsAppEvents && EventVersionsLoader.modules() != []
+  ) {
     let dirs = packageDirs->Dict.copy
     EventVersionsLoader.modules()->Array.forEach(specifier => {
       let pkgName = extractPackageName(specifier)

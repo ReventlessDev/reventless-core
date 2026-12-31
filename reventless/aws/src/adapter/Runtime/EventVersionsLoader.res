@@ -93,13 +93,19 @@ let load = async (
 
 let root = "/var/task"
 
-/** The packages a code archive carries, scoped ones by their full name. */
+/** The packages a code archive carries, scoped ones by their full name. A link to a
+    folder counts as one: missing it would let an unlisted versions module through. */
 let archivePackages = (~root: string): array<string> => {
   let dir = NodePath.join([root, "node_modules"])
+  let isFolder = (path, entry) =>
+    entry->NodeFs.isDirectory ||
+      switch NodeFs.statSync(NodePath.join([path, entry->NodeFs.direntName])) {
+      | stats => stats->NodeFs.statsIsDirectory
+      | exception _ => false
+      }
   let names = path =>
     switch NodeFs.readdirSync(path, {withFileTypes: true}) {
-    | entries =>
-      entries->Array.filter(e => e->NodeFs.isDirectory)->Array.map(e => e->NodeFs.direntName)
+    | entries => entries->Array.filter(e => isFolder(path, e))->Array.map(e => e->NodeFs.direntName)
     | exception _ => []
     }
   dir

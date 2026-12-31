@@ -39,12 +39,13 @@ export function layArchive() {
   }
   if (process.env["DEPLOYED_WITHOUT_VERSIONS"] !== "1") {
     writeFileSync(join(src, "PluginEventVersions.res.mjs"), `import ${JSON.stringify(fixture("DeployedShopVersions"))};\n`);
-    writeFileSync(join(root, "eventVersions.json"), JSON.stringify([versionsModule]));
-  }
-  // The aggregates example's plugins, compiled as they are, beside the app.
-  for (const example of examplePackages) {
-    mkdirSync(join(root, "node_modules", dirname(example.name)), { recursive: true });
-    symlinkSync(join(testsDir, "..", "..", "..", "examples", example.dir), join(root, "node_modules", example.name));
+    // The aggregates example's plugins, compiled as they are, beside the app. Its catalog
+    // has old versions, so the list names its module as a deploy's would.
+    for (const example of examplePackages) {
+      mkdirSync(join(root, "node_modules", dirname(example.name)), { recursive: true });
+      symlinkSync(join(testsDir, "..", "..", "..", "examples", example.dir), join(root, "node_modules", example.name));
+    }
+    writeFileSync(join(root, "eventVersions.json"), JSON.stringify([versionsModule, catalogVersionsModule]));
   }
   process.env["LAMBDA_TASK_ROOT"] = root;
   return root;
@@ -54,6 +55,7 @@ const examplePackages = ["catalog", "catalog-spec", "ordering", "ordering-spec"]
   name: `@reventlessdev/online-shop-aggregates-${dir}`,
   dir: `online-shop-aggregates/${dir}`,
 }));
+const catalogVersionsModule = "@reventlessdev/online-shop-aggregates-catalog/src/PluginEventVersions.res.mjs";
 
 // ── The AWS calls ─────────────────────────────────────────────────────────────
 

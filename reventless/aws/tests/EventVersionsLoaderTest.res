@@ -7,6 +7,7 @@ open JestGlobals
 module EV = Reventless.EventVersions
 
 @module("./versionsArchive.mjs") external makeArchive: bool => string = "makeArchive"
+@module("./versionsArchive.mjs") external makeLinkedArchive: unit => string = "makeLinkedArchive"
 @module("./versionsArchive.mjs") external shellSource: string => string = "shellSource"
 @module("./versionsArchive.mjs") external writeList: (string, string) => unit = "writeList"
 @module("./versionsArchive.mjs")
@@ -51,6 +52,15 @@ describe("EventVersionsLoader", () => {
       expect(EV.modules())->toEqual([])
     },
   )
+
+  test("a package the archive links to counts as one of its packages", async () => {
+    let root = makeLinkedArchive()
+    expect(EventVersionsLoader.archivePackages(~root))->toEqual(["@fixture/shop"])
+    let message = await refusal(
+      () => EventVersionsLoader.ready(~root, ~loadModule=importFrom(root)),
+    )
+    expect(message->Option.mapOr(false, m => m->String.includes(url)))->toBe(true)
+  })
 
   test("an archive without versions modules loads nothing", async () => {
     let root = makeArchive(false)
@@ -103,17 +113,22 @@ describe("EventVersionsLoader", () => {
     async () => {
       let root = makeArchive(true)
       Util_Bundle.packageRootCache->Dict.set("@fixture/shop", `${root}/node_modules/@fixture/shop`)
-      let build = (~bundleRuntimeExtensions) =>
+      let build = (~bundleRuntimeExtensions, ~readsAppEvents=true) =>
         Util_Bundle.buildCodeArchive(
           ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/Entry.res.mjs",
           ~packageDirs=Dict.make(),
           ~bundleRuntimeExtensions,
+          ~readsAppEvents,
         ).sourceCodeHash
       let withVersions = build(~bundleRuntimeExtensions=true)
       let support = build(~bundleRuntimeExtensions=false)
+      // A function that reads no app event gets the list, not the packages.
+      let listOnly = build(~bundleRuntimeExtensions=true, ~readsAppEvents=false)
       expect(EventVersionsLoader.content())->toEqual(Some(list))
+      expect(listOnly != withVersions)->toBe(true)
       EV.reset()
       expect(build(~bundleRuntimeExtensions=true) != withVersions)->toBe(true)
+      expect(build(~bundleRuntimeExtensions=true, ~readsAppEvents=false) != listOnly)->toBe(true)
       expect(build(~bundleRuntimeExtensions=false))->toEqual(support)
     },
   )
@@ -130,6 +145,7 @@ describe("EventVersionsLoader", () => {
       "AutomationSliceEntryPoint.mjs",
       "EventMapperEntryPoint.mjs",
       "SideEffectEntryPoint.mjs",
+      "CounterEntryPoint.mjs",
     ]
     expect(
       shells->Array.filter(

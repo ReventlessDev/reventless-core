@@ -67,6 +67,7 @@ let forCommandTopic = (
   let {code, sourceCodeHash} = Util_Bundle.buildCodeArchive(
     ~entryPointModule="@reventlessdev/reventless-aws/src/adapter/Runtime/ExtensionPointEntryPoint.mjs",
     ~packageDirs,
+    ~readsAppEvents=false,
   )
 
   let runtime = RuntimeEnvironment_Lambda.makeFromCodeAsset(

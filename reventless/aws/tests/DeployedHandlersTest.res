@@ -209,13 +209,15 @@ describe("a deployed event collector whose mapping an older PPX compiled", () =>
 // Each fails the delivery, so it is tried again once the newer code is there; the DCB
 // command function refuses the command with the cause VERSION instead.
 describe("a deployed function given an event newer than its code", () => {
-  let failsTheDelivery = async (shell, ~stored=?, delivery) => {
+  // For that reason and no other, and having written nothing to `rows`.
+  let failsTheDelivery = async (shell, ~stored=?, ~rows="Nothing", delivery) => {
     let handler = await shop(shell)
     switch stored {
     | Some((table, item)) => store(table, [item])
     | None => store("Nothing", [])
     }
-    expect((await handler->invoke(delivery))->Result.isError)->toBe(true)
+    expect(await handler->invoke(delivery))->toEqual(Error("Message-Reventless.NewerEvent"))
+    expect(written(rows))->toEqual([])
   }
 
   test("the aggregate's function", () =>
@@ -228,12 +230,14 @@ describe("a deployed function given an event newer than its code", () => {
   test("the view", () =>
     failsTheDelivery(
       "StateViewSliceEntryPoint.mjs",
+      ~rows="ShopItems",
       streamDelivery(dcbStream, storedItemAdded(newer, "i-2")),
     )
   )
   test("the read model", () =>
     failsTheDelivery(
       "ReadModelEntryPoint.mjs",
+      ~rows="ShopShelves",
       streamDelivery(shelfStream, storedStocked(newer, "s-2")),
     )
   )
