@@ -13,6 +13,10 @@ type iamPolicy = {
 }
 let additionalIamPolicies: array<iamPolicy> = []
 
+// The functions this program made from a code asset: what a write that must follow them
+// (the record of the stored event shapes) depends on.
+let made: array<Pulumi.Resource.t> = []
+
 // CallbackFunction path — the last serialized-closure Lambda builder on AWS.
 //
 // REACHABLE, despite most deployments going through makeFromCodeAsset. Two
@@ -341,6 +345,7 @@ let makeFromCodeAsset: (
     },
     ~opts?,
   )
+  made->Array.push(lambda->Pulumi.Resource.makeFromJs)
 
   // DCB command-handler Lambdas: extract the provider-neutral metric lines
   // emitted by StateChangeSlice_Callback (`{reventlessMetric, slice, value}`)

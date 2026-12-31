@@ -589,7 +589,10 @@ let renderMain = (~config: Config.config): string => {
     // it. A promise rather than a top-level await: Pulumi `require`s the
     // program, which Node refuses for a module that awaits at the top level.
     // Pulumi resolves the promise in the stack outputs.
-    "let default = ReventlessAws.Platform.loadProvidedGroups()->Promise.thenResolve(() => {",
+    // So are the shapes its logs hold, which each plugin is compared with as it is built.
+    "let default = ReventlessAws.Platform.loadProvidedGroups()",
+    "->Promise.then(() => ReventlessAws.Platform.loadStoredEventShapes())",
+    "->Promise.thenResolve(() => {",
     "  let deployed = Platform.deployPlugin(~plugin=module(" ++ name ++ "))",
     // PostDeploy runs after the graph is registered (exports, cross-stack output).
     "  ReventlessInfra.DeployBootstrap.run(PostDeploy)",

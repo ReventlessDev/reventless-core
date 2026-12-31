@@ -3,3 +3,4 @@
 */
 module Table = DynamoDb_Table
 module Stream = DynamoDb_Stream
+module TableItem = DynamoDb_TableItem

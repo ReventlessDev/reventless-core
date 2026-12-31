@@ -45,8 +45,16 @@ describe("Codegen.renderMain", () => {
   // groups must be in before it.
   testSync("deploys the plugin once the user pool's groups are in", () =>
     expect(
-      at("ReventlessAws.Platform.loadProvidedGroups()->Promise.thenResolve(") > -1 &&
+      at("ReventlessAws.Platform.loadProvidedGroups()") > -1 &&
         at("ReventlessAws.Platform.loadProvidedGroups()") < at("Platform.deployPlugin("),
+    )->toBe(true)
+  )
+
+  // The deploy compares each plugin with what its logs hold while it builds it.
+  testSync("deploys the plugin once the shapes its logs hold are read", () =>
+    expect(
+      at("ReventlessAws.Platform.loadStoredEventShapes()") > -1 &&
+        at("ReventlessAws.Platform.loadStoredEventShapes()") < at("Platform.deployPlugin("),
     )->toBe(true)
   )
 

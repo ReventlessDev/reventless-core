@@ -1242,6 +1242,43 @@ URL and expects the failure.
 
 ### EH16 An AWS deploy compares what its logs hold
 
+**Built 2026-12-31** (`Platform_EventShapes`). The generated `Main.res` reads the records with
+`Platform.loadStoredEventShapes()` after the groups and before `deployPlugin`; the AWS platform's
+`onEventShapesHook` compares each plugin through `EventShapes.start`, the rules of the local store,
+and throws the `StoredEventsUnreadable` refusal; `deployPlugin` writes the compared records after
+`P.make()`.
+
+Decided alone 2026-12-31, each reversible before a release:
+
+- **Where the record lies:** one small DynamoDB table per plugin stack, named by the project and
+  the stack (`reventless-event-shapes-<project>-<stack>`), so the deploy can read it before it
+  builds anything, one item per plugin. It carries the stack's tags, so `seed:reset` empties it with
+  the event logs; it does so for both event log backends, since the Postgres DCB log changes nothing
+  about where the record lies. Not the event log tables themselves: their streams feed the views,
+  and a plugin with only a Postgres log or only aggregates has no one table of its own.
+- **How it is written:** a `TableItem` resource that depends on every function the program made
+  (`RuntimeEnvironment_Lambda.made`), so a preview writes nothing and a deploy that fails before
+  its functions writes no record. The item carries the deploy's time, so every deploy writes it and
+  a table a reset emptied gets the record back; the cost is a diff on that item at every preview.
+- **Which deployment it is:** the stack is looked up among the `environments.yaml` above the
+  program: a production environment gets the production wording; another shared one the kept wording
+  when production's branch holds a shape record of any of the app's plugins, else the reset; a stack
+  the file does not list (a review) the reset. Where there is no file, or the branches cannot be
+  read, the refusal gives both ways out and says why it cannot tell.
+- **A program that does not call `loadStoredEventShapes`** compares nothing and records nothing.
+- **Permissions:** the deploying principal needs `dynamodb:Scan` on the table; a table that exists
+  and cannot be read refuses the deploy, naming the permission.
+
+**Tests** (`Platform_EventShapesTest`): every row of the table of
+[EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) against records read as the deploy
+reads them, the wordings for production, a kept shared deployment, any other and an unknown one, a
+table not there yet and one that cannot be read, that the hook writes nothing and a refused plugin
+leaves nothing to write, that `write` registers the table and the item under Pulumi's mock runtime,
+that every deploy's item differs (the record comes back after a reset), and the deployment read from
+an `environments.yaml`. Not tried: a real deploy, and whether a function a builder makes inside an
+`Output.apply` after the plugin is built is among those the record waits for. Both are on the list
+of [EH17](#eh17-the-aws-part-is-tried-and-described).
+
 [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) compares a start with the shapes the log was last started with, on the local SQLite store only.
 This step does the same for AWS, at deploy, as [EHQ6](#6-open-questions) recommends. The table of [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) holds
 unchanged, and so do its messages for production, for a shared deployment and for any other.

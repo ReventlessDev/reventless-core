@@ -148,6 +148,24 @@ let platformStackReference = (): option<Pulumi.StackReference.t> =>
 let loadProvidedGroups = (): promise<unit> =>
   Platform_ProvidedGroups.load(~stackRef=platformStackReference())
 
+/** The table the record of a plugin stack's stored event shapes is kept in. */
+let eventShapesTableName = () =>
+  Platform_EventShapes.tableName(
+    ~project=Pulumi.Pulumi.getProjectName(),
+    ~stack=Pulumi.Pulumi.getStackName(),
+  )
+
+/** Read what this deployment's logs hold, so each plugin is compared with it while it is
+    built: a plugin stack's deploy program calls `deployPlugin` once this resolves. A
+    table that is not there yet holds no record; one that cannot be read refuses the deploy. */
+let loadStoredEventShapes = (): promise<unit> =>
+  Platform_EventShapes.load(
+    ~table=eventShapesTableName(),
+    ~read=Platform_EventShapes.scan(
+      ~region=Pulumi.Config.make(Some("aws"))->Pulumi.Config.get("region"),
+    ),
+  )
+
 /** The group a role resolves to — the name this platform writes into its
     directives, its shell configuration and the elevated groups. For code that
     grants access by group, so it never spells one itself. */
@@ -175,6 +193,14 @@ module MakeWithConfig = (
 ): (
   ReventlessInfra.Platform.T with type api = Types.AppSync.api and type role = Types.AppSync.role
 ) => {
+  // A deploy that read what its logs hold (`loadStoredEventShapes`) compares each plugin
+  // with it here, outside any `Output.apply`, so a preview refuses too.
+  ReventlessCore.Plugin_BuiltHook.setOnEventShapesHook(
+    Platform_EventShapes.hook(~deployment=() =>
+      Platform_EventShapes.deploymentOf(~cwd=NodeProcess.cwd(), ~stack=Pulumi.Pulumi.getStackName())
+    ),
+  )
+
   // The administrator group reads across every owner, unless the deployment says
   // otherwise.
   //
@@ -3070,6 +3096,11 @@ module MakeWithConfig = (
     AppSync_VisitorApi.host()
     module P = unpack(plugin)
     let pluginComponent = P.make()
+    // The record of what the logs hold now, written once the functions that read them are.
+    Platform_EventShapes.write(
+      ~name=eventShapesTableName(),
+      ~dependsOn=RuntimeEnvironment_Lambda.made,
+    )
     ReventlessCore.Plugin_Helpers.clearOffload()
     PersonCheckAlarm.make()
     // Where a visitor's request goes and what identifies the deployment to it:

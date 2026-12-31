@@ -6,8 +6,11 @@ ReventlessInfra.DeployBootstrap.run(PreDeploy)
 module Platform = ReventlessAws.Platform.Make()
 module Catalog = Plugin.Make(Platform)
 
-let default = ReventlessAws.Platform.loadProvidedGroups()->Promise.thenResolve(() => {
-  let deployed = Platform.deployPlugin(~plugin=module(Catalog))
-  ReventlessInfra.DeployBootstrap.run(PostDeploy)
-  deployed
-})
+let default =
+  ReventlessAws.Platform.loadProvidedGroups()
+  ->Promise.then(() => ReventlessAws.Platform.loadStoredEventShapes())
+  ->Promise.thenResolve(() => {
+    let deployed = Platform.deployPlugin(~plugin=module(Catalog))
+    ReventlessInfra.DeployBootstrap.run(PostDeploy)
+    deployed
+  })

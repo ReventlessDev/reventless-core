@@ -10,7 +10,7 @@ let Platform = Platform$ReventlessAws.Make({});
 
 let Registration = Plugin.Make(Platform);
 
-let $$default = Platform$ReventlessAws.loadProvidedGroups().then(() => {
+let $$default = Platform$ReventlessAws.loadProvidedGroups().then(() => Platform$ReventlessAws.loadStoredEventShapes()).then(() => {
   let deployed = Platform.deployPlugin({
     make: Registration.make
   }, undefined);

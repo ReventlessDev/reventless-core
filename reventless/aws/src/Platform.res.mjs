@@ -67,6 +67,7 @@ import * as DeploymentProvenance$Reventless from "@reventlessdev/reventless-spec
 import * as GraphQL_Stitcher$ReventlessCore from "@reventlessdev/reventless-core/src/components/Api/GraphQL_Stitcher.res.mjs";
 import * as NoEventMappings$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/NoEventMappings.res.mjs";
 import * as Platform_UiSlots$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_UiSlots.res.mjs";
+import * as Plugin_BuiltHook$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_BuiltHook.res.mjs";
 import * as QueryDb_Ordering$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/QueryDb_Ordering.res.mjs";
 import * as Upload_Presign_S3$ReventlessAws from "./adapter/Upload/Upload_Presign_S3.res.mjs";
 import * as Util_HostUiDomain$ReventlessAws from "./util/Util_HostUiDomain.res.mjs";
@@ -86,6 +87,7 @@ import * as Util_ResourceNaming$ReventlessAws from "./util/Util_ResourceNaming.r
 import * as AppSync_VisitorLimit$ReventlessAws from "./components/Api/AppSync_VisitorLimit.res.mjs";
 import * as Auth_ActiveRoleStore$ReventlessAws from "./adapter/Auth/Auth_ActiveRoleStore.res.mjs";
 import * as ClonerRunner_Fargate$ReventlessAws from "./plugin/cloner/ClonerRunner_Fargate.res.mjs";
+import * as Platform_EventShapes$ReventlessAws from "./Platform_EventShapes.res.mjs";
 import * as QueryEngine_DynamoDb$ReventlessAws from "./adapter/QueryEngine/QueryEngine_DynamoDb.res.mjs";
 import * as AppSync_VisitorGuards$ReventlessAws from "./components/Api/AppSync_VisitorGuards.res.mjs";
 import * as AppSync_VisitorSchema$ReventlessAws from "./components/Api/AppSync_VisitorSchema.res.mjs";
@@ -206,11 +208,20 @@ function loadProvidedGroups() {
   return Platform_ProvidedGroups$ReventlessAws.load(platformStackReference());
 }
 
+function eventShapesTableName() {
+  return Platform_EventShapes$ReventlessAws.tableName(Pulumi.getProject(), Pulumi.getStack());
+}
+
+function loadStoredEventShapes() {
+  return Platform_EventShapes$ReventlessAws.load(eventShapesTableName(), Platform_EventShapes$ReventlessAws.scan(new Pulumi.Config("aws").get("region")));
+}
+
 function webhookUrl() {
   return PluginRuntime_Builder$ReventlessAws.webhookUrlRef.contents;
 }
 
 function MakeWithConfig(Config) {
+  Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook(Platform_EventShapes$ReventlessAws.hook(() => Platform_EventShapes$ReventlessAws.deploymentOf(process.cwd(), Pulumi.getStack())));
   OwnerScope$Reventless.defaultElevatedRoles([Role$Reventless.admin]);
   Role$Reventless.provideGroupsFrom(() => [Role$Reventless.adminGroup()].concat(AccountsManifest$Reventless.declaredGroups()));
   Stdlib_Option.forEach(Config.commandHandlerConfig.aggregates, param => {
@@ -1621,6 +1632,7 @@ function MakeWithConfig(Config) {
     AppSync_VisitorLimit$ReventlessAws.configure(anonymousRequestLimit, anonymousViewLimit);
     AppSync_VisitorApi$ReventlessAws.host();
     let pluginComponent = plugin.make();
+    Platform_EventShapes$ReventlessAws.write(eventShapesTableName(), RuntimeEnvironment_Lambda$ReventlessAws.made);
     Plugin_Helpers$ReventlessCore.clearOffload();
     PersonCheckAlarm$ReventlessAws.make();
     let visitors = AppSync_VisitorApi$ReventlessAws.made();
@@ -1889,6 +1901,7 @@ function MakeWithConfig(Config) {
 
 function Make($star) {
   let commandHandlerConfig = {};
+  Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook(Platform_EventShapes$ReventlessAws.hook(() => Platform_EventShapes$ReventlessAws.deploymentOf(process.cwd(), Pulumi.getStack())));
   OwnerScope$Reventless.defaultElevatedRoles([Role$Reventless.admin]);
   Role$Reventless.provideGroupsFrom(() => [Role$Reventless.adminGroup()].concat(AccountsManifest$Reventless.declaredGroups()));
   Stdlib_Option.forEach(commandHandlerConfig.aggregates, param => {
@@ -3274,6 +3287,7 @@ function Make($star) {
     AppSync_VisitorLimit$ReventlessAws.configure(anonymousRequestLimit, anonymousViewLimit);
     AppSync_VisitorApi$ReventlessAws.host();
     let pluginComponent = plugin.make();
+    Platform_EventShapes$ReventlessAws.write(eventShapesTableName(), RuntimeEnvironment_Lambda$ReventlessAws.made);
     Plugin_Helpers$ReventlessCore.clearOffload();
     PersonCheckAlarm$ReventlessAws.make();
     let visitors = AppSync_VisitorApi$ReventlessAws.made();
@@ -3571,6 +3585,8 @@ export {
   platformStackRefCache,
   platformStackReference,
   loadProvidedGroups,
+  eventShapesTableName,
+  loadStoredEventShapes,
   groupOf,
   adminGroup,
   webhookUrl,

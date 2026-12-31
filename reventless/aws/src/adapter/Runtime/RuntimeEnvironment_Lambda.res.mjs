@@ -33,6 +33,8 @@ let additionalEnvVars = {};
 
 let additionalIamPolicies = [];
 
+let made = [];
+
 function make(name, handler, memorySizeOpt, timeoutOpt, opts) {
   let memorySize = memorySizeOpt !== undefined ? memorySizeOpt : 1024;
   let timeout = timeoutOpt !== undefined ? timeoutOpt : 30;
@@ -159,6 +161,7 @@ function makeFromCodeAsset(name, unitKind, componentKind, code, sourceCodeHash, 
     vpcConfig: vpcConfig,
     loggingConfig: Util_LambdaLogging$ReventlessAws.loggingConfigFor(logGroup)
   }, opts$1 !== undefined ? Primitive_option.valFromOption(opts$1) : undefined);
+  made.push(lambda);
   let extracted = (
     dcbMetrics ? Util_DcbMetrics$ReventlessAws.metricNames : []
   ).concat(metricNames);
@@ -234,6 +237,7 @@ function extractRetryCount(event) {
 export {
   additionalEnvVars,
   additionalIamPolicies,
+  made,
   make,
   makeFromCodeAsset,
   groupBySource,

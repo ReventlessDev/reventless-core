@@ -10,7 +10,7 @@ let Platform = Platform$ReventlessAws.Make({});
 
 let Ordering = Plugin.Make(Platform);
 
-let $$default = Platform$ReventlessAws.loadProvidedGroups().then(() => {
+let $$default = Platform$ReventlessAws.loadProvidedGroups().then(() => Platform$ReventlessAws.loadStoredEventShapes()).then(() => {
   let deployed = Platform.deployPlugin({
     make: Ordering.make
   }, undefined);

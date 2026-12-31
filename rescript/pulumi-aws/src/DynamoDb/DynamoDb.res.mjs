@@ -5,8 +5,11 @@ let Table;
 
 let Stream;
 
+let TableItem;
+
 export {
   Table,
   Stream,
+  TableItem,
 }
 /* No side effect */
