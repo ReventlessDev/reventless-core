@@ -42,7 +42,7 @@ it; decided for events with this plan) ·
 - *Do commands get a version too?* **No.** A command that does not fit is refused and sent again;
   nothing has to be translated. See [EH12](#eh12-a-command-that-does-not-fit-is-refused).
 
-**Id prefixes.** Steps are numbered EH1 to EH18 (**EH** for *event history*, the name this plan first gave to
+**Id prefixes.** Steps are numbered EH1 to EH19 (**EH** for *event history*, the name this plan first gave to
 an event's old versions), open questions EHQ1 to EHQ17.
 
 **Reviewed 2026-12-31** against the decoders and stores in the code. What the review added: upcasts are
@@ -1129,6 +1129,45 @@ yet that a function's own handler reads an old event. This step is done before t
 A handler that turns out not to read an old event is fixed in this step. One that cannot be started in
 a test is named here with the reason, and is not left out silently.
 
+### EH19 A deployed extension point finds an aliased delegate
+
+Added 2026-12-31. The tests of [EH18](#eh18-each-deployed-handler-reads-an-old-event) found a fault that has nothing to do with versions. It is fixed
+here because the example of [EH17](#eh17-the-aws-part-is-tried-and-described) has it.
+
+An extension point's mapping file names the component it publishes from. An alias is the usual way for
+an aggregate:
+
+```rescript
+module Delegate = Product
+```
+
+ReScript compiles an alias to nothing: the compiled file says `let Delegate;`, so its export is empty.
+The deployed event collector (`EventCollectorEntryPoint.mjs`) takes the delegate from that export and
+fails at its start. A delegate written inline is a real export and works, and so does the local
+platform, which never goes through the compiled export. In this repository both mapping files of
+`online-shop-aggregates` use the alias. Read in the code on 2026-12-31, not run.
+
+- **The mapping file exports the delegate's module URL**, as an extension's mapping does already:
+  there the PPX adds `delegateModuleUrl` (`gen_let_delegate_module_url`), for this same reason. It now
+  adds it to an `*_ExtensionPointMapping.res` file too, unless the file has one.
+- **The event collector imports the delegate from that URL** when the export is empty. A delegate that
+  is there is used as today.
+- **No module type changes.** The entry point imports the mapping file anyway and reads the URL from
+  it. So `ExtensionPointMapping.T` and `Mapping`, their hand-written implementers and the handler
+  configuration stay as they are.
+- **Neither one nor the other** (a file compiled by an older PPX) fails at the start with a message
+  that names the mapping file and says to rebuild it.
+- **The archive holds the delegate's package**, also where that is not the mapping file's own.
+
+**Tests:** the PPX adds the URL for an aliased and for an inline delegate, and leaves a hand-written
+one. The event collector's test of [EH18](#eh18-each-deployed-handler-reads-an-old-event) runs with an aliased delegate and with an inline one, and the
+follow-up noted there is taken out. The mapping files of `online-shop-aggregates` load through the
+entry point as they are compiled.
+
+To check in the same step and only note here: `Platform.ExtensionPoint` with two or three mappings
+hands on the first mapping's URL alone (`Mapping1.moduleUrl`). Say whether a deployed event collector
+then leaves out the others.
+
 ## Order
 
 Decided 2026-12-31: all steps but [EH10](#eh10-an-explicit-tag-key-also-names-the-partition), which is dropped, are built now ([EHQ5](#6-open-questions)). The reasons the plan first gave for
@@ -1151,7 +1190,7 @@ Four groups. The first three are each releasable on their own:
    This group touches every read path of every app, so the limits are in place before it lands.
 3. **Stamping and the rest:** [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), and the example and guide of [EH8](#eh8-tests-example-and-guide).
    [EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose) comes last and can wait for the first team that asks.
-4. **AWS**, added 2026-12-31: [EH15](#eh15-deployed-functions-read-old-versions), [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold), [EH17](#eh17-the-aws-part-is-tried-and-described) and [EH18](#eh18-each-deployed-handler-reads-an-old-event). The first three groups were built for the
+4. **AWS**, added 2026-12-31: [EH15](#eh15-deployed-functions-read-old-versions), [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold), [EH17](#eh17-the-aws-part-is-tried-and-described), [EH18](#eh18-each-deployed-handler-reads-an-old-event) and [EH19](#eh19-a-deployed-extension-point-finds-an-aliased-delegate). The first three groups were built for the
    local platform, where they can be tried. This group brings them to deployed functions, and it
    lands together with them.
 
