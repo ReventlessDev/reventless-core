@@ -2,9 +2,11 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** Built 2026-12-31, every step but [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped), with follow-ups the steps name: on AWS the versions are not
-registered (a deploy refuses a plugin with old versions, [EH7](#eh7-old-events-are-upcast-on-read)) and no stored shapes are compared at deploy
-([EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for)); the extension-point tables and view markers do not follow a pin ([EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses)); two GWT forms lack
+**Status:** Built 2026-12-31, every step but [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped), on the local platform and on AWS (group 4:
+deployed functions read old versions, [EH15](#eh15-deployed-functions-read-old-versions); an AWS deploy compares what its logs hold, [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold); what only a
+deploy can show is a list for the author to walk through, [EH17](#eh17-the-aws-part-is-tried-and-described)). Follow-ups the steps name: the local Postgres backend
+compares no stored shapes ([EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for)); a deployed extension point with two or three mappings publishes from the first only
+([EH19](#eh19-a-deployed-extension-point-finds-an-aliased-delegate)); what a function refused during a deploy is sent back by hand ([EHQ13](#6-open-questions)); the extension-point tables and view markers do not follow a pin ([EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses)); two GWT forms lack
 `storedEvent` ([EH8](#eh8-tests-example-and-guide)); the views of a corrected upcast are named by event type and rebuilt by hand ([EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events)); and
 giving up versions does not write the replacing upcast ([EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose)). Decided 2026-12-31: stored events are versioned, and
 every step of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is
@@ -884,17 +886,20 @@ before, 111 ms of old events).
 `items` with `PlaceOrder_Versions.res`; the CancelOrder decision, the Orders view and the AutoShipOrder
 automation each have a scenario reading a stored version 1. In `online-shop-aggregates`, Category's
 `Added` gained a required `featured` (`Category_Versions.res`), read by its decision and the
-Categories view, and the Products view reads a stored Product `Added` beside it unchanged. Both
-examples run locally only; the deployed hybrid example is left alone while AWS does not read old
-versions ([EH7](#eh7-old-events-are-upcast-on-read)). The app developer's page is
+Categories view, and the Products view reads a stored Product `Added` beside it unchanged. The dcb
+example runs locally only. The aggregates example also deploys to AWS by hand, to the `pr-verify`
+stacks, where it reads its old `Added` since group 4 ([EH17](#eh17-the-aws-part-is-tried-and-described)); the hybrid example, deployed to alpha, has no
+old versions. The app developer's page is
 [Changing an event that is already stored](../../packages/doc/docs-app/changing-stored-events.md); it
 replaces "Message Versioning" in
 [messages.md](../../packages/doc/docs-framework/internals/messages.md#message-versioning), and
 [the process guide](../guides/changing-an-event-that-is-already-stored.md) says what is built.
 
 Found while building: the first-upcast rule of [EH6](#eh6-events-are-stamped-on-write) fires on these examples, since the repository's `main`
-holds them without a record. They deploy nowhere, so each now has an `environments.yaml` that lists no
-environment, and nothing is production. (For a while the rule was narrowed to a production record of
+holds them without a record. Neither has a production deployment, so each now has an
+`environments.yaml` that names none: the dcb example's lists no environment, the aggregates
+example's only its `pr-verify` stack, as a test environment (corrected 2026-12-31 in
+[EH17](#eh17-the-aws-part-is-tried-and-described); before, its empty list also left the hand deploy matching no environment). (For a while the rule was narrowed to a production record of
 a framework that reads no versions; the third group's review showed that left it dead, since every
 record says it reads them, and it fires again while production's branch holds no record.)
 
@@ -934,7 +939,8 @@ Follow-up, decided alone 2026-12-31 as the smaller, reversible step: the AWS sid
 outside an `Output.apply`, reading a record item beside each log) and the local Postgres backend are not
 built. Both need a store item and a read at deploy that cannot be tried here; the hook is where they
 plug in. Until then the build check ([EH3](#eh3-a-changed-event-shape-fails-the-build)) is the gate for a deployed stack, and the refusal's wording
-for production and shared deployments is not used yet.
+for production and shared deployments is not used yet. The AWS side was built later the same day in
+[EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold), which uses that wording; the local Postgres backend is still a follow-up.
 
 **Each log keeps the shapes it was last started with**: for every event type, its version and its
 shape as [EH3](#eh3-a-changed-event-shape-fails-the-build) records it. There is no number to raise and nothing to accept. At each deploy and each
@@ -1305,6 +1311,54 @@ them in; the three wordings of the refusal; that a preview stores nothing; and a
 
 ### EH17 The AWS part is tried and described
 
+**Built 2026-12-31, as far as a run without a deploy can go.**
+
+- **The example:** `online-shop-aggregates/environments.yaml` names its one deployment,
+  `{ name: pr-verify, purpose: test, branch: pr-verify }`, and the note of [EH8](#eh8-tests-example-and-guide) says so. The first-upcast
+  check passes because the example has no production: no branch feeds one, so no production runs a
+  framework that reads no versions. Found on the way: with the empty list it had, the hand deploy from
+  `pr-verify` matched no environment and deployed nothing (`deploy-reventless-aws.yml`, *Resolve
+  environment*). The dcb example keeps its empty list; it has no deploy workflow.
+- **The size of a handler configuration:** nothing of this group enters a function's environment.
+  The versions list is a file in the code archive (`eventVersions.json`, [EH15](#eh15-deployed-functions-read-old-versions)) and the delegate's URL is read
+  from the mapping file ([EH19](#eh19-a-deployed-extension-point-finds-an-aliased-delegate)), so `Util_LambdaEnvBudget` sees the keys and values it saw before. Checked
+  by reading `Util_Bundle.buildCodeArchive` and the builders; there was nothing to measure.
+- **The start of a function**, measured 2026-12-31 with
+  [`scripts/measure-versions-start.mjs`](../../scripts/measure-versions-start.mjs) (21 fresh node
+  processes each, median): the seam every shell awaits takes 24.2 ms with an archive of the
+  aggregates catalog without a versions module and 26.2 ms with its `PluginEventVersions` (which
+  loads `Category_Versions` and what it imports); the whole process 44.7 ms and 46.1 ms. An upper
+  bound: a real function loads most of those modules for its handler anyway.
+- **The documentation:** the documentation page gained *On AWS* (the two deploys, the comparison at
+  deploy, and what happens to a message refused during a deploy); the process guide and this plan's
+  status no longer say that AWS does not read old versions.
+- **[EHQ13](#6-open-questions), what happens today** (read in the code, described on the page): a command through the API
+  is refused at once with the cause `VERSION`; a queued command is tried 5 times, 180 s apart, then
+  lands in one of the two shared dead-letter queues (14 days), whose function logs it and keeps it,
+  and is sent again by a redrive by hand; an event a log's stream delivers is retried, holding back
+  its shard, until newer code reads it or the stream drops it after 24 hours (the stream mappings
+  set no retry limit).
+
+**For the author to walk through on the `pr-verify` stacks** (the run deploys nothing):
+
+1. **The framework first, no upcast:** on `pr-verify`, take this branch's tip and put
+   `examples/online-shop-aggregates/catalog` back as it was before its upcast
+   (`git show a58d40ae4 -- examples/online-shop-aggregates/catalog | git apply -R --exclude='*Plugin.res*'`,
+   then `pnpm run generate` and a build in the catalog, which drop its versions module), commit,
+   push, and run
+   `gh workflow run deploy-online-shop-aggregates.yml --ref pr-verify`. The deploy finds no shape
+   record, starts, and writes one with `Category.Added` at version 1.
+2. Store a category (`Add` on `Category`) through the API, and note its id.
+3. **The upcast in a later deploy:** move `pr-verify` to this branch's tip and deploy again. The
+   deploy compares the record (version 1) with the code (version 2, an upcast from 1) and goes on.
+4. Read the category in the Categories view: it shows `featured: false`, the upcast's value. Send a
+   command that changes it; the event it stores carries `schemaVersion: 2` (look at the item in the
+   Category log's table).
+5. **The older code again:** deploy the commit of step 1 once more. The preview, before anything
+   changes, refuses with the reset wording: the log holds `Category.Added` at version 2, newer than
+   that code.
+6. Destroy the stacks, or run `pnpm run seed:reset` in `examples/online-shop-aggregates/platform-aws`.
+
 - **The example.** `online-shop-aggregates` has an event with an old version since [EH8](#eh8-tests-example-and-guide), and it is
   deployed to AWS by hand (`deploy-online-shop-aggregates.yml`, stack `pr-verify`). Its
   `environments.yaml` and the notes of [EH8](#eh8-tests-example-and-guide) say it runs locally only; both are corrected. The
@@ -1589,6 +1643,11 @@ the dead-letter handler does with such a message today.
 code*), and the dead-letter handler sends such messages back once the deploy has ended. Raising the
 number of receives for every failure would hold a broken message longer too. Measure a deploy before
 choosing the limit.
+Read 2026-12-31 in [EH17](#eh17-the-aws-part-is-tried-and-described), which builds nothing for it: the event queues were the open half, and an app's
+events reach their readers through the logs' streams, whose mappings set no retry limit, so a
+refused event is retried until the newer code reads it (or for 24 hours). Only queued commands can
+reach a dead-letter queue first; the dead-letter function keeps them and a redrive by hand sends them
+back. The documentation page says so. Still open: the recommendation above.
 
 **EHQ14. One way to rename an id and keep its stored key, or two?** `@dcbTag("productId") itemId`
 ([EH10](#eh10-an-explicit-tag-key-also-names-the-partition)) keeps the tag key and changes the stored

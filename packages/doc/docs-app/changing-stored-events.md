@@ -11,9 +11,9 @@
   `environments.yaml` names are.
 - *Is anything deleted by itself?* **Never.** A store that has to be reset says so and names the
   command.
-- *Does it work on AWS?* **Not yet for upcasts.** Pins, new optional fields and the build check work
-  everywhere; a deployed function does not read old versions yet, so a deploy refuses a plugin whose
-  events have old versions.
+- *Does it work on AWS?* **Yes.** Every deployed function reads old versions, and a deploy compares
+  each plugin with the shapes its logs hold. Deploy the framework release that reads versions once
+  before your first upcast; see [On AWS](#on-aws).
 
 ## In plain words
 
@@ -167,10 +167,48 @@ receives it (a missing field, or one the code does not know) is refused with `Un
 cause `VERSION`, and nothing is invented for it. Change a command in one deploy only by adding an
 optional field; a rename takes two deploys.
 
+## On AWS
+
+Each deployed function loads the old versions of its plugins' events at its start, from a list its
+code archive carries, and stamps what it stores as the local platform does. A function whose archive
+holds versions its list leaves out fails at its start rather than reading old events as current.
+
+**What you do:**
+
+1. **Deploy the framework release that reads versions,** with no upcast of your own yet. The build
+   check refuses an upcast until the branch that feeds production holds an `event-shapes.json`, which
+   this deploy brings.
+2. **Deploy your first upcast in a later deploy.** While a deploy runs, some functions still run the
+   code before it. Code from before the release that reads versions would read a stamped event as if
+   it were version 1; code from after it refuses one newer than itself, and the message is tried
+   again (below).
+
+**The deploy compares what the logs hold.** A deploy (and a preview) reads the shapes each plugin's
+logs were last deployed with, and refuses code that cannot read them, with the same rules and
+wording as the local store: on production and on a kept shared deployment it names the event and the
+field; on any other it names the reset (`pnpm run seed:reset` in the platform's folder). The record
+is written only by a deploy that got as far as its functions, and a reset removes it with the events.
+
+**A message refused while a deploy runs.** An event newer than the code that reads it, or a command
+that does not fit, is refused so that the newer code can take it:
+
+- A command sent through the API is answered at once with `CommandRejected` and the cause `VERSION`;
+  the client sends it again.
+- A queued command is tried 5 times, 3 minutes apart, about 15 minutes in all, and then moved to one
+  of the platform's two dead-letter queues (one for FIFO queues, one for the others), where it stays
+  for 14 days. A deploy can take about as long, so such a command may land there before the newer
+  code is out. Nothing sends it back by itself. Send it again once the deploy is done: in the SQS
+  console, *Start DLQ redrive* on the dead-letter queue (or `aws sqs start-message-move-task
+  --source-arn <its ARN>`) moves each message back to the queue it came from. That moves every message
+  there, so look at the dead-letter function's log first: it names each message's kind, never its
+  body. The dead-letter function holds each message it receives out of sight for 15 minutes, so a
+  redrive can take that long to reach all of them.
+- An event a log's stream delivers (to a view, a read model, an automation, an outbound translation,
+  an event mapper, a side effect, an extension point) is tried again and again, holding back the
+  events after it in its shard, until newer code reads it, or until the stream drops it after 24
+  hours.
+
 ## Not yet
 
-- A deployed AWS function does not read old versions yet. Deployed, it would read an old event as if
-  it were current and write new ones unstamped, so an AWS deploy (and preview) refuses a plugin whose
-  events have old versions. Pin stored names where you renamed.
-- A deployed stack does not yet compare its stored shapes at deploy; the build check is the gate.
 - Giving up versions does not yet write the one upcast for you.
+- The dead-letter queue does not yet send back by itself what was refused during a deploy.

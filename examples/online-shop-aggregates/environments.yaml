@@ -1,5 +1,10 @@
-# The environments this example deploys to: none. It runs on the local platform only, so no
-# deployment keeps its events, and the event-shapes check compares with no branch. Without
-# this file the check would take the repository's `main` branch for production.
+# The environments this example deploys to. It runs on the local platform, and is deployed
+# to AWS by hand only, from the `pr-verify` branch to the `pr-verify` stacks
+# (.github/workflows/deploy-online-shop-aggregates.yml), to verify a change and be destroyed
+# after. No production: no deployment keeps its events for good, so the event-shapes check
+# finds no production branch to compare a first upcast with, and a deploy whose code cannot
+# read what the stack holds is told to reset it. Without this file the check would take the
+# repository's `main` branch for production.
 # See docs/guides/deploy-environments.md.
-environments: []
+environments:
+  - { name: pr-verify, purpose: test, branch: pr-verify }

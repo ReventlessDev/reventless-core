@@ -1,13 +1,14 @@
 # Changing an event that is already stored
 
-> **Built 2026-12-31, with three parts still to come.** The plan is
+> **Built 2026-12-31, on the local platform and on AWS.** The plan is
 > [stored events keep their meaning when their shape changes](../plans/sury-event-schema-versioning.md);
 > the app developer's page is
-> [Changing an event that is already stored](../../packages/doc/docs-app/changing-stored-events.md).
-> Not yet built: a deployed AWS function does not read old versions (so an AWS deploy refuses a plugin
-> whose events have old versions), a deployed stack does not compare its
-> stored shapes at deploy (the build check is the gate; the local store does compare at start), and
-> the command that gives up versions production never held. Where a section below describes one of
+> [Changing an event that is already stored](../../packages/doc/docs-app/changing-stored-events.md),
+> whose [On AWS](../../packages/doc/docs-app/changing-stored-events.md#on-aws) says what an app on AWS
+> does. Deployed functions read old versions, and an AWS deploy compares each plugin with the shapes
+> its logs hold, as the local store does at its start. Not yet built: the command that writes the
+> one upcast when versions production never held are given up (the author writes it), and sending
+> back by itself what a function refused during a deploy. Where a section below describes one of
 > these, read "the framework does" as "the framework will do".
 
 **Questions and short answers**
@@ -154,8 +155,9 @@ like, with one upcast. After that, each further change of it is a new version wi
 
 ## What you see when something stops
 
-The build's and the local store's wording below is built and may differ in detail; the wording for a
-deployed stack is planned.
+The wording below is built, for the build, the local store and an AWS deploy, and may differ in
+detail. On AWS, "refuses to start" means the deploy (or its preview) refuses, before any function
+changes.
 
 **The build fails:**
 
@@ -260,6 +262,10 @@ built.
 - A rename takes two deploys: accept both names, then drop the old one when the queues are empty.
 - After a breaking change, commands in a dead-letter queue are discarded or entered again by hand,
   not redriven.
+- A command refused with the cause `VERSION` while a deploy ran is different: it did not fit the
+  code that took it, or that code met an event newer than itself. Once the deploy is done, redrive
+  it, and the newer code takes it. See
+  [On AWS](../../packages/doc/docs-app/changing-stored-events.md#on-aws).
 
 ## Questions
 
