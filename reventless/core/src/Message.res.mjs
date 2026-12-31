@@ -243,7 +243,6 @@ function deriveMeta(parent, service) {
     correlationId: parent.correlationId,
     causationId: parent.msgId,
     traceparent: parent.traceparent,
-    schemaVersion: parent.schemaVersion,
     headers: Message$ReventlessInfra.withoutStableIdHeader(parent.headers)
   };
 }

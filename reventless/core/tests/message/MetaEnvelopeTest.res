@@ -51,7 +51,7 @@ describe("Message.meta optional fields:", () => {
         ~causationId="parent-msg-id",
         ~traceparent="00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         ~correlationId="root-msg-id",
-        ~schemaVersion="1.2.0",
+        ~schemaVersion=2,
         ~headers,
       ),
       // Nothing writes `ip` any more; a message written before still carries it.
@@ -66,7 +66,7 @@ describe("Message.meta optional fields:", () => {
     ->toEqual(Some("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"))
     ->ignore
     expect(decoded.correlationId)->toBe("root-msg-id")->ignore
-    expect(decoded.schemaVersion)->toEqual(Some("1.2.0"))->ignore
+    expect(decoded.schemaVersion)->toEqual(Some(2))->ignore
     expect(
       decoded.headers
       ->Option.getOr(Dict.make())
@@ -98,13 +98,13 @@ describe("Message.deriveMeta:", () => {
     expect(leaf.causationId)->toEqual(Some(mid.msgId))
   })
 
-  testSync("inherits user/traceparent/schemaVersion/headers from parent, never ip", () => {
+  testSync("inherits user/traceparent/headers from parent, never ip or schemaVersion", () => {
     let parent = {
       ...generateMeta(
         ~service="svc",
         ~user="alice",
         ~traceparent="tp",
-        ~schemaVersion="1",
+        ~schemaVersion=2,
         ~headers=Dict.fromArray([("k", "v")]),
       ),
       ip: "10.0.0.1",
@@ -113,7 +113,7 @@ describe("Message.deriveMeta:", () => {
     expect(child.ip)->toEqual(None)->ignore
     expect(child.user)->toEqual(Some("alice"))->ignore
     expect(child.traceparent)->toEqual(Some("tp"))->ignore
-    expect(child.schemaVersion)->toEqual(Some("1"))->ignore
+    expect(child.schemaVersion)->toEqual(None)->ignore
     expect(child.headers->Option.getOr(Dict.make())->Dict.get("k"))->toEqual(Some("v"))
   })
 

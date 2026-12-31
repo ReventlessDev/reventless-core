@@ -89,7 +89,7 @@ module MakeCounterHandler = (
     // - fresh msgId + time
     // - causationId = source event's msgId
     // - service overridden to the target's name (this command is being routed to Target)
-    // - correlationId / ip / user / traceparent / schemaVersion / headers inherited
+    // - correlationId / user / traceparent / headers inherited
     meta: Message.deriveMeta(~parent=meta, ~service=Target.name),
     commandJson: command->Message.encode(Target.commandSchema),
     ?delay,

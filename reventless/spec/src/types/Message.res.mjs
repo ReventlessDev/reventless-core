@@ -30,7 +30,7 @@ let metaSchema = Sury.$schema(s => ({
   correlationId: s.m(Sury.string),
   causationId: s.m(Sury.$option(Sury.string)),
   traceparent: s.m(Sury.$option(Sury.string)),
-  schemaVersion: s.m(Sury.$option(Sury.string)),
+  schemaVersion: s.m(Sury.$option(Sury.int32)),
   headers: s.m(Sury.$option(Sury.record(Sury.string))),
   dataClass: s.m(Sury.$option(Sury.string)),
   keyRef: s.m(Sury.$option(Sury.string)),

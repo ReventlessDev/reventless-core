@@ -44,7 +44,6 @@ function deriveStableMeta(parent, service, index, itemOpt) {
     correlationId: parent.correlationId,
     causationId: parent.msgId,
     traceparent: parent.traceparent,
-    schemaVersion: parent.schemaVersion,
     headers: withStableIdHeader(parent.headers)
   };
 }

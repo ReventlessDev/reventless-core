@@ -294,10 +294,11 @@ let generateMeta = (
 //   - fresh `msgId` and `time`
 //   - `correlationId` inherited (so the chain root id stays stable)
 //   - `causationId` = parent.msgId (the *direct* parent)
-//   - `user`, `traceparent`, `schemaVersion`, `headers` inherited as-is,
+//   - `user`, `traceparent`, `headers` inherited as-is,
 //     never `ip`: the caller's address is personal data and stays out of every
 //     message a request causes
 //     except the stable-id mark: this id is fresh, so the child must not carry it
+//   - never `schemaVersion`: it describes the parent's own payload
 //   - `service` overridable; defaults to parent's service
 let deriveMeta = (~parent: meta, ~service=?) => {
   service: service->Option.getOr(parent.service),
@@ -307,7 +308,6 @@ let deriveMeta = (~parent: meta, ~service=?) => {
   causationId: parent.msgId,
   user: ?parent.user,
   traceparent: ?parent.traceparent,
-  schemaVersion: ?parent.schemaVersion,
   headers: ?ReventlessInfra.Message.withoutStableIdHeader(parent.headers),
 }
 

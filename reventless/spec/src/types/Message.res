@@ -63,8 +63,9 @@ type meta = {
       Intentionally all-lowercase: matches the HTTP header name, OpenTelemetry SDKs,
       and the CloudEvents distributed-tracing extension. */
   traceparent?: string,
-  /** Schema version stamp for this message's payload variant. Absent = unversioned. */
-  schemaVersion?: string,
+  /** Events only: the version of this event's details, from 1 up; absent means 1.
+      Set on the event it describes and never inherited. A command has no version. */
+  schemaVersion?: int,
   /** Extensible header bag for cross-cutting context (tenantId, feature flags, etc.).
       Absent when empty — consumers normalise with `->Option.getOr(Dict.make())`. */
   headers?: dict<string>,

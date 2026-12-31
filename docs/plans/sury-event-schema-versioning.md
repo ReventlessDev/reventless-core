@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** Planned. Nothing built. Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -566,6 +566,8 @@ of a field would add a version.
 ## Steps
 
 ### EH1 The stamp belongs to one message
+
+**Built 2026-12-31.** `schemaVersion?: int`; neither `deriveMeta` nor `deriveStableMeta` copies it.
 
 `deriveMeta` stops copying `schemaVersion`. `MetaEnvelopeTest` asserts the copy today and changes
 with it.

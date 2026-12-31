@@ -52,7 +52,7 @@ module Make = (
 
   // Derive meta for an event emitted from a command:
   //   - fresh msgId + time
-  //   - correlationId, ip, user, traceparent, schemaVersion, headers inherited from the command
+  //   - correlationId, user, traceparent, headers inherited from the command
   //   - causationId = the command's msgId (the *direct* parent of this event)
   //   - time: the command's `sentAt` where it has one, see `Message.eventMetaOf`
   let updateMeta = (command': Message.command'<'id, Spec.command>) =>

@@ -62,7 +62,7 @@ type meta = {
   correlationId: string,    // root id of the correlation chain (defaults to msgId)
   causationId?: string,     // id of the *direct* parent that caused this message
   traceparent?: string,     // W3C Trace Context header, opaque pass-through
-  schemaVersion?: string,   // schema version of this message's payload variant
+  schemaVersion?: int,      // events only: the version of the event's details, absent = 1
   headers?: dict<string>,   // extensible bag (tenantId, feature flags, etc.)
 }
 ```
@@ -93,7 +93,7 @@ One caveat on `recordedAt`'s provenance across delivery paths: on the AWS (Dynam
 
 **Building meta**:
 - `Message.generateMeta(~service, ~ip=?, ~user=?, ~causationId=?, ~traceparent=?, ~correlationId=?, ~schemaVersion=?, ~headers=?)` — root meta for messages starting a new chain.
-- `Message.deriveMeta(~parent, ~service=?)` — child meta for messages emitted in response to a triggering message. Sets `causationId = parent.msgId`, inherits `correlationId` (so the chain root id stays stable), inherits `user` / `traceparent` / `schemaVersion` / `headers` (never `ip`), and produces a fresh `msgId` + `time`. The framework uses this in `Aggregate_Callback`, `StateChangeSlice_Callback`, `EventMapper_Callback`, and `Extension_Operations.forwardCommand`.
+- `Message.deriveMeta(~parent, ~service=?)` — child meta for messages emitted in response to a triggering message. Sets `causationId = parent.msgId`, inherits `correlationId` (so the chain root id stays stable), inherits `user` / `traceparent` / `headers` (never `ip`, never `schemaVersion`, which describes the parent's own payload), and produces a fresh `msgId` + `time`. The framework uses this in `Aggregate_Callback`, `StateChangeSlice_Callback`, `EventMapper_Callback`, and `Extension_Operations.forwardCommand`.
 - `Message.deriveStableMeta(~parent, ~service, ~index, ~item=?)` — the same envelope for a message a **mapping** derives from another, with a `msgId` that is a function of its input (a name-based UUID over the parent's `msgId`, the emitting service and the action's position in the mapping's result). An extension point's published events and an Extension's commands are built this way: a mapping run again on a redelivered input mints the same ids, so a handler can tell a repeat from a new fact, and `causationId` names the parent at every hop of the chain from the provider's stored event to the consumer's command. Two inputs, or two actions of one input, never collide. The result is marked with the `reventless-stable-id` header (`Message.hasStableMsgId`), which `deriveMeta` strips again, so the mark never outlives the id. Delivery is at-least-once, and this is what makes "once" possible downstream: the aggregate and slice handlers accept a marked command whose events the stream or partition already holds (an event's `causationId` equals the command's `msgId`) without deciding it again, before the ownership check and before `decide`. Such a command reads its whole stream or partition instead of a cached delta; a command with a fresh id pays nothing.
 
 **Purpose**:

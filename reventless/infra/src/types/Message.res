@@ -60,6 +60,5 @@ let deriveStableMeta = (
   causationId: parent.msgId,
   user: ?parent.user,
   traceparent: ?parent.traceparent,
-  schemaVersion: ?parent.schemaVersion,
   headers: withStableIdHeader(parent.headers),
 }
