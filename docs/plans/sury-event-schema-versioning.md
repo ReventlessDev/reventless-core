@@ -2,9 +2,13 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform), [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), [EH8](#eh8-tests-example-and-guide), [EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose) (without the codemod). Decided 2026-12-31: stored events are versioned, and every step
-of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
-11.1.0, the latest release.<br/>
+**Status:** Built 2026-12-31, every step but [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped), with follow-ups the steps name: on AWS the versions are not
+registered (a deploy refuses a plugin with old versions, [EH7](#eh7-old-events-are-upcast-on-read)) and no stored shapes are compared at deploy
+([EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for)); the extension-point tables and view markers do not follow a pin ([EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses)); two GWT forms lack
+`storedEvent` ([EH8](#eh8-tests-example-and-guide)); the views of a corrected upcast are named by event type and rebuilt by hand ([EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events)); and
+giving up versions does not write the replacing upcast ([EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose)). Decided 2026-12-31: stored events are versioned, and
+every step of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is
+met: core runs sury 11.1.0, the latest release.<br/>
 **Relates to:**
 [the versioning decision](Backlog/persisted-data-versioning-decision.md) (version stored data, or reset
 it; decided for events with this plan) ·
@@ -594,7 +598,7 @@ slice refuses the command with the platform code `UnreadableEvent` (cause `INFRA
 aggregate's replay fails, naming the aggregate; a read model's mapping warns and skips. The fill
 stays for the envelope, and for the event details of a schema registered with
 `Message.healOnRead`, which the plugin registry's `PluginSpec` is. The newer-version case and its
-cause of its own come with the versions ([EH7](#eh7-old-events-are-upcast-on-read)). Chosen alone, asked as Q1: the error code
+cause of its own come with the versions ([EH7](#eh7-old-events-are-upcast-on-read)). Chosen alone, and asked of the author with the run's first question: the error code
 `UnreadableEvent`.
 
 `DcbDecode` tells "not a type I consume" apart from "a type I consume, but unreadable". A state-change
@@ -1044,7 +1048,7 @@ through the wrong upcast is wrong, and nothing shows it: the upcast keeps its nu
 case does not declare, and raises `Message.UnfitCommand`. The three places refuse it with
 `CommandTopic_Helpers.refuseUnfit`: the code `UnfitCommand`, the new cause `VERSION`
 (`VersionMismatch`), and an `Error` for the queue. Forwarded commands are decoded by the extension
-point, not here, so they are left as they are ([EHQ12](#6-open-questions)). Chosen alone, asked as Q1: the names
+point, not here, so they are left as they are ([EHQ12](#6-open-questions)). Chosen alone, and asked of the author with the run's first question: the names
 `UnfitCommand` and `VERSION`.
 
 A command is a request, not a stored fact. It needs no version: one that does not fit can be refused
