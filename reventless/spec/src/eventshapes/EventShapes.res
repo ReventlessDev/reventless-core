@@ -116,7 +116,29 @@ type file = {
   /** Built on a framework that reads versions, so a stamped event is not misread. */
   readsVersions: bool,
   logs: dict<dict<eventShape>>,
+  /** Versions given up on purpose, as `ProductAdded (slices): 2 to 3`: no upcast leads from
+      them any more, and only a deployment that is not production may have stored them. */
+  givenUp?: array<string>,
 }
+
+/** The line that gives up versions `from` to `to_` of an event type in a log. */
+let givenUpLine = (~log, ~eventType, ~from, ~to_) =>
+  `${eventType} (${log}): ${from->Int.toString} to ${to_->Int.toString}`
+
+/** Whether `version` of an event type was given up on purpose. */
+let isGivenUp = (file: file, ~log, ~eventType, ~version) =>
+  file.givenUp
+  ->Option.getOr([])
+  ->Array.some(line =>
+    switch line->String.split(": ") {
+    | [head, range] if head == `${eventType} (${log})` =>
+      switch range->String.split(" to ")->Array.map(n => Int.fromString(n)) {
+      | [Some(from), Some(to_)] => version >= from && version <= to_
+      | _ => false
+      }
+    | _ => false
+    }
+  )
 
 let slicesLog = "slices"
 let aggregateLog = (name: string) => `aggregate:${name}`
@@ -316,7 +338,9 @@ let describeShape = (shape: JSON.t): string =>
 /** Why code recorded as `current` cannot read the events a deployment recorded as
     `kept` holds: one sentence per event type, naming it and its fields, never a value.
     `where` names the deployment ("production holds"). */
-let unreadable = (~where: string, ~kept: file, ~current: file): array<string> =>
+let unreadable = (~where: string, ~kept: file, ~current: file, ~production: bool=true): array<
+  string,
+> =>
   kept.logs
   ->Dict.toArray
   ->Array.flatMap(((log, keptTypes)) => {
@@ -349,6 +373,8 @@ let unreadable = (~where: string, ~kept: file, ~current: file): array<string> =>
           [says(`this code is older: it has version ${c.version->Int.toString}`)]
         } else {
           switch c.old->Option.flatMap(o => o->Dict.get(k.version->Int.toString)) {
+          // Given up on purpose: a deployment other than production that stored it is reset.
+          | None if !production && current->isGivenUp(~log, ~eventType, ~version=k.version) => []
           | None => [says(`this code has no upcast from version ${k.version->Int.toString}`)]
           | Some(oldShape) =>
             switch misfits(~path="", k.shape, oldShape) {

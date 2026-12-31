@@ -28,21 +28,29 @@ check-event-shapes --root .
 
 let fileName = "event-shapes.json"
 
-type args = {update: bool, roots: array<string>}
+type args = {update: bool, roots: array<string>, giveUp: array<string>}
 
-let usage = `Usage: check-event-shapes [--root <dir>]... [--update]
+let usage = `Usage: check-event-shapes [--root <dir>]... [--update] [--give-up <Event>:<from>-<to>]...
 
-  --root <dir>   an app whose plugins are checked; repeatable.
-                 Without one, every directory under ./examples
-  --update       rewrite each plugin's event-shapes.json instead of comparing it
+  --root <dir>        an app whose plugins are checked; repeatable.
+                      Without one, every directory under ./examples
+  --update            rewrite each plugin's event-shapes.json instead of comparing it
+  --give-up <spec>    with --update: record that versions <from> to <to> of an event were
+                      given up on purpose (ProductAdded:2-3). Production may hold none of
+                      them, and the versions file holds none of them any more; every other
+                      deployment that stored them is reset
 
 A stale file, a change the kept deployments' events cannot be read through, and an
 unreadable plugin exit 1.`
 
 let parseArgs = (argv: array<string>): result<args, string> =>
-  CliArgs.parse(~bools=["update"], ~lists=["root"], argv)
+  CliArgs.parse(~bools=["update"], ~lists=["root", "give-up"], argv)
   ->Result.flatMap(CliArgs.noPositionals)
-  ->Result.map(a => {update: a->CliArgs.bool("update"), roots: a->CliArgs.strings("root")})
+  ->Result.map(a => {
+    update: a->CliArgs.bool("update"),
+    roots: a->CliArgs.strings("root"),
+    giveUp: a->CliArgs.strings("give-up"),
+  })
 
 let cli: CliArgs.cli<args> = {bin: "check-event-shapes", usage, parse: parseArgs}
 
@@ -254,7 +262,12 @@ let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file
       firstUpcast->Array.concat(
         inProduction
           ? records->Array.flatMap(((r, kept)) =>
-              EventShapes.unreadable(~where=`${r.label} holds`, ~kept, ~current)
+              EventShapes.unreadable(
+                ~where=`${r.label} holds`,
+                ~kept,
+                ~current,
+                ~production=r.production,
+              )
             )
           : [],
       ),
@@ -262,10 +275,69 @@ let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file
   }
 }
 
+// ── Giving up versions ──────────────────────────────────────────────────────
+
+/** The given-up line a `--give-up` asks for, where this plugin has the event: refused when
+    production holds one of the versions, or the versions file still describes one. */
+let giveUpLine = (
+  ~pluginDir,
+  ~refs: array<keptRef>,
+  ~current: EventShapes.file,
+  spec: string,
+): option<result<string, string>> =>
+  switch spec->String.split(":") {
+  | [eventType, range] =>
+    switch range->String.split("-")->Array.map(n => Int.fromString(n)) {
+    | [Some(from), Some(to_)] if from <= to_ =>
+      current.logs
+      ->Dict.toArray
+      ->Array.find(((_, types)) => types->Dict.get(eventType)->Option.isSome)
+      ->Option.map(((log, types)) => {
+        let shape = types->Dict.getUnsafe(eventType)
+        let described =
+          Array.fromInitializer(~length=to_ - from + 1, i => from + i)->Array.filter(v =>
+            shape.old->Option.flatMap(o => o->Dict.get(v->Int.toString))->Option.isSome
+          )
+        let held =
+          refs
+          ->Array.filter(r => r.production)
+          ->Array.filterMap(r =>
+            switch recordAt(~pluginDir, r.ref) {
+            | Ok(Some(file)) =>
+              file.logs
+              ->Dict.get(log)
+              ->Option.flatMap(t => t->Dict.get(eventType))
+              ->Option.flatMap(
+                k =>
+                  k.version >= from
+                    ? Some(`${r.label} holds version ${k.version->Int.toString}`)
+                    : None,
+              )
+            | _ => None
+            }
+          )
+        switch (described, held->Array.get(0)) {
+        | ([], None) => Ok(EventShapes.givenUpLine(~log, ~eventType, ~from, ~to_))
+        | (_, Some(h)) => Error(`${eventType}: ${h}; production's versions are never given up`)
+        | (vs, None) =>
+          Error(
+            `${eventType}: the versions file still describes ${vs
+              ->Array.map(v => `V${v->Int.toString}`)
+              ->Array.join(
+                ", ",
+              )}; let the version below lead to the current shape, remove them and give up again`,
+          )
+        }
+      })
+    | _ => Some(Error(`--give-up ${spec}: write <Event>:<from>-<to>`))
+    }
+  | _ => Some(Error(`--give-up ${spec}: write <Event>:<from>-<to>`))
+  }
+
 // ── The run ─────────────────────────────────────────────────────────────────
 
 let main = () =>
-  CliArgs.run(cli, async ({update, roots}) => {
+  CliArgs.run(cli, async ({update, roots, giveUp}) => {
     let failures = []
     let checked = ref(0)
     for i in 0 to appDirs(roots)->Array.length - 1 {
@@ -280,8 +352,44 @@ let main = () =>
           failures->Array.push(`${label}: ${loaded.error->Option.getOr("cannot load")}`)
         } else {
           checked := checked.contents + 1
-          let current = recordOf(loaded)
           let path = NodePath.join([pluginDir, fileName])
+          let committed = switch NodeFs.readFileSync(path)->EventShapes.parse {
+          | Ok(file) => Some(file)
+          | Error(_) => None
+          | exception _ => None
+          }
+          // The versions given up are a declaration the file keeps, not something derived.
+          let current = {
+            ...recordOf(loaded),
+            givenUp: ?(committed->Option.flatMap(c => c.givenUp)),
+          }
+          let current = if update {
+            let lines = giveUp->Array.filterMap(spec =>
+              switch refs {
+              | Ok(refs) => giveUpLine(~pluginDir, ~refs, ~current, spec)
+              | Error(e) => Some(Error(e))
+              }
+            )
+            lines->Array.forEach(line =>
+              switch line {
+              | Error(e) => failures->Array.push(`${label}: ${e}`)
+              | Ok(_) => ()
+              }
+            )
+            switch lines->Array.filterMap(l => l->Result.mapOr(None, l => Some(l))) {
+            | [] => current
+            | added => {
+                ...current,
+                givenUp: current.givenUp
+                ->Option.getOr([])
+                ->Array.concat(
+                  added->Array.filter(l => !(current.givenUp->Option.getOr([])->Array.includes(l))),
+                ),
+              }
+            }
+          } else {
+            current
+          }
           if update {
             // A corrected upcast: what was built through the wrong one is rebuilt.
             switch NodeFs.readFileSync(path)->EventShapes.parse {

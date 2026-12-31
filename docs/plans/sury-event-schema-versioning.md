@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform), [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), [EH8](#eh8-tests-example-and-guide). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform), [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), [EH8](#eh8-tests-example-and-guide), [EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose) (without the codemod). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -1163,6 +1163,19 @@ code (`pld_name`), so a pin is invisible to them. Read in the PPX source on 2026
 With it a rename needs neither a reset nor an upcast.
 
 ### EH14 Versions production never held can be given up on purpose
+
+**Built 2026-12-31, except the rewrite of the versions file.** `check-event-shapes --update --give-up
+ProductAdded:2-3` records `ProductAdded (slices): 2 to 3` in the shape file's `givenUp`, which
+`--update` keeps from then on. It refuses while production's record holds one of the versions, or
+while the versions file still describes one. The check accepts a shared deployment's version that was
+given up, and never production's; a local store that stored one refuses its start and names the reset.
+The outer module's `let current = N` keeps the numbers ([EH5](#eh5-versions-files-in-the-ppx-and-the-generator)), and the version's number comes from its module's
+name ([EH4](#eh4-the-eventversions-module)).
+
+Follow-up, decided alone 2026-12-31 as the smaller step the plan allows ("can wait for the first team
+that asks"): the command does not yet write the replacing upcast. Composing it from the removed
+modules means moving their code, whose `Next` the PPX gives, into the one left; for now the author
+writes that upcast, which the plan expects them to simplify anyway.
 
 A shared deployment keeps its events once the app is in production ([§4.3](#43-which-deployments-keep-their-events)), so a shape that only it
 stored keeps its version. An event reworked four times before a release then carries four versions.

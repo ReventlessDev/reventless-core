@@ -2,6 +2,7 @@
 
 import * as Nodefs from "node:fs";
 import * as Nodepath from "node:path";
+import * as Stdlib_Int from "@rescript/runtime/lib/es6/Stdlib_Int.js";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
@@ -14,19 +15,27 @@ import * as DeploymentProvenance$Reventless from "../types/DeploymentProvenance.
 
 let fileName = "event-shapes.json";
 
-let usage = `Usage: check-event-shapes [--root <dir>]... [--update]
+let usage = `Usage: check-event-shapes [--root <dir>]... [--update] [--give-up <Event>:<from>-<to>]...
 
-  --root <dir>   an app whose plugins are checked; repeatable.
-                 Without one, every directory under ./examples
-  --update       rewrite each plugin's event-shapes.json instead of comparing it
+  --root <dir>        an app whose plugins are checked; repeatable.
+                      Without one, every directory under ./examples
+  --update            rewrite each plugin's event-shapes.json instead of comparing it
+  --give-up <spec>    with --update: record that versions <from> to <to> of an event were
+                      given up on purpose (ProductAdded:2-3). Production may hold none of
+                      them, and the versions file holds none of them any more; every other
+                      deployment that stored them is reset
 
 A stale file, a change the kept deployments' events cannot be read through, and an
 unreadable plugin exit 1.`;
 
 function parseArgs(argv) {
-  return Stdlib_Result.map(Stdlib_Result.flatMap(CliArgs$Reventless.parse(undefined, ["update"], ["root"], undefined, argv), CliArgs$Reventless.noPositionals), a => ({
+  return Stdlib_Result.map(Stdlib_Result.flatMap(CliArgs$Reventless.parse(undefined, ["update"], [
+    "root",
+    "give-up"
+  ], undefined, argv), CliArgs$Reventless.noPositionals), a => ({
     update: CliArgs$Reventless.bool(a, "update"),
-    roots: CliArgs$Reventless.strings(a, "root")
+    roots: CliArgs$Reventless.strings(a, "root"),
+    giveUp: CliArgs$Reventless.strings(a, "give-up")
   }));
 }
 
@@ -317,12 +326,78 @@ function keptFindings(pluginDir, refs, current) {
     ) : [];
   return {
     TAG: "Ok",
-    _0: firstUpcast.concat(inProduction ? records.flatMap(param => EventShapes$Reventless.unreadable(param[0].label + ` holds`, param[1], current)) : [])
+    _0: firstUpcast.concat(inProduction ? records.flatMap(param => {
+        let r = param[0];
+        return EventShapes$Reventless.unreadable(r.label + ` holds`, param[1], current, r.production);
+      }) : [])
+  };
+}
+
+function giveUpLine(pluginDir, refs, current, spec) {
+  let match = spec.split(":");
+  if (match.length !== 2) {
+    return {
+      TAG: "Error",
+      _0: `--give-up ` + spec + `: write <Event>:<from>-<to>`
+    };
+  }
+  let eventType = match[0];
+  let range = match[1];
+  let match$1 = range.split("-").map(n => Stdlib_Int.fromString(n, undefined));
+  if (match$1.length === 2) {
+    let from = match$1[0];
+    if (from !== undefined) {
+      let to_ = match$1[1];
+      if (to_ !== undefined && from <= to_) {
+        return Stdlib_Option.map(Object.entries(current.logs).find(param => Stdlib_Option.isSome(param[1][eventType])), param => {
+          let log = param[0];
+          let shape = param[1][eventType];
+          let described = Stdlib_Array.fromInitializer((to_ - from | 0) + 1 | 0, i => from + i | 0).filter(v => Stdlib_Option.isSome(Stdlib_Option.flatMap(shape.old, o => o[v.toString()])));
+          let held = Stdlib_Array.filterMap(refs.filter(r => r.production), r => {
+            let match = recordAt(pluginDir, r.ref);
+            if (match.TAG !== "Ok") {
+              return;
+            }
+            let file = match._0;
+            if (file !== undefined) {
+              return Stdlib_Option.flatMap(Stdlib_Option.flatMap(file.logs[log], t => t[eventType]), k => {
+                if (k.version >= from) {
+                  return r.label + ` holds version ` + k.version.toString();
+                }
+              });
+            }
+          });
+          let match = held[0];
+          if (described.length === 0 && match === undefined) {
+            return {
+              TAG: "Ok",
+              _0: EventShapes$Reventless.givenUpLine(log, eventType, from, to_)
+            };
+          }
+          if (match !== undefined) {
+            return {
+              TAG: "Error",
+              _0: eventType + `: ` + match + `; production's versions are never given up`
+            };
+          } else {
+            return {
+              TAG: "Error",
+              _0: eventType + `: the versions file still describes ` + described.map(v => `V` + v.toString()).join(", ") + `; let the version below lead to the current shape, remove them and give up again`
+            };
+          }
+        });
+      }
+    }
+  }
+  return {
+    TAG: "Error",
+    _0: `--give-up ` + spec + `: write <Event>:<from>-<to>`
   };
 }
 
 function main() {
   return CliArgs$Reventless.run(cli, undefined, undefined, async param => {
+    let giveUp = param.giveUp;
     let roots = param.roots;
     let update = param.update;
     let failures = [];
@@ -337,39 +412,81 @@ function main() {
         let loaded = await LoadPluginEventsMjs.loadPluginEvents(pluginDir);
         if (loaded.ok) {
           checked = checked + 1 | 0;
-          let current = recordOf(loaded);
           let path = Nodepath.join(pluginDir, fileName);
+          let committed;
+          let exit = 0;
+          let file;
+          try {
+            file = EventShapes$Reventless.parse(Nodefs.readFileSync(path, "utf8"));
+            exit = 1;
+          } catch (exn) {
+            committed = undefined;
+          }
+          if (exit === 1) {
+            committed = file.TAG === "Ok" ? file._0 : undefined;
+          }
+          let newrecord = {...recordOf(loaded)};
+          newrecord.givenUp = Stdlib_Option.flatMap(committed, c => c.givenUp);
+          let current;
           if (update) {
-            let exit = 0;
-            let committed;
-            try {
-              committed = EventShapes$Reventless.parse(Nodefs.readFileSync(path, "utf8"));
-              exit = 1;
-            } catch (exn) {
-              
+            let lines = Stdlib_Array.filterMap(giveUp, spec => {
+              if (refs.TAG === "Ok") {
+                return giveUpLine(pluginDir, refs._0, newrecord, spec);
+              } else {
+                return {
+                  TAG: "Error",
+                  _0: refs._0
+                };
+              }
+            });
+            lines.forEach(line => {
+              if (line.TAG === "Ok") {
+                return;
+              }
+              failures.push(label + `: ` + line._0);
+            });
+            let added = Stdlib_Array.filterMap(lines, l => Stdlib_Result.mapOr(l, undefined, l => l));
+            if (added.length !== 0) {
+              let newrecord$1 = {...newrecord};
+              newrecord$1.givenUp = Stdlib_Option.getOr(newrecord.givenUp, []).concat(added.filter(l => !Stdlib_Option.getOr(newrecord.givenUp, []).includes(l)));
+              current = newrecord$1;
+            } else {
+              current = newrecord;
             }
-            if (exit === 1 && committed.TAG === "Ok") {
-              EventShapes$Reventless.corrections(committed._0, current).forEach(event => {
-                console.log(label + `: ` + event + ` was corrected; rebuild the views that read it from the log, and know that open work items keep the old value`);
-              });
-            }
-            Nodefs.writeFileSync(path, EventShapes$Reventless.print(current), "utf8");
           } else {
+            current = newrecord;
+          }
+          if (update) {
             let exit$1 = 0;
             let committed$1;
             try {
               committed$1 = EventShapes$Reventless.parse(Nodefs.readFileSync(path, "utf8"));
               exit$1 = 1;
             } catch (exn$1) {
+              
+            }
+            if (exit$1 === 1 && committed$1.TAG === "Ok") {
+              EventShapes$Reventless.corrections(committed$1._0, current).forEach(event => {
+                console.log(label + `: ` + event + ` was corrected; rebuild the views that read it from the log, and know that open work items keep the old value`);
+              });
+            }
+            Nodefs.writeFileSync(path, EventShapes$Reventless.print(current), "utf8");
+          } else {
+            let exit$2 = 0;
+            let committed$2;
+            try {
+              committed$2 = EventShapes$Reventless.parse(Nodefs.readFileSync(path, "utf8"));
+              exit$2 = 1;
+            } catch (exn$2) {
               failures.push(label + `: no ` + fileName + `; run check-event-shapes --update and commit it`);
             }
-            if (exit$1 === 1) {
-              if (committed$1.TAG === "Ok") {
-                if (EventShapes$Reventless.stale(committed$1._0, current)) {
+            if (exit$2 === 1) {
+              if (committed$2.TAG === "Ok") {
+                if (EventShapes$Reventless.stale(committed$2._0, current)) {
                   failures.push(label + `: ` + fileName + ` is stale; run check-event-shapes --update and commit it`);
                 }
               } else {
-                failures.push(label + `: ` + fileName + ` cannot be read: ` + committed$1._0);
+                failures.push(label + `: ` + fileName + ` cannot be read: ` + committed$2._0);
               }
             }
           }
@@ -418,6 +535,7 @@ export {
   keptRefs,
   recordAt,
   keptFindings,
+  giveUpLine,
   main,
 }
 /* node:fs Not a pure module */

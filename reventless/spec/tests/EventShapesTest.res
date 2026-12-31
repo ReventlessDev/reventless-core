@@ -377,3 +377,74 @@ describe("a corrected upcast", () => {
     expect(EventShapes.corrections(~committed=current, ~current))->toEqual([])
   })
 })
+
+describe("versions given up on purpose", () => {
+  let keptShape = (
+    recordOf(Kept.eventSchema).logs->Dict.getUnsafe("slices")->Dict.getUnsafe("ProductAdded")
+  ).shape
+  // A shared deployment stored version 2; the code is at 3 and leads from 1 only.
+  let shared = recordOf(Kept.eventSchema, ~versionsOf=(~log as _, ~eventType as _) => Some({
+    current: 2,
+    old: dict{"1": keptShape},
+  }))
+  let current = {
+    ...recordOf(NewRequired.eventSchema, ~versionsOf=(~log as _, ~eventType as _) => Some({
+      current: 3,
+      old: dict{"1": keptShape},
+    })),
+    givenUp: [EventShapes.givenUpLine(~log="slices", ~eventType="ProductAdded", ~from=2, ~to_=2)],
+  }
+
+  testSync("are accepted where a deployment other than production stored them", () =>
+    expect(
+      EventShapes.unreadable(~where="alpha holds", ~kept=shared, ~current, ~production=false),
+    )->toEqual([])
+  )
+
+  testSync("are never accepted where production stored them", () =>
+    expect(
+      EventShapes.unreadable(
+        ~where="main holds",
+        ~kept=shared,
+        ~current,
+        ~production=true,
+      )->mentions("no upcast from version 2"),
+    )->toBe(true)
+  )
+
+  testSync("are refused by the command while production holds one of them", () => {
+    let dir = NodeFs.mkdtempSync(NodePath.join([NodeOs.tmpdir(), "give-up-"]))
+    NodeFs.mkdirSync(NodePath.join([dir, "catalog"]), {recursive: true})
+    let git = args => {
+      let _ = NodeChildProcess.execFileSync(
+        "git",
+        ["-c", "user.email=t@example.com", "-c", "user.name=t"]->Array.concat(args),
+        {cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"]},
+      )
+    }
+    git(["init", "-q", "-b", "main"])
+    NodeFs.writeFileSync(
+      NodePath.join([dir, "catalog", CheckEventShapes.fileName]),
+      shared->EventShapes.print,
+    )
+    git(["add", "-A"])
+    git(["commit", "-q", "-m", "shapes"])
+    let refused =
+      CheckEventShapes.keptRefs(~appDir=dir)->Result.map(
+        refs =>
+          CheckEventShapes.giveUpLine(
+            ~pluginDir=NodePath.join([dir, "catalog"]),
+            ~refs,
+            ~current,
+            "ProductAdded:2-2",
+          ),
+      )
+    NodeFs.rmSync(dir, {recursive: true, force: true})
+    expect(
+      switch refused {
+      | Ok(Some(Error(e))) => e->String.includes("production's versions are never given up")
+      | _ => false
+      },
+    )->toBe(true)
+  })
+})

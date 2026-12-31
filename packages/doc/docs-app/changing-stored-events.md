@@ -139,6 +139,22 @@ aggregate's snapshots built through the wrong one are set aside and its state is
 automations and outbound translations keep the value they took; what a decision recorded from the
 wrong value stays recorded.
 
+## Giving up versions production never held
+
+Once your app is in production, a shape a shared deployment stored keeps its version, so an event
+reworked four times before a release carries four versions. Nothing has to be done about that. To
+give some up, write one upcast from production's version straight to the current shape, remove the
+modules in between, say the current number in the outer module (`let current = 4`), and record it:
+
+```sh
+check-event-shapes --update --give-up ProductAdded:2-3
+```
+
+The numbers stay, so no stamp changes its meaning. The command refuses while production holds one of
+the versions, or while the versions file still describes one. The shape file then says
+`ProductAdded (slices): 2 to 3`, a reviewer sees it, and every shared deployment that stored those
+versions must be reset. The new upcast has read no real old event: its tests are all it has.
+
 ## Commands
 
 A command is a request, not a stored fact, so it has no versions. One that does not fit the code that
@@ -151,4 +167,4 @@ optional field; a rename takes two deploys.
 - A deployed AWS function does not read old versions yet: it refuses an old event as newer rather
   than misreading it. Do not deploy an upcast to AWS until it does.
 - A deployed stack does not yet compare its stored shapes at deploy; the build check is the gate.
-- Versions production never held cannot yet be given up by a command.
+- Giving up versions does not yet write the one upcast for you.
