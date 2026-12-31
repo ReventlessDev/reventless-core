@@ -241,6 +241,20 @@ module PlainOps = MakeOps({
 })
 module PlainHandler = Aggregate_Callback.Make(AggSpec, PlainDecision, PlainOps)
 
+// The same aggregate after an upcast of its events was corrected: made once its
+// versions say so, as a deploy of the correction makes it.
+let () = Reventless.EventVersions.register([
+  Reventless.EventVersions.ofVersions(
+    ~source=Aggregate(AggSpec.name),
+    ~eventType="Added",
+    ~current=2,
+    ~corrected=1,
+    [],
+  ),
+])
+module CorrectedHandler = Aggregate_Callback.Make(AggSpec, TestDecision, TestOps)
+let () = Reventless.EventVersions.reset()
+
 let makeItem = (~id="agg-1", reference, command): CommandTopic.topicItem<
   Message.command'<string, AggSpec.command>,
 > => {
@@ -352,6 +366,19 @@ describe("Aggregate_Callback — snapshots:", () => {
     mock.replayCallCount := 0
     let _ = await run(~handler=TestHandler.handleCommands, AggSpec.Noop)
     // Drifted hash → seed discarded → full replay from seq 0.
+    expect(mock.lastReplayFromSeq.contents)->toBe(0)
+  })
+
+  testPromise("a corrected upcast sets the snapshots built through it aside", async () => {
+    for i in 1 to 12 {
+      let _ = await run(
+        ~handler=TestHandler.handleCommands,
+        AggSpec.Add({item: `i${i->Int.toString}`}),
+      )
+    }
+    let _ = await tick()
+    CorrectedHandler.resetCache()
+    let _ = await run(~handler=CorrectedHandler.handleCommands, AggSpec.Noop)
     expect(mock.lastReplayFromSeq.contents)->toBe(0)
   })
 

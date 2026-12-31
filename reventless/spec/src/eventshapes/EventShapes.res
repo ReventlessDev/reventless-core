@@ -445,3 +445,22 @@ let start = (~logged: file, ~current: file, ~where: string): result<file, array<
     Ok({...current, logs})
   | findings => Error(findings)
   }
+
+/** The event types whose `corrected` number rose from `committed` to `current`: what was
+    built from them through the wrong upcast (views, work items) is not to be trusted. */
+let corrections = (~committed: file, ~current: file): array<string> =>
+  current.logs
+  ->Dict.toArray
+  ->Array.flatMap(((log, types)) =>
+    types
+    ->Dict.toArray
+    ->Array.filterMap(((eventType, c)) => {
+      let was =
+        committed.logs
+        ->Dict.get(log)
+        ->Option.flatMap(t => t->Dict.get(eventType))
+        ->Option.flatMap(k => k.corrected)
+        ->Option.getOr(0)
+      c.corrected->Option.getOr(0) > was ? Some(`${eventType} (${log})`) : None
+    })
+  )

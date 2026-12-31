@@ -264,10 +264,21 @@ module Make = (
   // drift only — a semantics-only `evolve` change with an unchanged state type
   // is invisible (see the plan's open question; for alpha, wipe snapshots on
   // such changes, consistent with the alpha-wipe-over-migration convention).
+  // A corrected upcast (its versions file's `corrected` raised) sets the snapshots built
+  // through the wrong one aside too: the number is part of the hash once it is raised.
+  let corrected =
+    Reventless.EventVersions.current()
+    ->Reventless.EventVersions.ofPlugin(~slicesLog="", ~aggregates=[Spec.name])
+    ->Array.filter(l => l.source == Aggregate(Spec.name))
+    ->Array.reduce(0, (sum, l) => sum + l.corrected)
   let stateSchemaHash = switch snapshotConfig {
   | Some({stateSchema}) =>
     HashObj.hashDict(
-      ~dict=Dict.fromArray([("state", SchemaWalker.describeSchema(stateSchema->Obj.magic))]),
+      ~dict=Dict.fromArray(
+        [("state", SchemaWalker.describeSchema(stateSchema->Obj.magic))]->Array.concat(
+          corrected > 0 ? [("corrected", corrected->Int.toString)] : [],
+        ),
+      ),
       ~options={algorithm: SHA256},
     )
   | None => ""

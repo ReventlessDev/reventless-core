@@ -343,23 +343,36 @@ function main() {
           let current = recordOf(loaded);
           let path = Nodepath.join(pluginDir, fileName);
           if (update) {
-            Nodefs.writeFileSync(path, EventShapes$Reventless.print(current), "utf8");
-          } else {
             let exit = 0;
             let committed;
             try {
               committed = EventShapes$Reventless.parse(Nodefs.readFileSync(path, "utf8"));
               exit = 1;
             } catch (exn) {
+              
+            }
+            if (exit === 1 && committed.TAG === "Ok") {
+              EventShapes$Reventless.corrections(committed._0, current).forEach(event => {
+                console.log(label + `: ` + event + ` was corrected; rebuild the views that read it from the log, and know that open work items keep the old value`);
+              });
+            }
+            Nodefs.writeFileSync(path, EventShapes$Reventless.print(current), "utf8");
+          } else {
+            let exit$1 = 0;
+            let committed$1;
+            try {
+              committed$1 = EventShapes$Reventless.parse(Nodefs.readFileSync(path, "utf8"));
+              exit$1 = 1;
+            } catch (exn$1) {
               failures.push(label + `: no ` + fileName + `; run check-event-shapes --update and commit it`);
             }
-            if (exit === 1) {
-              if (committed.TAG === "Ok") {
-                if (EventShapes$Reventless.stale(committed._0, current)) {
+            if (exit$1 === 1) {
+              if (committed$1.TAG === "Ok") {
+                if (EventShapes$Reventless.stale(committed$1._0, current)) {
                   failures.push(label + `: ` + fileName + ` is stale; run check-event-shapes --update and commit it`);
                 }
               } else {
-                failures.push(label + `: ` + fileName + ` cannot be read: ` + committed._0);
+                failures.push(label + `: ` + fileName + ` cannot be read: ` + committed$1._0);
               }
             }
           }

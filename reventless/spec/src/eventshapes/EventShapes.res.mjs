@@ -618,6 +618,19 @@ function start(logged, current, where) {
   };
 }
 
+function corrections(committed, current) {
+  return Object.entries(current.logs).flatMap(param => {
+    let log = param[0];
+    return Stdlib_Array.filterMap(Object.entries(param[1]), param => {
+      let eventType = param[0];
+      let was = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(committed.logs[log], t => t[eventType]), k => k.corrected), 0);
+      if (Stdlib_Option.getOr(param[1].corrected, 0) > was) {
+        return eventType + ` (` + log + `)`;
+      }
+    });
+  });
+}
+
 export {
   str,
   obj,
@@ -642,5 +655,6 @@ export {
   unreadable,
   stale,
   start,
+  corrections,
 }
 /* eventShapeSchema Not a pure module */

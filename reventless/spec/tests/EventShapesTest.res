@@ -340,3 +340,19 @@ describe("a change inside a field", () => {
     )->toBe(true)
   )
 })
+
+describe("a corrected upcast", () => {
+  testSync("names the event whose corrected number rose", () => {
+    let committed = recordOf(Kept.eventSchema)
+    let current = recordOf(
+      Kept.eventSchema,
+      ~versionsOf=(~log as _, ~eventType as _) => Some({
+        current: 1,
+        old: dict{},
+        corrected: 1,
+      }),
+    )
+    expect(EventShapes.corrections(~committed, ~current))->toEqual(["ProductAdded (slices)"])
+    expect(EventShapes.corrections(~committed=current, ~current))->toEqual([])
+  })
+})

@@ -10,12 +10,14 @@ import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Effect$1 from "effect/Effect";
 import * as Stdlib_Promise from "@rescript/runtime/lib/es6/Stdlib_Promise.js";
 import * as Owner$Reventless from "@reventlessdev/reventless-spec/src/components/Owner.res.mjs";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Lru$ReventlessCore from "../../util/Lru.res.mjs";
 import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
@@ -144,10 +146,17 @@ function Make(Spec) {
     if (actsOnOwned && Stdlib_Option.isSome(Decision.snapshot)) {
       Effect.runSync(EffectLogger$ReventlessCore.logWarn(comp, undefined, undefined, "snapshots disabled: this aggregate records an @owner, which a snapshot does not carry"));
     }
+    let corrected = Stdlib_Array.reduce(EventVersions$Reventless.ofPlugin(EventVersions$Reventless.current(), "", [Spec.name]).filter(l => Primitive_object.equal(l.source, {
+      TAG: "Aggregate",
+      _0: Spec.name
+    })), 0, (sum, l) => sum + l.corrected | 0);
     let stateSchemaHash = snapshotConfig !== undefined ? HashObject(Object.fromEntries([[
           "state",
           SchemaWalker$ReventlessCore.describeSchema(snapshotConfig.stateSchema)
-        ]]), {
+        ]].concat(corrected > 0 ? [[
+            "corrected",
+            corrected.toString()
+          ]] : [])), {
         algorithm: "sha256"
       }) : "";
     let encodeState = state => {

@@ -278,6 +278,17 @@ let main = () =>
           let current = recordOf(loaded)
           let path = NodePath.join([pluginDir, fileName])
           if update {
+            // A corrected upcast: what was built through the wrong one is rebuilt.
+            switch NodeFs.readFileSync(path)->EventShapes.parse {
+            | Ok(committed) =>
+              EventShapes.corrections(~committed, ~current)->Array.forEach(event =>
+                Console.log(
+                  `${label}: ${event} was corrected; rebuild the views that read it from the log, and know that open work items keep the old value`,
+                )
+              )
+            | Error(_) => ()
+            | exception _ => ()
+            }
             NodeFs.writeFileSync(path, current->EventShapes.print)
           } else {
             switch NodeFs.readFileSync(path)->EventShapes.parse {
