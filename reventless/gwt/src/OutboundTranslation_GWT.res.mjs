@@ -9,6 +9,7 @@ import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_excep
 import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
+import * as Stored_GWT$ReventlessGwt from "./Stored_GWT.res.mjs";
 import * as Capabilities_Fake$ReventlessGwt from "./Capabilities_Fake.res.mjs";
 
 function Make(Spec) {
@@ -19,6 +20,10 @@ function Make(Spec) {
     Message$ReventlessCore.encode(param[1], Spec.outboundItemSchema)
   ]);
   let givenEvent = e => e;
+  let storedEvent = (sourceOpt, version, json) => {
+    let source = sourceOpt !== undefined ? sourceOpt : "Slices";
+    return Stored_GWT$ReventlessGwt.event(Spec.consumedEventSchema, source, version, json);
+  };
   let whenCollect = (e, sourceIdOpt) => {
     let sourceId = sourceIdOpt !== undefined ? sourceIdOpt : "";
     return Spec.collect(e, sourceId);
@@ -168,6 +173,7 @@ function Make(Spec) {
     test: test,
     testSync: testSync,
     givenEvent: givenEvent,
+    storedEvent: storedEvent,
     whenCollect: whenCollect,
     thenTodos: thenTodos,
     givenTodo: givenTodo,

@@ -380,6 +380,8 @@ module type T = {
   let test: (string, unit => Outcome.outcome) => unit
 
   let givenEvents: array<Spec.consumedEvent> => array<Spec.consumedEvent>
+  // A stored event of an old version, as raw JSON, read through the plugin's versions.
+  let storedEvent: (~version: int, string) => Spec.consumedEvent
 
   // Who issues the next `whenCmd`; see `Caller`.
   module Caller: Callers with type role = Spec.role
@@ -757,6 +759,8 @@ module Make = (Spec: DecisionSpec, Decision: Decision with module Spec := Spec):
   }
 
   let givenEvents = consumed => consumed
+  let storedEvent = (~version, json) =>
+    Stored_GWT.event(Spec.consumedEventSchema, ~source=Slices, ~version, json)
   let record = (history, cmd) =>
     if ScenarioRecorder.recording() {
       ScenarioRecorder.given(
@@ -935,6 +939,8 @@ module type AggregateT = {
   let test: (string, unit => Outcome.outcome) => unit
 
   let givenEvents: array<Spec.event> => array<Spec.event>
+  // A stored event of an old version, as raw JSON, read through the plugin's versions.
+  let storedEvent: (~version: int, string) => Spec.event
 
   // Who issues the next `whenCmd`; see `Caller`.
   module Caller: Callers with type role = Spec.role
@@ -1020,6 +1026,8 @@ module MakeFromAggregate = (Spec: AggregateSpec, Decision: Decision.T with modul
   }
 
   let givenEvents = events => events
+  let storedEvent = (~version, json) =>
+    Stored_GWT.event(Spec.eventSchema, ~source=Aggregate(Spec.name), ~version, json)
   let record = (history, cmd) =>
     if ScenarioRecorder.recording() {
       ScenarioRecorder.given(history->Array.map(e => e->Core.encEvent->Message.variantNameOfJson))

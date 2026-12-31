@@ -10,6 +10,7 @@ import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as Projection$Reventless from "@reventlessdev/reventless-spec/src/types/Projection.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
+import * as Stored_GWT$ReventlessGwt from "./Stored_GWT.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
 import * as TestFixtures$ReventlessGwt from "./TestFixtures.res.mjs";
 
@@ -168,6 +169,13 @@ function Make(Projection) {
     } else {
       return store;
     }
+  };
+  let storedEvent = (sourceOpt, version, json) => {
+    let source = sourceOpt !== undefined ? sourceOpt : ({
+        TAG: "Aggregate",
+        _0: Projection.sourceName
+      });
+    return Stored_GWT$ReventlessGwt.event(Projection.sourceEventSchema, source, version, json);
   };
   let givenEvents = events => update({}, events.map(event => ({
     id: Projection.SourceId.makeFromString(testId.contents),
@@ -329,6 +337,7 @@ function Make(Projection) {
     describeWithId: describeWithId,
     test: test,
     givenEvents: givenEvents,
+    storedEvent: storedEvent,
     givenEventsWithTime: givenEventsWithTime,
     whenEvent: whenEvent,
     whenEvents: whenEvents,

@@ -3,6 +3,7 @@
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
+import * as Stored_GWT$ReventlessGwt from "./Stored_GWT.res.mjs";
 
 async function stubQueryEngine_scan(param, param$1, param$2) {
   return [];
@@ -32,6 +33,13 @@ function Make(SE) {
     meta: defaultMeta,
     event: event
   });
+  let storedEvent = (sourceOpt, version, json) => {
+    let source = sourceOpt !== undefined ? sourceOpt : ({
+        TAG: "Aggregate",
+        _0: SE.Source.name
+      });
+    return Stored_GWT$ReventlessGwt.event(SE.Source.eventSchema, source, version, json);
+  };
   let givenEventForId = (id, event) => ({
     id: id,
     meta: defaultMeta,
@@ -95,6 +103,7 @@ function Make(SE) {
     describe: JestBind$ReventlessGwt.describe,
     test: test,
     givenEvent: givenEvent,
+    storedEvent: storedEvent,
     givenEventForId: givenEventForId,
     givenMeta: givenMeta,
     whenExecuted: whenExecuted,
@@ -108,4 +117,4 @@ export {
   stubQueryEngine,
   Make,
 }
-/* No side effect */
+/* Stored_GWT-ReventlessGwt Not a pure module */

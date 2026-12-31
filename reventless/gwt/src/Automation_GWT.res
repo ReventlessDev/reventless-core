@@ -59,6 +59,13 @@ module type T = {
 
   // Unit combinators — collect
   let givenEvent: Spec.consumedEvent => Spec.consumedEvent
+  // A stored event of an old version, as raw JSON, read through the plugin's versions;
+  // from the slices' log unless `source` says otherwise.
+  let storedEvent: (
+    ~source: Reventless.EventVersions.source=?,
+    ~version: int,
+    string,
+  ) => Spec.consumedEvent
   let whenCollect: Spec.consumedEvent => array<(string, Spec.todoItem)>
   let thenTodos: (array<(string, Spec.todoItem)>, array<(string, Spec.todoItem)>) => Outcome.outcome
 
@@ -101,6 +108,8 @@ module Make = (Spec: SliceSpec): (T with module Spec = Spec) => {
 
   // Unit: collect
   let givenEvent = e => e
+  let storedEvent = (~source=Reventless.EventVersions.Slices, ~version, json) =>
+    Stored_GWT.event(Spec.consumedEventSchema, ~source, ~version, json)
   let whenCollect = e => e->Spec.collect
   let thenTodos = (actual, expected) =>
     if actual == expected {

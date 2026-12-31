@@ -57,6 +57,13 @@ module type T = {
 
   // given*
   let givenEvent: SE.Source.event => input
+  // A stored event of an old version, as raw JSON, read through the plugin's versions;
+  // from its source aggregate's log unless `source` says otherwise.
+  let storedEvent: (
+    ~source: Reventless.EventVersions.source=?,
+    ~version: int,
+    string,
+  ) => SE.Source.event
   let givenEventForId: (SE.Source.Id.t, SE.Source.event) => input
   let givenMeta: (input, Message.meta) => input
 
@@ -104,6 +111,8 @@ module Make = (SE: Reventless.SideEffect.T): (T with module SE = SE) => {
   }
 
   let givenEvent = event => {id: defaultId, meta: defaultMeta, event}
+  let storedEvent = (~source=Reventless.EventVersions.Aggregate(SE.Source.name), ~version, json) =>
+    Stored_GWT.event(SE.Source.eventSchema, ~source, ~version, json)
   let givenEventForId = (id, event) => {id, meta: defaultMeta, event}
   let givenMeta = (input, meta) => {...input, meta}
 

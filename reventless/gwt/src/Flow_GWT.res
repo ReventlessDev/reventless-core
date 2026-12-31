@@ -617,6 +617,34 @@ module DecisionStep = (
     {...s, log: s.log->appendEvents(~at=s.now, events, Spec.eventSchema)}
   }
 
+  // Seed prior history with events as an old version stored them, as raw JSON: every part
+  // that reads them later reads them through the plugin's versions.
+  let givenStoredEvents = async (flowP: flow, ~at=?, ~version: int, jsons: array<string>) => {
+    let s = await flowP->enter(~verb="givenStoredEvents", ~part, ~at?)
+    let entries = jsons->Array.map(text => {
+      let json = text->JSON.parseOrThrow
+      let eventType = json->Reventless.Message.variantNameOfJson
+      let stored =
+        Reventless.EventVersions.current()->Reventless.EventVersions.schemaOf(
+          ~source=Slices,
+          ~eventType,
+          ~version=Some(version),
+          Spec.eventSchema,
+        )
+      let tags = Reventless.DcbTag.extractTagsFromJsonExpanded(stored, json)
+      {
+        eventType,
+        tags,
+        json,
+        aggregateId: None,
+        at: s.now,
+        id: tags->Array.get(0)->Option.mapOr("", t => t.value),
+        version,
+      }
+    })
+    {...s, log: s.log->Array.concat(entries)}
+  }
+
   // Filter the log by the command's DCB tags, fold `evolve`, run `decide`, and
   // append the emitted events back onto the shared log.
   // Scope derived from this slice's schemas, mirroring the StateChangeSlice runtime:
@@ -788,6 +816,31 @@ module AggregateStep = (
   let givenEvents = async (flowP: flow, ~id: string, ~at=?, events: array<Spec.event>) => {
     let s = await flowP->enter(~verb="givenEvents", ~part, ~at?)
     {...s, log: s.log->appendAggregateEvents(~id, ~at=s.now, events, Spec.eventSchema)}
+  }
+
+  // Seed `id`'s history with events as an old version stored them, as raw JSON: the
+  // aggregate reads them through the plugin's versions.
+  let givenStoredEvents = async (
+    flowP: flow,
+    ~id: string,
+    ~at=?,
+    ~version: int,
+    jsons: array<string>,
+  ) => {
+    let s = await flowP->enter(~verb="givenStoredEvents", ~part, ~at?)
+    let entries = jsons->Array.map(text => {
+      let json = text->JSON.parseOrThrow
+      {
+        eventType: json->Reventless.Message.variantNameOfJson,
+        tags: [],
+        json,
+        aggregateId: Some(id),
+        at: s.now,
+        id,
+        version,
+      }
+    })
+    {...s, log: s.log->Array.concat(entries)}
   }
 
   // Rebuild `id`'s state from the log, run `decide`, then either append the

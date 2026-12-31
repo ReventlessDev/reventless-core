@@ -12,6 +12,13 @@ module type T = {
   type storeThunk = unit => promise<store>
 
   let givenEvents: array<sourceEvent> => promise<store>
+  // A stored event of an old version, as raw JSON, read through the plugin's versions;
+  // from its source aggregate's log unless `source` says otherwise.
+  let storedEvent: (
+    ~source: Reventless.EventVersions.source=?,
+    ~version: int,
+    string,
+  ) => sourceEvent
   let givenEventsWithTime: array<(string, sourceEvent)> => promise<store>
   let whenEvent: (promise<store>, sourceEvent) => storeThunk
   let whenEvents: (promise<store>, array<sourceEvent>) => storeThunk
@@ -149,6 +156,12 @@ module Make = (Projection: Reventless.Projection.Mapping): (
 
     store->sortStore
   }
+
+  let storedEvent = (
+    ~source=Reventless.EventVersions.Aggregate(Projection.sourceName),
+    ~version,
+    json,
+  ) => Stored_GWT.event(Projection.sourceEventSchema, ~source, ~version, json)
 
   let givenEvents = events =>
     Dict.make()->update(

@@ -13,6 +13,7 @@ import * as Projection$Reventless from "@reventlessdev/reventless-spec/src/types
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
+import * as Stored_GWT$ReventlessGwt from "./Stored_GWT.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
 import * as Decision_GWT$ReventlessGwt from "./Decision_GWT.res.mjs";
 import * as TestFixtures$ReventlessGwt from "./TestFixtures.res.mjs";
@@ -210,6 +211,10 @@ function Make(Spec) {
       TestFixtures$ReventlessGwt.meta.time
     ]));
     let givenEvents = events => update({}, events);
+    let storedEvent = (sourceOpt, version, json) => {
+      let source = sourceOpt !== undefined ? sourceOpt : "Slices";
+      return Stored_GWT$ReventlessGwt.event(Spec.consumedEventSchema, source, version, json);
+    };
     let givenEventsAt = events => updateAt({}, events);
     let whenEvent = (store, event) => (() => (async () => await update(await store, [event]))());
     let whenEvents = (store, events) => (() => (async () => await update(await store, events))());
@@ -336,6 +341,7 @@ function Make(Spec) {
       todo: JestBind$ReventlessGwt.todo,
       test: test,
       givenEvents: givenEvents,
+      storedEvent: storedEvent,
       givenEventsAt: givenEventsAt,
       whenEvent: whenEvent,
       whenEvents: whenEvents,

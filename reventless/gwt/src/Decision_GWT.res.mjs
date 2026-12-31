@@ -19,6 +19,7 @@ import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
 import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
+import * as Stored_GWT$ReventlessGwt from "./Stored_GWT.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as DcbScopeInference$Reventless from "@reventlessdev/reventless-spec/src/components/DcbScopeInference.res.mjs";
 import * as ScenarioRecorder$ReventlessGwt from "./ScenarioRecorder.res.mjs";
@@ -709,6 +710,7 @@ function Make(Spec) {
       return [];
     };
     let givenEvents = consumed => consumed;
+    let storedEvent = (version, json) => Stored_GWT$ReventlessGwt.event(Spec.consumedEventSchema, "Slices", version, json);
     let record = (history, cmd) => {
       if (ScenarioRecorder$ReventlessGwt.recording()) {
         ScenarioRecorder$ReventlessGwt.given(history.map(e => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(e, Spec.consumedEventSchema))));
@@ -888,6 +890,7 @@ function Make(Spec) {
       todo: JestBind$ReventlessGwt.todo,
       test: test,
       givenEvents: givenEvents,
+      storedEvent: storedEvent,
       Caller: Caller,
       asCaller: asCaller,
       whenCmd: whenCmd,
@@ -1111,6 +1114,10 @@ function MakeFromAggregate(Spec) {
       return [];
     };
     let givenEvents = events => events;
+    let storedEvent = (version, json) => Stored_GWT$ReventlessGwt.event(Spec.eventSchema, {
+      TAG: "Aggregate",
+      _0: Spec.name
+    }, version, json);
     let record = (history, cmd) => {
       if (ScenarioRecorder$ReventlessGwt.recording()) {
         ScenarioRecorder$ReventlessGwt.given(history.map(e => Message$ReventlessCore.variantNameOfJson(Message$ReventlessCore.encode(e, Spec.eventSchema))));
@@ -1236,6 +1243,7 @@ function MakeFromAggregate(Spec) {
       todo: JestBind$ReventlessGwt.todo,
       test: test,
       givenEvents: givenEvents,
+      storedEvent: storedEvent,
       Caller: Caller,
       asCaller: asCaller,
       onId: onId,

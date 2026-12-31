@@ -886,6 +886,16 @@ old versions ([EH2](#eh2-an-unreadable-event-stops-a-decision)).
 
 ### EH8 Tests, example and guide
 
+**Tests and limits built 2026-12-31.** `Stored_GWT.event` reads raw stored JSON of a version as the
+runtime does, and the forms offer it: `storedEvent(~version, json)` in `Decision_GWT` (slice and
+aggregate), `Projection_GWT`, `MultiSourceProjection_GWT`, `Automation_GWT`, `OutboundTranslation_GWT` and
+`SideEffect_GWT`, and `givenStoredEvents` in `Flow_GWT` (slice and aggregate steps); `StoredEventDecisionGwtTest`
+runs a slice's decision on one and reads an aggregate's. Not offered yet: `EventMapping_GWT` and
+`Delegate_GWT`, and each form tested both ways. `VersionedReplayTest` holds the three limits, measured
+against the same read without versions in the same run (on 2026-12-31: a replay of 100,000 events
+23 ms as before, 35 ms with the lookup; 88 ms three versions behind; a slice's first read 56 ms as
+before, 111 ms of old events). The example and the guide come with the third group.
+
 - A GWT form that gives a stored event as raw JSON with a version, so an app can test its upcasts. It
   is offered wherever a scenario gives events: in `Decision_GWT`, which serves an aggregate's decision
   and a slice's alike, and in the forms of the parts that read events (`Projection_GWT`,

@@ -788,6 +788,45 @@ function DecisionStep(Spec) {
         lastCalls: s.lastCalls
       };
     };
+    let givenStoredEvents = async (flowP, at, version, jsons) => {
+      let s = await enter(flowP, "givenStoredEvents", part, at);
+      let entries = jsons.map(text => {
+        let json = JSON.parse(text);
+        let eventType = Message$Reventless.variantNameOfJson(json);
+        let stored = EventVersions$Reventless.schemaOf(EventVersions$Reventless.current(), "Slices", eventType, version, Spec.eventSchema);
+        let tags = DcbTag$Reventless.extractTagsFromJsonExpanded(stored, json);
+        return {
+          eventType: eventType,
+          tags: tags,
+          json: json,
+          aggregateId: undefined,
+          at: s.now,
+          id: Stdlib_Option.mapOr(tags[0], "", t => t.value),
+          version: version
+        };
+      });
+      return {
+        log: s.log.concat(entries),
+        outcome: s.outcome,
+        lastEvents: s.lastEvents,
+        lastError: s.lastError,
+        lastCommands: s.lastCommands,
+        lastPublic: s.lastPublic,
+        lastIds: s.lastIds,
+        lastRefusal: s.lastRefusal,
+        steps: s.steps,
+        at: s.at,
+        failedAt: s.failedAt,
+        now: s.now,
+        caller: s.caller,
+        lastForbidden: s.lastForbidden,
+        handled: s.handled,
+        named: s.named,
+        lastSent: s.lastSent,
+        lastRows: s.lastRows,
+        lastCalls: s.lastCalls
+      };
+    };
     let scopeShape = DcbTag$Reventless.sliceShapeFromSchemas("", Spec.commandSchema, Spec.consumedEventSchema, Spec.eventSchema, undefined);
     let set = new Set();
     DcbTag$Reventless.extractCrossPartitionTagKeys(Spec.eventSchema).forEach(k => {
@@ -910,6 +949,7 @@ function DecisionStep(Spec) {
       consumedDecoder: consumedDecoder,
       consumedEventTypes: consumedEventTypes,
       givenEvents: givenEvents,
+      givenStoredEvents: givenStoredEvents,
       scopeShape: scopeShape,
       crossPartitionTagKeys: crossPartitionTagKeys,
       tagKeysByEventType: tagKeysByEventType,
@@ -942,6 +982,42 @@ function AggregateStep(Spec) {
       let s = await enter(flowP, "givenEvents", part, at);
       return {
         log: appendAggregateEvents(s.log, id, s.now, events, Spec.eventSchema),
+        outcome: s.outcome,
+        lastEvents: s.lastEvents,
+        lastError: s.lastError,
+        lastCommands: s.lastCommands,
+        lastPublic: s.lastPublic,
+        lastIds: s.lastIds,
+        lastRefusal: s.lastRefusal,
+        steps: s.steps,
+        at: s.at,
+        failedAt: s.failedAt,
+        now: s.now,
+        caller: s.caller,
+        lastForbidden: s.lastForbidden,
+        handled: s.handled,
+        named: s.named,
+        lastSent: s.lastSent,
+        lastRows: s.lastRows,
+        lastCalls: s.lastCalls
+      };
+    };
+    let givenStoredEvents = async (flowP, id, at, version, jsons) => {
+      let s = await enter(flowP, "givenStoredEvents", part, at);
+      let entries = jsons.map(text => {
+        let json = JSON.parse(text);
+        return {
+          eventType: Message$Reventless.variantNameOfJson(json),
+          tags: [],
+          json: json,
+          aggregateId: id,
+          at: s.now,
+          id: id,
+          version: version
+        };
+      });
+      return {
+        log: s.log.concat(entries),
         outcome: s.outcome,
         lastEvents: s.lastEvents,
         lastError: s.lastError,
@@ -1057,6 +1133,7 @@ function AggregateStep(Spec) {
       part: part,
       aggregateDecoder: aggregateDecoder,
       givenEvents: givenEvents,
+      givenStoredEvents: givenStoredEvents,
       Guard: Guard,
       decideOne: decideOne,
       whenCommand: whenCommand,

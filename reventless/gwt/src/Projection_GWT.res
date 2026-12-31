@@ -53,6 +53,13 @@ module type T = {
   type storeThunk = unit => promise<store>
 
   let givenEvents: array<Spec.consumedEvent> => promise<store>
+  // A stored event of an old version, as raw JSON, read through the plugin's versions;
+  // from the slices' log unless `source` says otherwise.
+  let storedEvent: (
+    ~source: Reventless.EventVersions.source=?,
+    ~version: int,
+    string,
+  ) => Spec.consumedEvent
   /** Each event recorded at its own time (an ISO instant), as a flow records them. */
   let givenEventsAt: array<(Spec.consumedEvent, string)> => promise<store>
   let whenEvent: (promise<store>, Spec.consumedEvent) => storeThunk
@@ -249,6 +256,8 @@ module Make = (Spec: Spec, Projection: Projection with module Spec := Spec): (
     store->updateAt(events->Array.map(ev => (ev, TestFixtures.meta.time)))
 
   let givenEvents = events => Dict.make()->update(events)
+  let storedEvent = (~source=Reventless.EventVersions.Slices, ~version, json) =>
+    Stored_GWT.event(Spec.consumedEventSchema, ~source, ~version, json)
   let givenEventsAt = events => Dict.make()->updateAt(events)
 
   let whenEvent = (store, event): storeThunk =>

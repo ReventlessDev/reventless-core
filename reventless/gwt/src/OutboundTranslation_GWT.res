@@ -50,6 +50,13 @@ module type T = {
 
   // Unit — collect
   let givenEvent: Spec.consumedEvent => Spec.consumedEvent
+  // A stored event of an old version, as raw JSON, read through the plugin's versions;
+  // from the slices' log unless `source` says otherwise.
+  let storedEvent: (
+    ~source: Reventless.EventVersions.source=?,
+    ~version: int,
+    string,
+  ) => Spec.consumedEvent
   let whenCollect: (Spec.consumedEvent, ~sourceId: string=?) => array<(string, Spec.outboundItem)>
   let thenTodos: (
     array<(string, Spec.outboundItem)>,
@@ -107,6 +114,8 @@ module Make = (Spec: SliceSpec): (T with module Spec = Spec) => {
   // in the payload — reads exactly as it did before this argument existed. An
   // aggregate-source test passes the entity id it is exercising.
   let givenEvent = e => e
+  let storedEvent = (~source=Reventless.EventVersions.Slices, ~version, json) =>
+    Stored_GWT.event(Spec.consumedEventSchema, ~source, ~version, json)
   let whenCollect = (e, ~sourceId="") => e->Spec.collect(~sourceId)
   // Compared as they are written, so an optional field left out and one set to nothing
   // read alike, as they do on the wire.

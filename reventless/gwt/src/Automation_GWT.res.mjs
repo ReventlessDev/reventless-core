@@ -17,6 +17,7 @@ import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
+import * as Stored_GWT$ReventlessGwt from "./Stored_GWT.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
 import * as TestFixtures$ReventlessGwt from "./TestFixtures.res.mjs";
 import * as AutomationSlice_Route$ReventlessCore from "@reventlessdev/reventless-core/src/components/AutomationSlice/AutomationSlice_Route.res.mjs";
@@ -43,6 +44,10 @@ function Make(Spec) {
     Message$ReventlessCore.encode(param[1], Spec.todoItemSchema)
   ]);
   let givenEvent = e => e;
+  let storedEvent = (sourceOpt, version, json) => {
+    let source = sourceOpt !== undefined ? sourceOpt : "Slices";
+    return Stored_GWT$ReventlessGwt.event(Spec.consumedEventSchema, source, version, json);
+  };
   let whenCollect = e => Spec.collect(e);
   let thenTodos = (actual, expected) => {
     if (Primitive_object.equal(actual, expected)) {
@@ -166,6 +171,7 @@ function Make(Spec) {
     describe: JestBind$ReventlessGwt.describe,
     test: test,
     givenEvent: givenEvent,
+    storedEvent: storedEvent,
     whenCollect: whenCollect,
     thenTodos: thenTodos,
     whenResolve: whenResolve,
