@@ -127,9 +127,9 @@ let sortedDict = (entries: array<(string, 'a)>): dict<'a> =>
 let unique = (xs: array<string>): array<string> =>
   xs->Array.reduce([], (acc, x) => acc->Array.includes(x) ? acc : acc->Array.concat([x]))
 
-/** What one event type's versions say: its current version and the shapes of the old
-    ones. A type without old versions is version 1. */
-type versions = {current: int, old: dict<JSON.t>}
+/** What one event type's versions say: its current version, the shapes of the old
+    ones, and its `corrected` number. A type without old versions is version 1. */
+type versions = {current: int, old: dict<JSON.t>, corrected?: int}
 
 let shapeOf = (
   ~versions: option<versions>,
@@ -142,7 +142,28 @@ let shapeOf = (
   tagKeys: tagKeys->unique->Array.toSorted(String.compare),
   ?partition,
   old: ?(versions->Option.flatMap(v => v.old->Dict.keysToArray == [] ? None : Some(v.old))),
+  corrected: ?(
+    versions->Option.flatMap(v => v.corrected->Option.flatMap(c => c > 0 ? Some(c) : None))
+  ),
 }
+
+/** What a plugin's lists of old versions say, as `ofPlugin` asks for it. */
+let versionsFrom = (lists: array<EventVersions.t>) =>
+  (~log: string, ~eventType: string): option<versions> =>
+    lists
+    ->Array.find(l => EventVersions.sourceKey(l.source) == log && l.eventType == eventType)
+    ->Option.map(l => {
+      current: l.current,
+      old: l.versions
+      ->Array.filterMap(v =>
+        v.schema
+        ->cases
+        ->Array.find(((name, _)) => name == eventType)
+        ->Option.map(((_, shape)) => (v.number->Int.toString, shape))
+      )
+      ->Dict.fromArray,
+      corrected: l.corrected,
+    })
 
 /** The record for a plugin: its slices' log and its aggregates'. `versionsOf` answers
     for a log and an event type. */
@@ -274,8 +295,11 @@ let rec misfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> 
         | (_, _, _, (None, Some(c)), _) => misfits(~path, kept, c)
         | (_, _, _, _, (Some(Array(k)), Some(Array(c)))) =>
           // Every stored member must still be one; new members are fine.
-          k->Array.every(m => c->Array.includes(m)) ? [] : [`${here} lost a case`]
-        | (_, _, _, _, (None, Some(Array(c)))) if c->Array.includes(kept) => []
+          k->Array.every(m => c->Array.some(n => n == m)) ? [] : [`${here} lost a case`]
+        | (_, _, _, _, (None, Some(Array(c)))) if c->Array.some(n => n == kept) => []
+        | (_, _, _, _, (Some(Array(k)), None)) if k->Array.some(m => m == current) => [
+            `${here} lost a case`,
+          ]
         | _ => [`${here} changed type`]
         }
       }

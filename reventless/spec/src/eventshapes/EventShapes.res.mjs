@@ -10,6 +10,7 @@ import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js
 import * as DcbTag$Reventless from "../components/DcbTag.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
+import * as EventVersions$Reventless from "../components/EventVersions.res.mjs";
 import * as DcbScopeInference$Reventless from "../components/DcbScopeInference.res.mjs";
 
 function str(prim) {
@@ -243,8 +244,30 @@ function shapeOf(versions, tagKeys, partition, shape) {
       } else {
         return v.old;
       }
-    })
+    }),
+    corrected: Stdlib_Option.flatMap(versions, v => Stdlib_Option.flatMap(v.corrected, c => {
+      if (c > 0) {
+        return c;
+      }
+    }))
   };
+}
+
+function versionsFrom(lists) {
+  return (log, eventType) => Stdlib_Option.map(lists.find(l => {
+    if (EventVersions$Reventless.sourceKey(l.source) === log) {
+      return l.eventType === eventType;
+    } else {
+      return false;
+    }
+  }), l => ({
+    current: l.current,
+    old: Object.fromEntries(Stdlib_Array.filterMap(l.versions, v => Stdlib_Option.map(cases(v.schema).find(param => param[0] === eventType), param => [
+      v.number.toString(),
+      param[1]
+    ]))),
+    corrected: l.corrected
+  }));
 }
 
 function ofPlugin(slices, aggregates, versionsOfOpt) {
@@ -467,7 +490,7 @@ function misfits(_path, _kept, _current) {
                 let match$12 = match$8[1];
                 if (match$12 !== undefined) {
                   if (Array.isArray(match$12)) {
-                    if (match$11.every(m => match$12.includes(m))) {
+                    if (match$11.every(m => match$12.some(n => Primitive_object.equal(n, m)))) {
                       return [];
                     } else {
                       return [here + ` lost a case`];
@@ -475,6 +498,9 @@ function misfits(_path, _kept, _current) {
                   }
                   exit = 2;
                 } else {
+                  if (match$11.some(m => Primitive_object.equal(m, current))) {
+                    return [here + ` lost a case`];
+                  }
                   exit = 2;
                 }
               } else {
@@ -483,7 +509,7 @@ function misfits(_path, _kept, _current) {
             } else {
               let match$13 = match$8[1];
               if (Array.isArray(match$13)) {
-                if (match$13.includes(kept)) {
+                if (match$13.some(n => Primitive_object.equal(n, kept))) {
                   return [];
                 }
                 exit = 2;
@@ -606,6 +632,7 @@ export {
   sortedDict,
   unique,
   shapeOf,
+  versionsFrom,
   ofPlugin,
   print,
   parse,

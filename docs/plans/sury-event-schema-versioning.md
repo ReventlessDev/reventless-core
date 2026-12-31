@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -718,6 +718,18 @@ In the same step, a slice that consumes an event or a field no slice produces is
 refusal and fail the generated boundary test.
 
 ### EH4 The EventVersions module
+
+**Built 2026-12-31.** `reventless/spec/src/components/EventVersions.res`. A version written by hand
+carries `let version` beside its `event`, `Next` and `upcast`, so a number comes from the module and
+not from its place ([EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose)); `make` chains the steps, `direct` takes the one typed function the PPX
+writes, and `ofVersions` collects those. The current version is one above the highest old one unless
+it is given. `table` refuses two lists for one source and event type; `register`/`current` hold the
+process's (the generated `Plugin.res` registers its plugin's). `read` returns an event at the current
+version untouched, refuses one newer than the code (`Newer`), one without an upcast (`NoUpcast`) and
+one the upcast does not take (`Failed`), naming the type and versions only. A version's tag keys are
+checked against the next one's (`make`) or the current shape's (`direct`) when the list is built; an
+upcast that returns another event type is refused on read. Both sides of an upcast are read as a
+recorded event, so a rule tightened since does not refuse an old value.
 
 `reventless/spec/src/components/EventVersions.res`: `Version`, `make`, `currentVersion` and `upcast`, as
 in [§4.2](#42-what-the-framework-does-with-it). It works without the PPX, so it is tested on its own. It
