@@ -166,9 +166,20 @@ function Make(Spec) {
         };
       }
       let sealed = msg._0;
+      let events$p$1 = events$p.map((event$p, i) => {
+        let newrecord = {...event$p.meta};
+        return {
+          id: event$p.id,
+          meta: (newrecord.schemaVersion = EventVersions$Reventless.stampOf(EventVersions$Reventless.current(), {
+            TAG: "Aggregate",
+            _0: Spec.name
+          }, sealed[i][0]), newrecord),
+          event: event$p.event
+        };
+      });
       let eventsJson = sealed.map((part, i) => {
         let sequenceNr$1 = sequenceNr + i | 0;
-        let meta = events$p[i].meta;
+        let meta = events$p$1[i].meta;
         let stored_position = sequenceNr$1.toString().padStart(9, "0");
         let stored_event = part[0];
         let stored_data = part[1];
@@ -202,7 +213,7 @@ function Make(Spec) {
       }));
       let match = await Effect.runPromise(storageEffect);
       if (match.TAG === "Ok") {
-        return Stdlib_Result.mapError(await publishToEventTopic(id, events$p, sealed, eventsJson), msg => ({
+        return Stdlib_Result.mapError(await publishToEventTopic(id, events$p$1, sealed, eventsJson), msg => ({
           TAG: "StorageFailure",
           _0: msg
         }));

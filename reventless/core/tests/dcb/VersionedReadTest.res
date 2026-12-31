@@ -93,3 +93,36 @@ describe("an envelope of a stored event", () => {
     )->toEqual(VersionedListing.ProductListed({productId: "p1", title: "Lamp", listed: true}))
   )
 })
+
+describe("a slice's append", () => {
+  let mock = DcbFixtures.makeMockStorage()
+  module Ops = DcbEventLog_Operations.Make({
+    let name = "CatalogDcbEventLog"
+    let serviceName = "CatalogDcbEventLog"
+    let storage = mock.operations
+    let publishJson = mock.mockPublishJson
+  })
+  afterEach(() => Reventless.EventVersions.reset())
+
+  testPromise("stamps an event with old versions with its current version in its log", async () => {
+    Reventless.EventVersions.register(
+      ~slicesLog="CatalogDcbEventLog",
+      VersionedListing_Versions.versions,
+    )
+    let _ = await Ops.append([
+      {
+        eventType: "ProductListed",
+        data: `{"productId":"p1","title":"Lamp","listed":true}`->JSON.parseOrThrow,
+        tags: [],
+        meta: DcbFixtures.testMeta,
+      },
+      {
+        eventType: "ProductDropped",
+        data: `{"productId":"p1"}`->JSON.parseOrThrow,
+        tags: [],
+        meta: DcbFixtures.testMeta,
+      },
+    ])
+    expect(mock.getEvents()->Array.map(e => e.meta.schemaVersion))->toEqual([Some(3), None])
+  })
+})

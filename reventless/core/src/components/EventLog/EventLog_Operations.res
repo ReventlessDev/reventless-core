@@ -194,6 +194,20 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
         ),
       )
     | Ok(sealed) =>
+      // Each event stamped with its type's current version; one without old versions
+      // stays unstamped, as version 1.
+      let events' = events'->Array.mapWithIndex((event', i) => {
+        ...event',
+        meta: {
+          ...event'.meta,
+          schemaVersion: ?(
+            Reventless.EventVersions.current()->Reventless.EventVersions.stampOf(
+              ~source=Aggregate(Spec.name),
+              ~eventType=sealed->Array.getUnsafe(i)->Pair.first,
+            )
+          ),
+        },
+      })
       let eventsJson =
         sealed->Array.mapWithIndex((part, i) =>
           storedEventOf(id, sequenceNr + i, (events'->Array.getUnsafe(i)).meta, part)

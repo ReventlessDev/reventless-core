@@ -192,4 +192,34 @@ describe("an aggregate's replay", () => {
     }
     expect(newer)->toBe(true)
   })
+
+  testPromise(
+    "stamps an event with old versions with its current version, and replays it as it is",
+    async () => {
+      Reventless.EventVersions.register([
+        Reventless.EventVersions.make(
+          ~source=Aggregate("TestItemEventLog"),
+          ~eventType="ItemCreated",
+          [module(ItemCreatedV1: Reventless.EventVersions.Version)],
+        ),
+      ])
+      let _ = await Ops.append(
+        1,
+        "item-1",
+        [
+          makeEvent'("item-1", ItemEventLogSpec.ItemCreated({name: "Widget"})),
+          makeEvent'("item-1", ItemEventLogSpec.ItemDeleted({id: "item-1"})),
+        ],
+      )
+      let stored = storedEvents.contents->Dict.get("item-1")->Option.getOr([])
+      // The stored item is flat: the meta's keys sit beside the event's.
+      let versionOf = json =>
+        json->JSON.Decode.object->Option.flatMap(d => d->Dict.get("schemaVersion"))
+      expect(stored->Array.map(versionOf))->toEqual([Some(JSON.Number(2.0)), None])
+      expect(await Ops.replay("item-1"))->toEqual([
+        ItemEventLogSpec.ItemCreated({name: "Widget"}),
+        ItemEventLogSpec.ItemDeleted({id: "item-1"}),
+      ])
+    },
+  )
 })

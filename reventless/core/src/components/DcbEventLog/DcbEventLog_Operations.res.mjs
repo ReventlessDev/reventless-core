@@ -10,6 +10,7 @@ import * as Effect$1 from "effect/Effect";
 import * as Stream$1 from "effect/Stream";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
 import * as EventPublish_Callback$ReventlessCore from "../EventLog/EventPublish_Callback.res.mjs";
 
@@ -88,7 +89,10 @@ function Make(Ops) {
         eventType: re.eventType,
         data: re.data,
         tags: re.tags,
-        meta: (newrecord.service = serviceName, newrecord)
+        meta: (newrecord.schemaVersion = EventVersions$Reventless.stampOf(EventVersions$Reventless.current(), {
+          TAG: "SlicesOf",
+          _0: serviceName
+        }, re.eventType), newrecord.service = serviceName, newrecord)
       };
     });
     let result = await Ops.storage.append(normalisedEvents, condition);

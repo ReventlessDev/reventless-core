@@ -126,9 +126,20 @@ module Make = (Ops: Ops): T => {
     // routing — so the stored row's service must match the same identity SNS
     // consumers see (`<plugin>DcbEventLog`), not the original caller's plugin
     // name. Causation / correlation / tracing / headers carry through unchanged.
+    // Each event is stamped with its type's current version in this log; one without old
+    // versions stays unstamped, as version 1.
     let normalisedEvents = rawEvents->Array.map(re => {
       ...re,
-      meta: {...re.meta, service: serviceName},
+      meta: {
+        ...re.meta,
+        service: serviceName,
+        schemaVersion: ?(
+          Reventless.EventVersions.current()->Reventless.EventVersions.stampOf(
+            ~source=SlicesOf(serviceName),
+            ~eventType=re.eventType,
+          )
+        ),
+      },
     })
     // Adapter rawStoredEvent is structurally identical to infra rawEvent
     let adapterEvents: array<DcbEventLog_Adapter.rawStoredEvent> = normalisedEvents->Obj.magic

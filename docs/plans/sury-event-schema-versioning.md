@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform), [EH4](#eh4-the-eventversions-module), [EH5](#eh5-versions-files-in-the-ppx-and-the-generator), [EH7](#eh7-old-events-are-upcast-on-read) (local platform), [EH6](#eh6-events-are-stamped-on-write). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -794,6 +794,18 @@ The file-name table of the app developer rules gains `<SpecStem>_Versions.res` f
 `StateChange/`, and the spec name derivation strips `_Versions`.
 
 ### EH6 Events are stamped on write
+
+**Built 2026-12-31**, where the two logs take an event rather than in the two callbacks: the aggregate
+log's `append` stamps each sealed event under `Aggregate(<name>)`, the DCB log's under
+`SlicesOf(<its service>)`, both from `EventVersions.stampOf`, so an event without old versions stays
+unstamped. The first-upcast rule is in `check-event-shapes` ([EH3](#eh3-a-changed-event-shape-fails-the-build)).
+
+Checked 2026-12-31 by reading the code before this release, the question below: its `meta` schema
+says `schemaVersion?: string`, and the tolerant parse fills only what is missing, so a number there
+fails the whole envelope wherever the meta is parsed (a slice's read, every delivery): older code
+refuses a stamped event there rather than misreading it. An aggregate's replay before this release
+reads only the item's event and data, not its meta, so it would read a stamped event as version 1.
+That is the case the two-deploy rule below exists for.
 
 `Aggregate_Callback` and `StateChangeSlice_Callback` set the event type's current version. A type
 without old versions is version 1 and stays unstamped, so existing apps store what they store today.
