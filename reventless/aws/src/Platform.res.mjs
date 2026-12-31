@@ -445,11 +445,14 @@ function MakeWithConfig(Config) {
     let CompiledMapping = ExtensionPointMapping$ReventlessInfra.Make(Mapping);
     let name = Mapping.Delegate.name;
     let mappings = [CompiledMapping];
-    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping.ExtensionPoint)({
+    let Mappings_moduleUrl = Mapping.moduleUrl;
+    let Mappings = {
       name: name,
-      moduleUrl: Mapping.moduleUrl,
+      moduleUrl: Mappings_moduleUrl,
       mappings: mappings
-    });
+    };
+    PluginRuntime_Builder$ReventlessAws.registerExtensionPointDelegates(Mapping.moduleUrl, [Mapping.Delegate.moduleUrl]);
+    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping.ExtensionPoint)(Mappings);
   };
   let Make2 = Mapping1 => (Mapping2 => {
     let CM1 = ExtensionPointMapping$ReventlessInfra.Make(Mapping1);
@@ -459,11 +462,17 @@ function MakeWithConfig(Config) {
       CM1,
       CM2
     ];
-    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)({
+    let Mappings_moduleUrl = Mapping1.moduleUrl;
+    let Mappings = {
       name: name,
-      moduleUrl: Mapping1.moduleUrl,
+      moduleUrl: Mappings_moduleUrl,
       mappings: mappings
-    });
+    };
+    PluginRuntime_Builder$ReventlessAws.registerExtensionPointDelegates(Mapping1.moduleUrl, [
+      Mapping1.Delegate.moduleUrl,
+      Mapping2.Delegate.moduleUrl
+    ]);
+    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)(Mappings);
   });
   let Make3 = Mapping1 => (Mapping2 => (Mapping3 => {
     let CM1 = ExtensionPointMapping$ReventlessInfra.Make(Mapping1);
@@ -475,11 +484,18 @@ function MakeWithConfig(Config) {
       CM2,
       CM3
     ];
-    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)({
+    let Mappings_moduleUrl = Mapping1.moduleUrl;
+    let Mappings = {
       name: name,
-      moduleUrl: Mapping1.moduleUrl,
+      moduleUrl: Mappings_moduleUrl,
       mappings: mappings
-    });
+    };
+    PluginRuntime_Builder$ReventlessAws.registerExtensionPointDelegates(Mapping1.moduleUrl, [
+      Mapping1.Delegate.moduleUrl,
+      Mapping2.Delegate.moduleUrl,
+      Mapping3.Delegate.moduleUrl
+    ]);
+    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)(Mappings);
   }));
   let MakeMulti = Spec => (Mappings => ExtensionPoint_Builder$ReventlessAws.Make(Spec)(Mappings));
   let ExtensionPoint = {
@@ -2125,11 +2141,14 @@ function Make($star) {
     let CompiledMapping = ExtensionPointMapping$ReventlessInfra.Make(Mapping);
     let name = Mapping.Delegate.name;
     let mappings = [CompiledMapping];
-    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping.ExtensionPoint)({
+    let Mappings_moduleUrl = Mapping.moduleUrl;
+    let Mappings = {
       name: name,
-      moduleUrl: Mapping.moduleUrl,
+      moduleUrl: Mappings_moduleUrl,
       mappings: mappings
-    });
+    };
+    PluginRuntime_Builder$ReventlessAws.registerExtensionPointDelegates(Mapping.moduleUrl, [Mapping.Delegate.moduleUrl]);
+    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping.ExtensionPoint)(Mappings);
   };
   let Make2 = Mapping1 => (Mapping2 => {
     let CM1 = ExtensionPointMapping$ReventlessInfra.Make(Mapping1);
@@ -2139,11 +2158,17 @@ function Make($star) {
       CM1,
       CM2
     ];
-    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)({
+    let Mappings_moduleUrl = Mapping1.moduleUrl;
+    let Mappings = {
       name: name,
-      moduleUrl: Mapping1.moduleUrl,
+      moduleUrl: Mappings_moduleUrl,
       mappings: mappings
-    });
+    };
+    PluginRuntime_Builder$ReventlessAws.registerExtensionPointDelegates(Mapping1.moduleUrl, [
+      Mapping1.Delegate.moduleUrl,
+      Mapping2.Delegate.moduleUrl
+    ]);
+    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)(Mappings);
   });
   let Make3 = Mapping1 => (Mapping2 => (Mapping3 => {
     let CM1 = ExtensionPointMapping$ReventlessInfra.Make(Mapping1);
@@ -2155,11 +2180,18 @@ function Make($star) {
       CM2,
       CM3
     ];
-    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)({
+    let Mappings_moduleUrl = Mapping1.moduleUrl;
+    let Mappings = {
       name: name,
-      moduleUrl: Mapping1.moduleUrl,
+      moduleUrl: Mappings_moduleUrl,
       mappings: mappings
-    });
+    };
+    PluginRuntime_Builder$ReventlessAws.registerExtensionPointDelegates(Mapping1.moduleUrl, [
+      Mapping1.Delegate.moduleUrl,
+      Mapping2.Delegate.moduleUrl,
+      Mapping3.Delegate.moduleUrl
+    ]);
+    return ExtensionPoint_Builder$ReventlessAws.Make(Mapping1.ExtensionPoint)(Mappings);
   }));
   let MakeMulti = Spec => (Mappings => ExtensionPoint_Builder$ReventlessAws.Make(Spec)(Mappings));
   let ExtensionPoint = {

@@ -2,7 +2,7 @@
 // as a deploy writes it, its entry shell started from the handler configuration its
 // builder writes, and the AWS calls it makes answered by an in-memory store. Nothing
 // else is stood in for.
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, cpSync, copyFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, cpSync, copyFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,14 @@ import { marshall, unmarshall } from "@aws-sdk/util-dynamodb";
 import { registerHookSource, registerHookFileName, layerResolverSource, layerResolverFileName } from "../src/util/Util_Bundle.res.mjs";
 
 const pkg = "@fixture/deployed-shop";
-const files = ["DeployedShop", "DeployedShopShelves", "DeployedShopShelvesMapping"];
+const files = [
+  "DeployedShop",
+  "DeployedShopShelf",
+  "DeployedShopShelves",
+  "DeployedShopShelvesMapping",
+  "DeployedShopShelvesAliasMapping",
+  "DeployedShopShelvesOlderMapping",
+];
 const testsDir = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => new URL(`./${name}.res.mjs`, import.meta.url).href;
 const versionsModule = `${pkg}/src/PluginEventVersions.res.mjs`;
@@ -34,9 +41,19 @@ export function layArchive() {
     writeFileSync(join(src, "PluginEventVersions.res.mjs"), `import ${JSON.stringify(fixture("DeployedShopVersions"))};\n`);
     writeFileSync(join(root, "eventVersions.json"), JSON.stringify([versionsModule]));
   }
+  // The aggregates example's plugins, compiled as they are, beside the app.
+  for (const example of examplePackages) {
+    mkdirSync(join(root, "node_modules", dirname(example.name)), { recursive: true });
+    symlinkSync(join(testsDir, "..", "..", "..", "examples", example.dir), join(root, "node_modules", example.name));
+  }
   process.env["LAMBDA_TASK_ROOT"] = root;
   return root;
 }
+
+const examplePackages = ["catalog", "catalog-spec", "ordering", "ordering-spec"].map((dir) => ({
+  name: `@reventlessdev/online-shop-aggregates-${dir}`,
+  dir: `online-shop-aggregates/${dir}`,
+}));
 
 // ── The AWS calls ─────────────────────────────────────────────────────────────
 
@@ -149,7 +166,24 @@ export function storedStocked(version, shelfId) {
   };
 }
 
-export const dcbStream = "arn:aws:dynamodb:eu-west-1:1:table/ShopDcb/stream/1";
+// The catalog example's product, as its aggregate's log stores it.
+export function storedProductAdded(productId) {
+  return {
+    id: productId,
+    position: "000000000",
+    event: "Added",
+    data: { name: "Lamp", description: "A lamp", price: 12.5, imageUrl: "/productImages/lamp.png" },
+    recordedAt: "2026-01-01T00:00:00.000Z",
+    service: "Product",
+    time: "2026-01-01T00:00:00.000Z",
+    msgId: "m-stored",
+    correlationId: "c-stored",
+  };
+}
+
+export const emptyDelivery = { Records: [] };
+export const productStream ="arn:aws:dynamodb:eu-west-1:1:table/ProductLog/stream/1";
+export const dcbStream ="arn:aws:dynamodb:eu-west-1:1:table/ShopDcb/stream/1";
 export const shelfStream = "arn:aws:dynamodb:eu-west-1:1:table/ShelfLog/stream/1";
 const shelfQueueArn = "arn:aws:sqs:eu-west-1:1:Shelf.fifo";
 
@@ -274,8 +308,30 @@ const functions = {
       ],
     },
   },
-  // PluginRuntime_Builder.forPluginEventCollector
-  "EventCollectorEntryPoint.mjs": {
+  // PluginRuntime_Builder.forPluginEventCollector; its extension point's delegate is
+  // inline here, aliased in the variants below.
+  "EventCollectorEntryPoint.mjs": eventCollector("DeployedShopShelvesMapping"),
+  "EventCollectorEntryPoint.mjs?aliased": eventCollector("DeployedShopShelvesAliasMapping"),
+  "EventCollectorEntryPoint.mjs?older": eventCollector("DeployedShopShelvesOlderMapping"),
+  // The aggregates example's extension points, whose mappings alias their delegates.
+  "EventCollectorEntryPoint.mjs?catalog": eventCollector(null, {
+    specModule: "@reventlessdev/online-shop-aggregates-catalog-spec/src/Products_ExtensionPoint.res.mjs",
+    mappingsModule:
+      "@reventlessdev/online-shop-aggregates-catalog/src/ExtensionPoint/Products_ExtensionPointMapping.res.mjs",
+    eventTopicArn: "arn:aws:sns:eu-west-1:1:CatalogProducts",
+    aggregateNames: ["Product"],
+  }),
+  "EventCollectorEntryPoint.mjs?ordering": eventCollector(null, {
+    specModule: "@reventlessdev/online-shop-aggregates-ordering-spec/src/Orders_ExtensionPoint.res.mjs",
+    mappingsModule:
+      "@reventlessdev/online-shop-aggregates-ordering/src/ExtensionPoint/Orders_ExtensionPointMapping.res.mjs",
+    eventTopicArn: "arn:aws:sns:eu-west-1:1:OrderingOrders",
+    aggregateNames: ["Order"],
+  }),
+};
+
+function eventCollector(mapping, extensionPoint) {
+  return {
     config: {
       queueUrl: queue("ShopPluginEventColl"),
       pluginExtensionPointCmdTopicUrl: queue("PlatformPluginExtPoint.fifo"),
@@ -286,9 +342,9 @@ const functions = {
       schedulerQueueArn: "",
       schedulerQueueName: "",
       extensionPoints: [
-        {
+        extensionPoint ?? {
           specModule: `${pkg}/src/DeployedShopShelves.res.mjs`,
-          mappingsModule: `${pkg}/src/DeployedShopShelvesMapping.res.mjs`,
+          mappingsModule: `${pkg}/src/${mapping}.res.mjs`,
           eventTopicArn: "arn:aws:sns:eu-west-1:1:ShopShelves",
           aggregateNames: ["Shelf"],
         },
@@ -298,8 +354,8 @@ const functions = {
     },
     assets: { "queueUrls.json": { publishToAggregates: {} } },
     pluginDefinition: true,
-  },
-};
+  };
+}
 
 const started = new Map();
 
@@ -312,6 +368,7 @@ export async function start(shell, pluginDefinitionJson) {
     for (const [name, content] of Object.entries(fn.assets ?? {})) writeFileSync(join(root, name), JSON.stringify(content));
     if (fn.pluginDefinition) writeFileSync(join(root, "pluginDefinition.json"), pluginDefinitionJson);
     process.env["HANDLER_CONFIG"] = JSON.stringify(fn.config);
+    // A variant's `?query` loads the shell once more, under its own configuration.
     const { handler } = await import(`../src/adapter/Runtime/${shell}`);
     // Its handlers are built from the configuration now in the environment.
     await invoke(handler, { Records: [] });

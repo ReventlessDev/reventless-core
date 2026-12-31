@@ -43,6 +43,8 @@ let eventSchema = Sury.union([
 
 let errorSchema = Sury.$unit;
 
+let moduleUrl = "@reventlessdev/online-shop-hybrid-catalog/src/ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
+
 function authorizationOf(param) {
   return "AllowAuthenticated";
 }
@@ -59,7 +61,7 @@ let Delegate = {
   name: "CatalogDcbEventLog",
   eventSchema: eventSchema,
   errorSchema: errorSchema,
-  moduleUrl: "@reventlessdev/online-shop-hybrid-catalog/src/ExtensionPoint/Products_ExtensionPointMapping.res.mjs",
+  moduleUrl: moduleUrl,
   authorizationOf: authorizationOf,
   commandTransition: commandTransition,
   traits: traits
@@ -180,7 +182,9 @@ let Id;
 
 let ExtensionPoint;
 
-let moduleUrl = "@reventlessdev/online-shop-hybrid-catalog/src/ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
+let moduleUrl$1 = "@reventlessdev/online-shop-hybrid-catalog/src/ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
+
+let delegateModuleUrl = moduleUrl;
 
 export {
   name,
@@ -190,8 +194,9 @@ export {
   mapIncomingCommand,
   directiveHandler,
   mapOutgoingEvent,
-  moduleUrl,
+  moduleUrl$1 as moduleUrl,
   publishedEvents,
   acceptedCommands,
+  delegateModuleUrl,
 }
 /* commandSchema Not a pure module */

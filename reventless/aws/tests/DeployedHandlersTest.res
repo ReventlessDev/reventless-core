@@ -23,6 +23,10 @@ external invoke: (handler, delivery) => promise<result<JSON.t, string>> = "invok
 external storedItemAdded: (Nullable.t<int>, string) => JSON.t = "storedItemAdded"
 @module("./deployedFunction.mjs")
 external storedStocked: (Nullable.t<int>, string) => JSON.t = "storedStocked"
+@module("./deployedFunction.mjs")
+external storedProductAdded: string => JSON.t = "storedProductAdded"
+@module("./deployedFunction.mjs") external productStream: string = "productStream"
+@module("./deployedFunction.mjs") external emptyDelivery: delivery = "emptyDelivery"
 @module("./deployedFunction.mjs") external dcbStream: string = "dcbStream"
 @module("./deployedFunction.mjs") external shelfStream: string = "shelfStream"
 @module("./deployedFunction.mjs")
@@ -160,6 +164,45 @@ describe("a deployed function given an event of an old version", () => {
       delivered,
     )
     expect(eventsPublished())->toEqual([json(`{"TAG":"ShelfStocked","shelfId":"s-1","count":3}`)])
+  })
+
+  test("the event collector finds a delegate its mapping aliases", async () => {
+    let handler = await shop("EventCollectorEntryPoint.mjs?aliased")
+    store("ShelfLog", [])
+    expect(await handler->invoke(streamDelivery(shelfStream, storedStocked(old, "s-1"))))->toEqual(
+      delivered,
+    )
+    expect(eventsPublished())->toEqual([json(`{"TAG":"ShelfStocked","shelfId":"s-1","count":3}`)])
+  })
+})
+
+describe("the aggregates example's extension points, as compiled, deployed", () => {
+  test("the catalog's publishes what its aliased delegate stored", async () => {
+    let handler = await shop("EventCollectorEntryPoint.mjs?catalog")
+    store("ProductLog", [])
+    expect(
+      await handler->invoke(streamDelivery(productStream, storedProductAdded("p-1"))),
+    )->toEqual(delivered)
+    expect(eventsPublished())->toEqual([
+      json(`{"TAG":"ProductBecameAvailable","productId":"p-1","name":"Lamp","price":12.5}`),
+    ])
+  })
+
+  test("the ordering's starts", async () => {
+    let handler = await shop("EventCollectorEntryPoint.mjs?ordering")
+    expect(await handler->invoke(emptyDelivery))->toEqual(delivered)
+  })
+})
+
+describe("a deployed event collector whose mapping an older PPX compiled", () => {
+  test("fails at its start, naming the mapping file", async () => {
+    let handler = await shop("EventCollectorEntryPoint.mjs?older")
+    switch await handler->invoke(streamDelivery(shelfStream, storedStocked(old, "s-1"))) {
+    | Error(message) =>
+      expect(message->String.includes("DeployedShopShelvesOlderMapping.res.mjs"))->toBe(true)
+      expect(message->String.includes("rebuild"))->toBe(true)
+    | Ok(_) => expect("delivered")->toBe("failed")
+    }
   })
 })
 

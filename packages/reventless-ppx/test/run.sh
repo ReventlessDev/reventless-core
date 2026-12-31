@@ -591,6 +591,26 @@ let mapOutgoingEvent = Some((_id, event, _meta, _queryEngine) =>
 )
 EOF
 
+# An aliased delegate compiles to an empty export; the URL is how it is found.
+cat > "$DCB/src/AliasedExtensionPointMapping.res" <<'EOF'
+@@reventless.spec
+
+module Delegate = ItemMapping.Delegate
+
+let mapOutgoingEvent = None
+EOF
+
+# A hand-written delegateModuleUrl is left as it is.
+cat > "$DCB/src/OwnUrlExtensionPointMapping.res" <<'EOF'
+@@reventless.spec
+
+module Delegate = ItemMapping.Delegate
+
+let delegateModuleUrl = "hand-written"
+
+let mapOutgoingEvent = None
+EOF
+
 # File in a StateChange/ folder — dcbTags auto-applied;
 # *Id: array<string> and *Ids: array<string> also annotated on inner element
 mkdir -p "$DCB/src/StateChange"
@@ -2407,6 +2427,13 @@ JS="$DCB/src/ItemExtensionPointMapping.res.mjs"
 # PublishEvent is used without explicit open — compiles proves PPX injected the open
 pass "EP mapping: compiles using PublishEvent without explicit open (PPX auto-injected)"
 assert_js_contains "$JS" 'moduleUrl'                      "EP mapping: moduleUrl injected"
+assert_js_contains "$JS" 'let delegateModuleUrl = ' "EP mapping: delegateModuleUrl injected for an inline delegate"
+assert_js_contains "$DCB/src/AliasedExtensionPointMapping.res.mjs" 'let delegateModuleUrl = ' \
+  "EP mapping: delegateModuleUrl injected for an aliased delegate"
+assert_js_contains "$DCB/src/OwnUrlExtensionPointMapping.res.mjs" 'let delegateModuleUrl = "hand-written"' \
+  "EP mapping: a hand-written delegateModuleUrl is kept"
+assert_js_not_contains "$DCB/src/OwnUrlExtensionPointMapping.res.mjs" 'Delegate.moduleUrl' \
+  "EP mapping: no second delegateModuleUrl beside a hand-written one"
 # The translation table is read off the arms — no author-written strings.
 assert_js_contains "$JS" 'publishedEvents'                "EP mapping: publishedEvents derived"
 TABLE=$(node -e '

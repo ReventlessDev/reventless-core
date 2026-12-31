@@ -85,6 +85,20 @@ const importFromAsset = (() => {
   };
 })();
 
+// A delegate written inline is exported as it is; an alias
+// (`module Delegate = Product`) compiles to an empty export, and the mapping
+// file names the module it stands for in `delegateModuleUrl` (PPX-injected).
+async function delegateOf(mappingsModule, mappingsMod) {
+  if (mappingsMod.Delegate !== undefined) return mappingsMod.Delegate;
+  if (typeof mappingsMod.delegateModuleUrl === "string") {
+    return importFromAsset(mappingsMod.delegateModuleUrl);
+  }
+  throw new Error(
+    `extension point mapping ${mappingsModule} exports neither its Delegate nor a delegateModuleUrl: ` +
+      "it was compiled by an older reventless-ppx; rebuild it with the current one",
+  );
+}
+
 async function buildHandler() {
   // Runtime extension seam: any registered out-of-tree extension gets its
   // onColdStart before a single handler is built, which is what makes the
@@ -144,7 +158,7 @@ async function buildHandler() {
       const mappingImpl = {
         ...mappingsMod,
         ExtensionPoint: specMod,
-        Delegate: patchSpecId(mappingsMod.Delegate),
+        Delegate: patchSpecId(await delegateOf(ep.mappingsModule, mappingsMod)),
         moduleUrl: ep.mappingsModule,
       };
       mappingsModule = { mappings: [extensionPointMappingMake(mappingImpl)] };

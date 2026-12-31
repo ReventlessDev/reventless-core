@@ -471,10 +471,10 @@ let gen_mappings_make_call ~loc ~domain spec_name =
 let gen_let_counter_none ~loc =
   [%stri let counter = None]
 
-(* Injected inside `module Mapping` in @@reventless.extension files so the
-   compiled .res.mjs exposes `Mapping.delegateModuleUrl` — the bundled Plugin
-   EventCollector entry point reads it to dynamic-import the Delegate spec
-   (Mapping.Delegate itself is erased in the JS export). *)
+(* Injected inside `module Mapping` in @@reventless.extension files, and at the
+   top of an *ExtensionPointMapping file, so the compiled .res.mjs exposes
+   `delegateModuleUrl` — the bundled Plugin EventCollector entry point reads it
+   to dynamic-import the Delegate spec when an alias erased its export. *)
 let gen_let_delegate_module_url ~loc =
   [%stri let delegateModuleUrl : string = Delegate.moduleUrl]
 
@@ -1075,9 +1075,19 @@ let transform (str : structure) : structure =
             [TranslationTable.derive_published; TranslationTable.derive_accepted]
         else []
       in
+      (* An aliased delegate (`module Delegate = Product`) compiles to an empty
+         export, so the deployed event collector imports it from this URL. *)
+      let delegate_url_suffix =
+        if Util.is_extensionpointmapping_filename loc.loc_start.pos_fname
+           && Util.has_module_binding "Delegate" body
+           && not (Util.has_let_binding "delegateModuleUrl" body)
+        then [gen_let_delegate_module_url ~loc]
+        else []
+      in
       !prefix @ authz_prefix @ vis_prefix @ rc_prefix @ body
         @ readmodel_suffix @ suffix @ authz_suffix @ vis_suffix @ rc_suffix @ ext_suffix
         @ transition_suffix @ traits_suffix @ schedule_suffix @ endpoint_suffix @ table_suffix
+        @ delegate_url_suffix
 
     | Implementation (kind, spec_name_opt) ->
       let fname = loc.loc_start.pos_fname in

@@ -3,8 +3,8 @@
 open ReventlessInfra.ExtensionPointMapping
 
 module ExtensionPoint = DeployedShopShelves
-// Included, not aliased: an alias compiles to nothing, and the event collector reads
-// the delegate off this module.
+// Written inline, so the event collector reads the delegate off this module's export;
+// DeployedShopShelvesAliasMapping aliases it.
 module Delegate = {
   include DeployedShop.Shelf
 }

@@ -293,6 +293,22 @@ let registerHeartbeatConfig = (~pluginId, ~heartbeatTimeout, ~epQueueUrl=?, ()) 
 // which the gate reads only after `P.make()` has returned.
 let eventCollectorReadyRef: ref<Pulumi.Output.t<unit>> = ref(Pulumi.Output.make())
 
+// Mapping file URL → the URLs of the delegates its extension point publishes from,
+// registered by `Platform.ExtensionPoint`. An aliased delegate is imported from its
+// own URL at the event collector's start, so its package goes into the archive.
+let extensionPointDelegateUrls: dict<array<string>> = Dict.make()
+
+let registerExtensionPointDelegates = (~mappingsModule, ~delegateModules) =>
+  extensionPointDelegateUrls->Dict.set(mappingsModule, delegateModules)
+
+// The modules the event collector imports at its start for one extension point.
+let extensionPointModules = (ep: ReventlessCore.Plugin_Helpers.extensionPointEntry) =>
+  [
+    ep.specModule,
+    ep.mappingsModule,
+    ...extensionPointDelegateUrls->Dict.get(ep.mappingsModule)->Option.getOr([]),
+  ]
+
 // Per-flavor commandHandlerConfig override for the two DCB command-handler Lambdas
 // (`<Plugin>DcbCmdHandler` sync / `<Plugin>DcbAsyncCmdHandler` async); populated by
 // Platform.MakeWithConfig from `commandHandlerConfig.stateChanges.{sync,async}`.
@@ -615,9 +631,9 @@ module Make = (
     // Without this walk the EP spec package (e.g. <plugin>-spec) is missing
     // from the asset zip even though HANDLER_CONFIG references it, and the
     // Lambda crashes with MODULE_NOT_FOUND before any event is processed.
-    context.extensionPoints->Array.forEach(ep => {
-      [ep.specModule, ep.mappingsModule]->Array.forEach(addPackageFor)
-    })
+    context.extensionPoints->Array.forEach(ep =>
+      ep->extensionPointModules->Array.forEach(addPackageFor)
+    )
     // The auto-included PluginConnectExtension entry is also dynamic-imported
     // at cold start. Its modules live in reventless-infra / reventless-core,
     // which are explicitly bundled below — walking it here is defensive but

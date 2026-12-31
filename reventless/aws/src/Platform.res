@@ -688,6 +688,10 @@ module MakeWithConfig = (
         let moduleUrl = Mapping.moduleUrl
         let mappings: array<module(Mapping)> = [module(CompiledMapping)]
       }
+      PluginRuntime_Builder.registerExtensionPointDelegates(
+        ~mappingsModule=Mapping.moduleUrl,
+        ~delegateModules=[Mapping.Delegate.moduleUrl],
+      )
       module Inner = ExtensionPoint_Builder.Make(Spec, Mappings)
       include Inner
     }
@@ -709,6 +713,10 @@ module MakeWithConfig = (
         let moduleUrl = Mapping1.moduleUrl
         let mappings: array<module(Mapping)> = [module(CM1), module(CM2)]
       }
+      PluginRuntime_Builder.registerExtensionPointDelegates(
+        ~mappingsModule=Mapping1.moduleUrl,
+        ~delegateModules=[Mapping1.Delegate.moduleUrl, Mapping2.Delegate.moduleUrl],
+      )
       module Inner = ExtensionPoint_Builder.Make(Spec, Mappings)
       include Inner
     }
@@ -734,6 +742,14 @@ module MakeWithConfig = (
         let moduleUrl = Mapping1.moduleUrl
         let mappings: array<module(Mapping)> = [module(CM1), module(CM2), module(CM3)]
       }
+      PluginRuntime_Builder.registerExtensionPointDelegates(
+        ~mappingsModule=Mapping1.moduleUrl,
+        ~delegateModules=[
+          Mapping1.Delegate.moduleUrl,
+          Mapping2.Delegate.moduleUrl,
+          Mapping3.Delegate.moduleUrl,
+        ],
+      )
       module Inner = ExtensionPoint_Builder.Make(Spec, Mappings)
       include Inner
     }

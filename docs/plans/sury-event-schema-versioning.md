@@ -1368,14 +1368,9 @@ eight old-event tests fail; the second layout test is the layout's failing case.
   a hard-coded path, so a test can lay an archive out elsewhere; the archive files the event
   collector, the DCB and the automation functions read follow it.
 
-**Follow-up, found here, 2026-12-31:** a deployed event collector whose extension point mapping names
-its delegate by an alias (`module Delegate = Product`, as the aggregates example's catalog does)
-fails at its start: the alias compiles to nothing, and its configuration names no delegate module,
-unlike an extension's `delegateModule`. A delegate written inline, as the DCB slices' is, works. The
-fix is a `delegateModuleUrl` on the compiled mapping (`ExtensionPointMapping.T`), carried through
-the extension point's outputs into the configuration as extensions carry theirs; `T` has hand-written
-implementers in core, local and the generator's tests, so it is not done here. The test's extension
-point includes its delegate.
+A deployed event collector whose extension point mapping aliases its delegate failed at its start;
+these tests found it, and [EH19](#eh19-a-deployed-extension-point-finds-an-aliased-delegate) fixes it. The event collector's test runs with the delegate
+inline and aliased.
 
 Added 2026-12-31. [EH15](#eh15-deployed-functions-read-old-versions) asks for these tests, and they were left out when it was built: its tests check
 once, for all functions, that the versions are loaded. With the refusal at deploy gone, nothing shows
@@ -1402,6 +1397,30 @@ A handler that turns out not to read an old event is fixed in this step. One tha
 a test is named here with the reason, and is not left out silently.
 
 ### EH19 A deployed extension point finds an aliased delegate
+
+**Built 2026-12-31.** The PPX adds `let delegateModuleUrl = Delegate.moduleUrl` to an
+`*_ExtensionPointMapping.res` file that has a `Delegate` and no such line; the six mapping files of
+the examples are recompiled with it. `EventCollectorEntryPoint.mjs` takes the delegate from the
+export, else imports it from that URL, else fails at its start naming the mapping file and saying
+to rebuild it with the current PPX. For the archive, `Platform.ExtensionPoint` registers the
+delegates' URLs under the mapping file's URL (`PluginRuntime_Builder.registerExtensionPointDelegates`),
+and the event collector's archive adds their packages (`extensionPointModules`). No module type and
+no handler configuration changed.
+
+Tests: the PPX suite (an inline, an aliased and a hand-written URL); `DeployedHandlersTest` runs the
+event collector with an inline delegate, an aliased one, one compiled without the URL (it fails at
+its start, naming the file), and the aggregates example's two mapping files as they are compiled
+(the catalog's publishes `ProductBecameAvailable` from a stored `Added`); `ExtensionPointDelegatesTest`
+checks the archive's package list. With the entry point as it was, the four aliased cases fail.
+
+**Checked, 2026-12-31: a deployed event collector leaves out the second and third mapping.**
+`Platform.ExtensionPoint.Make2` and `Make3` hand on `Mapping1.moduleUrl` alone, and the entry point
+builds one mapping from that one file, with the first delegate's event schema. The events of the
+other delegates are then not decoded and nothing is published for them; the local platform, which
+uses the compiled mappings directly, publishes all of them. `generate-plugin` writes `Make2` and
+`Make3` where two or three mapping files name one extension point; no example in this repository has
+that.
+Follow-up: carry every mapping file's URL to the event collector.
 
 Added 2026-12-31. The tests of [EH18](#eh18-each-deployed-handler-reads-an-old-event) found a fault that has nothing to do with versions. It is fixed
 here because the example of [EH17](#eh17-the-aws-part-is-tried-and-described) has it.
