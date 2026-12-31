@@ -6,6 +6,7 @@ import * as Stdlib_Int from "@rescript/runtime/lib/es6/Stdlib_Int.js";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as CliArgs$Reventless from "../CliArgs.res.mjs";
 import * as LoadPluginEventsMjs from "./loadPluginEvents.mjs";
@@ -314,15 +315,16 @@ function keptFindings(pluginDir, refs, current) {
   });
   let inProduction = records.some(param => param[0].production);
   let upcasts = Object.values(current.logs).some(types => Object.values(types).some(s => s.version > 1));
-  let unreading = Stdlib_Option.map(records.find(param => {
-    if (param[0].production) {
-      return !param[1].readsVersions;
+  let unreading = refs.filter(r => r.production).find(r => {
+    let match = records.find(param => param[0].ref === r.ref);
+    if (match !== undefined) {
+      return !match[1].readsVersions;
     } else {
-      return false;
+      return true;
     }
-  }), prim => prim[0]);
+  });
   let firstUpcast = upcasts ? (
-      unreading !== undefined ? [`this change brings the first upcast while ` + unreading.label + ` runs a framework that reads no versions: deploy this framework to ` + unreading.label + ` first, and the upcast in a later deploy`] : []
+      unreading !== undefined ? [`this change brings the first upcast while ` + unreading.label + ` runs a framework that reads no versions (its branch holds no event-shapes.json of one): deploy this framework to ` + unreading.label + ` first, and the upcast in a later deploy`] : []
     ) : [];
   return {
     TAG: "Ok",
@@ -334,65 +336,109 @@ function keptFindings(pluginDir, refs, current) {
 }
 
 function giveUpLine(pluginDir, refs, current, spec) {
+  let usage = {
+    TAG: "Error",
+    _0: `--give-up ` + spec + `: write <Event>:<from>-<to>, or <log>/<Event>:<from>-<to>`
+  };
   let match = spec.split(":");
   if (match.length !== 2) {
-    return {
-      TAG: "Error",
-      _0: `--give-up ` + spec + `: write <Event>:<from>-<to>`
-    };
+    return usage;
   }
-  let eventType = match[0];
+  let target = match[0];
   let range = match[1];
-  let match$1 = range.split("-").map(n => Stdlib_Int.fromString(n, undefined));
-  if (match$1.length === 2) {
-    let from = match$1[0];
+  let match$1 = target.split("/");
+  let match$2;
+  if (match$1.length !== 2) {
+    match$2 = [
+      undefined,
+      target
+    ];
+  } else {
+    let log = match$1[0];
+    let eventType = match$1[1];
+    match$2 = [
+      log,
+      eventType
+    ];
+  }
+  let eventType$1 = match$2[1];
+  let wanted = match$2[0];
+  let logs = Object.entries(current.logs).filter(param => {
+    let log = param[0];
+    if (Stdlib_Option.isSome(param[1][eventType$1])) {
+      return Stdlib_Option.mapOr(wanted, true, w => w === log);
+    } else {
+      return false;
+    }
+  });
+  let match$3 = range.split("-").map(n => Stdlib_Int.fromString(n, undefined));
+  if (logs.length === 0) {
+    return;
+  }
+  if (match$3.length === 2) {
+    let from = match$3[0];
     if (from !== undefined) {
-      let to_ = match$1[1];
-      if (to_ !== undefined && from <= to_) {
-        return Stdlib_Option.map(Object.entries(current.logs).find(param => Stdlib_Option.isSome(param[1][eventType])), param => {
-          let log = param[0];
-          let shape = param[1][eventType];
+      let to_ = match$3[1];
+      if (to_ !== undefined && logs.length === 1) {
+        let match$4 = logs[0];
+        if (from <= to_) {
+          let log$1 = match$4[0];
+          let shape = match$4[1][eventType$1];
           let described = Stdlib_Array.fromInitializer((to_ - from | 0) + 1 | 0, i => from + i | 0).filter(v => Stdlib_Option.isSome(Stdlib_Option.flatMap(shape.old, o => o[v.toString()])));
           let held = Stdlib_Array.filterMap(refs.filter(r => r.production), r => {
-            let match = recordAt(pluginDir, r.ref);
-            if (match.TAG !== "Ok") {
-              return;
+            let e = recordAt(pluginDir, r.ref);
+            if (e.TAG !== "Ok") {
+              return r.label + `'s record cannot be read (` + e._0 + `)`;
             }
-            let file = match._0;
+            let file = e._0;
             if (file !== undefined) {
-              return Stdlib_Option.flatMap(Stdlib_Option.flatMap(file.logs[log], t => t[eventType]), k => {
+              return Stdlib_Option.flatMap(Stdlib_Option.flatMap(file.logs[log$1], t => t[eventType$1]), k => {
                 if (k.version >= from) {
                   return r.label + ` holds version ` + k.version.toString();
                 }
               });
             }
           });
-          let match = held[0];
-          if (described.length === 0 && match === undefined) {
-            return {
-              TAG: "Ok",
-              _0: EventShapes$Reventless.givenUpLine(log, eventType, from, to_)
-            };
-          }
-          if (match !== undefined) {
-            return {
+          let tmp;
+          if (to_ >= shape.version) {
+            tmp = {
               TAG: "Error",
-              _0: eventType + `: ` + match + `; production's versions are never given up`
+              _0: eventType$1 + `: version ` + to_.toString() + ` is not old; the current one is ` + shape.version.toString()
             };
           } else {
-            return {
-              TAG: "Error",
-              _0: eventType + `: the versions file still describes ` + described.map(v => `V` + v.toString()).join(", ") + `; let the version below lead to the current shape, remove them and give up again`
-            };
+            let match$5 = held[0];
+            let exit = 0;
+            if (described.length !== 0 || match$5 !== undefined) {
+              exit = 2;
+            } else {
+              tmp = {
+                TAG: "Ok",
+                _0: EventShapes$Reventless.givenUpLine(log$1, eventType$1, from, to_)
+              };
+            }
+            if (exit === 2) {
+              tmp = match$5 !== undefined ? ({
+                  TAG: "Error",
+                  _0: eventType$1 + `: ` + match$5 + `; production's versions are never given up`
+                }) : ({
+                  TAG: "Error",
+                  _0: eventType$1 + `: the versions file still describes ` + described.map(v => `V` + v.toString()).join(", ") + `; let the version below lead to the current shape, remove them and give up again`
+                });
+            }
           }
-        });
+          return tmp;
+        }
       }
     }
   }
-  return {
-    TAG: "Error",
-    _0: `--give-up ` + spec + `: write <Event>:<from>-<to>`
-  };
+  if (logs.length !== 1) {
+    return {
+      TAG: "Error",
+      _0: `--give-up ` + spec + `: ` + eventType$1 + ` is in ` + logs.map(prim => prim[0]).join(", ") + `; name the log, <log>/` + eventType$1 + `:<from>-<to>`
+    };
+  } else {
+    return usage;
+  }
 }
 
 function main() {
@@ -401,6 +447,10 @@ function main() {
     let roots = param.roots;
     let update = param.update;
     let failures = [];
+    let matched = [];
+    if (Primitive_object.notequal(giveUp, []) && !update) {
+      failures.push("--give-up records a line in the shape file: give it with --update");
+    }
     let checked = 0;
     for (let i = 0, i_finish = appDirs(roots).length; i < i_finish; ++i) {
       let appDir = appDirs(roots)[i];
@@ -431,7 +481,10 @@ function main() {
           if (update) {
             let lines = Stdlib_Array.filterMap(giveUp, spec => {
               if (refs.TAG === "Ok") {
-                return giveUpLine(pluginDir, refs._0, newrecord, spec);
+                return Stdlib_Option.map(giveUpLine(pluginDir, refs._0, newrecord, spec), line => {
+                  matched.push(spec);
+                  return line;
+                });
               } else {
                 return {
                   TAG: "Error",
@@ -445,10 +498,14 @@ function main() {
               }
               failures.push(label + `: ` + line._0);
             });
-            let added = Stdlib_Array.filterMap(lines, l => Stdlib_Result.mapOr(l, undefined, l => l));
+            let had = Stdlib_Option.getOr(newrecord.givenUp, []);
+            let added = EventShapes$Reventless.unique(Stdlib_Array.filterMap(lines, l => Stdlib_Result.mapOr(l, undefined, l => l)).filter(l => !had.includes(l)));
             if (added.length !== 0) {
+              added.forEach(line => {
+                console.log(label + `: given up ` + line + `; every shared deployment that stored these versions must be reset`);
+              });
               let newrecord$1 = {...newrecord};
-              newrecord$1.givenUp = Stdlib_Option.getOr(newrecord.givenUp, []).concat(added.filter(l => !Stdlib_Option.getOr(newrecord.givenUp, []).includes(l)));
+              newrecord$1.givenUp = had.concat(added);
               current = newrecord$1;
             } else {
               current = newrecord;
@@ -503,6 +560,12 @@ function main() {
         }
       }
     }
+    giveUp.forEach(spec => {
+      if (update && !matched.includes(spec)) {
+        failures.push(`--give-up ` + spec + `: no plugin has this event`);
+        return;
+      }
+    });
     if (failures.length !== 0) {
       failures.forEach(f => {
         console.error(f);

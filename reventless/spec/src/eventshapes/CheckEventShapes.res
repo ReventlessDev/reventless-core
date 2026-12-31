@@ -10,7 +10,8 @@ version, tag keys and partition of each event type (`EventShapes`). The check
   `environments.yaml` beside the plugins says (without it, the `main` or `prod`
   branch is production). An app whose production branch holds no file is not in
   production, and nothing is kept;
-- refuses a first upcast while production's record says its framework reads no versions.
+- refuses a first upcast while production's branch holds no record of a framework that
+  reads versions: the framework is deployed first, the upcast later.
 
 Usage, in this repository:
 
@@ -245,16 +246,21 @@ let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file
       current.logs
       ->Dict.valuesToArray
       ->Array.some(types => types->Dict.valuesToArray->Array.some(s => s.version > 1))
-    // Production holds a record of a framework that reads no versions: the first upcast
-    // comes in a later deploy than the framework that reads them. An app whose production
-    // branch holds no record is not in production, and nothing it holds is kept.
+    // The first upcast comes in a later deploy than the framework that reads versions: not
+    // while production's branch holds no record yet (this change brings the framework) or a
+    // record of a framework that reads none.
     let unreading =
-      records
-      ->Array.find(((r, kept)) => r.production && !kept.readsVersions)
-      ->Option.map(Pair.first)
+      refs
+      ->Array.filter(r => r.production)
+      ->Array.find(r =>
+        switch records->Array.find(((held, _)) => held.ref == r.ref) {
+        | None => true
+        | Some((_, kept)) => !kept.readsVersions
+        }
+      )
     let firstUpcast = switch (upcasts, unreading) {
     | (true, Some(r)) => [
-        `this change brings the first upcast while ${r.label} runs a framework that reads no versions: deploy this framework to ${r.label} first, and the upcast in a later deploy`,
+        `this change brings the first upcast while ${r.label} runs a framework that reads no versions (its branch holds no event-shapes.json of one): deploy this framework to ${r.label} first, and the upcast in a later deploy`,
       ]
     | _ => []
     }
@@ -277,68 +283,100 @@ let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file
 
 // ── Giving up versions ──────────────────────────────────────────────────────
 
-/** The given-up line a `--give-up` asks for, where this plugin has the event: refused when
-    production holds one of the versions, or the versions file still describes one. */
+/** The given-up line a `--give-up` asks for (`<Event>:<from>-<to>`, or `<log>/<Event>:…`
+    where several logs have the event), where this plugin has the event: refused when
+    production holds one of the versions, when its record cannot be read, when the range
+    reaches the current version, or when the versions file still describes one. */
 let giveUpLine = (
   ~pluginDir,
   ~refs: array<keptRef>,
   ~current: EventShapes.file,
   spec: string,
-): option<result<string, string>> =>
+): option<result<string, string>> => {
+  let usage = Some(
+    Error(`--give-up ${spec}: write <Event>:<from>-<to>, or <log>/<Event>:<from>-<to>`),
+  )
   switch spec->String.split(":") {
-  | [eventType, range] =>
-    switch range->String.split("-")->Array.map(n => Int.fromString(n)) {
-    | [Some(from), Some(to_)] if from <= to_ =>
+  | [target, range] =>
+    let (wanted, eventType) = switch target->String.split("/") {
+    | [log, eventType] => (Some(log), eventType)
+    | _ => (None, target)
+    }
+    let logs =
       current.logs
       ->Dict.toArray
-      ->Array.find(((_, types)) => types->Dict.get(eventType)->Option.isSome)
-      ->Option.map(((log, types)) => {
-        let shape = types->Dict.getUnsafe(eventType)
-        let described =
-          Array.fromInitializer(~length=to_ - from + 1, i => from + i)->Array.filter(v =>
-            shape.old->Option.flatMap(o => o->Dict.get(v->Int.toString))->Option.isSome
-          )
-        let held =
-          refs
-          ->Array.filter(r => r.production)
-          ->Array.filterMap(r =>
-            switch recordAt(~pluginDir, r.ref) {
-            | Ok(Some(file)) =>
-              file.logs
-              ->Dict.get(log)
-              ->Option.flatMap(t => t->Dict.get(eventType))
-              ->Option.flatMap(
-                k =>
-                  k.version >= from
-                    ? Some(`${r.label} holds version ${k.version->Int.toString}`)
-                    : None,
-              )
-            | _ => None
-            }
-          )
-        switch (described, held->Array.get(0)) {
-        | ([], None) => Ok(EventShapes.givenUpLine(~log, ~eventType, ~from, ~to_))
-        | (_, Some(h)) => Error(`${eventType}: ${h}; production's versions are never given up`)
-        | (vs, None) =>
+      ->Array.filter(((log, types)) =>
+        types->Dict.get(eventType)->Option.isSome && wanted->Option.mapOr(true, w => w == log)
+      )
+    switch (range->String.split("-")->Array.map(n => Int.fromString(n)), logs) {
+    | (_, []) => None
+    | ([Some(from), Some(to_)], [(log, types)]) if from <= to_ =>
+      let shape = types->Dict.getUnsafe(eventType)
+      let described =
+        Array.fromInitializer(~length=to_ - from + 1, i => from + i)->Array.filter(v =>
+          shape.old->Option.flatMap(o => o->Dict.get(v->Int.toString))->Option.isSome
+        )
+      let held =
+        refs
+        ->Array.filter(r => r.production)
+        ->Array.filterMap(r =>
+          switch recordAt(~pluginDir, r.ref) {
+          | Ok(Some(file)) =>
+            file.logs
+            ->Dict.get(log)
+            ->Option.flatMap(t => t->Dict.get(eventType))
+            ->Option.flatMap(k =>
+              k.version >= from ? Some(`${r.label} holds version ${k.version->Int.toString}`) : None
+            )
+          | Ok(None) => None
+          // A record that cannot be read could hold the versions: never a guess.
+          | Error(e) => Some(`${r.label}'s record cannot be read (${e})`)
+          }
+        )
+      Some(
+        if to_ >= shape.version {
           Error(
-            `${eventType}: the versions file still describes ${vs
-              ->Array.map(v => `V${v->Int.toString}`)
-              ->Array.join(
-                ", ",
-              )}; let the version below lead to the current shape, remove them and give up again`,
+            `${eventType}: version ${to_->Int.toString} is not old; the current one is ${shape.version->Int.toString}`,
           )
-        }
-      })
-    | _ => Some(Error(`--give-up ${spec}: write <Event>:<from>-<to>`))
+        } else {
+          switch (described, held->Array.get(0)) {
+          | ([], None) => Ok(EventShapes.givenUpLine(~log, ~eventType, ~from, ~to_))
+          | (_, Some(h)) => Error(`${eventType}: ${h}; production's versions are never given up`)
+          | (vs, None) =>
+            Error(
+              `${eventType}: the versions file still describes ${vs
+                ->Array.map(v => `V${v->Int.toString}`)
+                ->Array.join(
+                  ", ",
+                )}; let the version below lead to the current shape, remove them and give up again`,
+            )
+          }
+        },
+      )
+    | (_, [_]) => usage
+    | (_, _) =>
+      Some(
+        Error(
+          `--give-up ${spec}: ${eventType} is in ${logs
+            ->Array.map(Pair.first)
+            ->Array.join(", ")}; name the log, <log>/${eventType}:<from>-<to>`,
+        ),
+      )
     }
-  | _ => Some(Error(`--give-up ${spec}: write <Event>:<from>-<to>`))
+  | _ => usage
   }
+}
 
 // ── The run ─────────────────────────────────────────────────────────────────
 
 let main = () =>
   CliArgs.run(cli, async ({update, roots, giveUp}) => {
     let failures = []
+    // The --give-up specs some plugin had the event of.
+    let matched = []
+    if giveUp != [] && !update {
+      failures->Array.push("--give-up records a line in the shape file: give it with --update")
+    }
     let checked = ref(0)
     for i in 0 to appDirs(roots)->Array.length - 1 {
       let appDir = appDirs(roots)->Array.getUnsafe(i)
@@ -366,7 +404,13 @@ let main = () =>
           let current = if update {
             let lines = giveUp->Array.filterMap(spec =>
               switch refs {
-              | Ok(refs) => giveUpLine(~pluginDir, ~refs, ~current, spec)
+              | Ok(refs) =>
+                giveUpLine(~pluginDir, ~refs, ~current, spec)->Option.map(
+                  line => {
+                    matched->Array.push(spec)
+                    line
+                  },
+                )
               | Error(e) => Some(Error(e))
               }
             )
@@ -376,16 +420,19 @@ let main = () =>
               | Ok(_) => ()
               }
             )
-            switch lines->Array.filterMap(l => l->Result.mapOr(None, l => Some(l))) {
+            let had = current.givenUp->Option.getOr([])
+            switch lines
+            ->Array.filterMap(l => l->Result.mapOr(None, l => Some(l)))
+            ->Array.filter(l => !(had->Array.includes(l)))
+            ->EventShapes.unique {
             | [] => current
-            | added => {
-                ...current,
-                givenUp: current.givenUp
-                ->Option.getOr([])
-                ->Array.concat(
-                  added->Array.filter(l => !(current.givenUp->Option.getOr([])->Array.includes(l))),
-                ),
-              }
+            | added =>
+              added->Array.forEach(line =>
+                Console.log(
+                  `${label}: given up ${line}; every shared deployment that stored these versions must be reset`,
+                )
+              )
+              {...current, givenUp: had->Array.concat(added)}
             }
           } else {
             current
@@ -424,6 +471,11 @@ let main = () =>
         }
       }
     }
+    giveUp->Array.forEach(spec =>
+      if update && !(matched->Array.includes(spec)) {
+        failures->Array.push(`--give-up ${spec}: no plugin has this event`)
+      }
+    )
     if failures->Array.length > 0 {
       failures->Array.forEach(f => Console.error(f))
       NodeProcess.exit(1)

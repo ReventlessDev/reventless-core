@@ -372,7 +372,13 @@ function Make(Spec) {
           "data",
           sealed$1
         ]
-      ]);
+      ].concat(Stdlib_Option.mapOr(EventVersions$Reventless.stampOf(EventVersions$Reventless.current(), {
+        TAG: "Aggregate",
+        _0: Spec.name
+      }, eventType), [], v => [[
+          "schemaVersion",
+          v
+        ]])));
     })));
     return {
       Spec: Spec,

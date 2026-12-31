@@ -12,7 +12,8 @@
 - *Is anything deleted by itself?* **Never.** A store that has to be reset says so and names the
   command.
 - *Does it work on AWS?* **Not yet for upcasts.** Pins, new optional fields and the build check work
-  everywhere; a deployed function does not read old versions yet, so do not deploy an upcast to AWS.
+  everywhere; a deployed function does not read old versions yet, so a deploy refuses a plugin whose
+  events have old versions.
 
 ## In plain words
 
@@ -100,6 +101,10 @@ required field, beside Product's unchanged `Added`).
 
 ## The build check
 
+The first upcast comes in a later deploy than the framework release that reads versions: until the
+branch that feeds production holds an `event-shapes.json`, the check refuses an upcast. An app that
+deploys nowhere says so with an `environments.yaml` that lists no environment.
+
 Each plugin keeps `event-shapes.json` beside its `package.json`: every event type's stored shape,
 version, tag keys and partition. `check-event-shapes` (in this repository `pnpm run
 check:event-shapes`, and a test `generate-plugin` writes for every plugin) fails when the file is
@@ -164,7 +169,8 @@ optional field; a rename takes two deploys.
 
 ## Not yet
 
-- A deployed AWS function does not read old versions yet: it refuses an old event as newer rather
-  than misreading it. Do not deploy an upcast to AWS until it does.
+- A deployed AWS function does not read old versions yet. Deployed, it would read an old event as if
+  it were current and write new ones unstamped, so an AWS deploy (and preview) refuses a plugin whose
+  events have old versions. Pin stored names where you renamed.
 - A deployed stack does not yet compare its stored shapes at deploy; the build check is the gate.
 - Giving up versions does not yet write the one upcast for you.

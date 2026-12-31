@@ -4,8 +4,8 @@
 > [stored events keep their meaning when their shape changes](../plans/sury-event-schema-versioning.md);
 > the app developer's page is
 > [Changing an event that is already stored](../../packages/doc/docs-app/changing-stored-events.md).
-> Not yet built: a deployed AWS function does not read old versions (it refuses an old event rather
-> than misreading it, so do not deploy an upcast to AWS yet), a deployed stack does not compare its
+> Not yet built: a deployed AWS function does not read old versions (so an AWS deploy refuses a plugin
+> whose events have old versions), a deployed stack does not compare its
 > stored shapes at deploy (the build check is the gate; the local store does compare at start), and
 > the command that gives up versions production never held. Where a section below describes one of
 > these, read "the framework does" as "the framework will do".

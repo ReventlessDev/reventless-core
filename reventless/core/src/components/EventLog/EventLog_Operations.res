@@ -433,6 +433,11 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
             )
           }
           [("event", JSON.String(eventType)), ("data", JSON.Object(sealed))]
+          ->Array.concat(
+            Reventless.EventVersions.current()
+            ->Reventless.EventVersions.stampOf(~source=Aggregate(Spec.name), ~eventType)
+            ->Option.mapOr([], v => [("schemaVersion", JSON.Encode.int(v))]),
+          )
           ->Dict.fromArray
           ->JSON.Encode.object
         })

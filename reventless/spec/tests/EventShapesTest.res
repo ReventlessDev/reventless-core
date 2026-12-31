@@ -254,6 +254,23 @@ describe("check-event-shapes against a repository", () => {
     expect(found->Result.map(fs => fs->mentions("first upcast")))->toEqual(Ok(true))
   })
 
+  testSync("refuses a first upcast in the change that brings the first record", () => {
+    let dir = app()
+    NodeFs.writeFileSync(NodePath.join([dir, "README"]), "app")
+    gitIn(dir, ["add", "-A"])
+    gitIn(dir, ["commit", "-q", "-m", "start"])
+    let upcast = recordOf(
+      NewRequired.eventSchema,
+      ~versionsOf=(~log as _, ~eventType as _) => Some({
+        current: 2,
+        old: dict{},
+      }),
+    )
+    let found = findingsIn(dir, upcast)
+    NodeFs.rmSync(dir, {recursive: true, force: true})
+    expect(found->Result.map(fs => fs->mentions("first upcast")))->toEqual(Ok(true))
+  })
+
   testSync("refuses to guess about a branch it cannot read", () => {
     let dir = app()
     commitRecord(dir, recordOf(Kept.eventSchema))

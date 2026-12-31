@@ -29,6 +29,7 @@ import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Mess
 import * as PersonCheck$Reventless from "@reventlessdev/reventless-spec/src/semantic/PersonCheck.res.mjs";
 import * as Capabilities$Reventless from "@reventlessdev/reventless-spec/src/semantic/Capabilities.res.mjs";
 import * as Scheduler$ReventlessAws from "./components/Scheduler.res.mjs";
+import * as StartRefusal$Reventless from "@reventlessdev/reventless-spec/src/components/StartRefusal.res.mjs";
 import * as Aggregate$ReventlessCore from "@reventlessdev/reventless-core/src/components/Aggregate/Aggregate.res.mjs";
 import * as Component$ReventlessCore from "@reventlessdev/reventless-core/src/components/Component.res.mjs";
 import * as DcbBackend$ReventlessAws from "./adapter/DcbEventLog/DcbBackend.res.mjs";
@@ -67,6 +68,7 @@ import * as DeploymentProvenance$Reventless from "@reventlessdev/reventless-spec
 import * as GraphQL_Stitcher$ReventlessCore from "@reventlessdev/reventless-core/src/components/Api/GraphQL_Stitcher.res.mjs";
 import * as NoEventMappings$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/NoEventMappings.res.mjs";
 import * as Platform_UiSlots$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_UiSlots.res.mjs";
+import * as Plugin_BuiltHook$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_BuiltHook.res.mjs";
 import * as QueryDb_Ordering$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/QueryDb_Ordering.res.mjs";
 import * as Upload_Presign_S3$ReventlessAws from "./adapter/Upload/Upload_Presign_S3.res.mjs";
 import * as Util_HostUiDomain$ReventlessAws from "./util/Util_HostUiDomain.res.mjs";
@@ -211,6 +213,24 @@ function webhookUrl() {
 }
 
 function MakeWithConfig(Config) {
+  Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook((plugin, record) => {
+    let versioned = Object.values(record.logs).flatMap(types => Stdlib_Array.filterMap(Object.entries(types), param => {
+      if (param[1].version > 1) {
+        return param[0];
+      }
+    }));
+    if (Primitive_object.notequal(versioned, [])) {
+      return StartRefusal$Reventless.$$throw({
+        component: plugin,
+        refusals: [{
+            TAG: "StoredEventsUnreadable",
+            plugin: plugin,
+            findings: versioned.map(e => e + ` has old versions`),
+            remedy: "A deployed function does not read old versions yet. Deploy this plugin without its versions files, and pin stored names where you renamed."
+          }]
+      });
+    }
+  });
   OwnerScope$Reventless.defaultElevatedRoles([Role$Reventless.admin]);
   Role$Reventless.provideGroupsFrom(() => [Role$Reventless.adminGroup()].concat(AccountsManifest$Reventless.declaredGroups()));
   Stdlib_Option.forEach(Config.commandHandlerConfig.aggregates, param => {
@@ -1889,6 +1909,24 @@ function MakeWithConfig(Config) {
 
 function Make($star) {
   let commandHandlerConfig = {};
+  Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook((plugin, record) => {
+    let versioned = Object.values(record.logs).flatMap(types => Stdlib_Array.filterMap(Object.entries(types), param => {
+      if (param[1].version > 1) {
+        return param[0];
+      }
+    }));
+    if (Primitive_object.notequal(versioned, [])) {
+      return StartRefusal$Reventless.$$throw({
+        component: plugin,
+        refusals: [{
+            TAG: "StoredEventsUnreadable",
+            plugin: plugin,
+            findings: versioned.map(e => e + ` has old versions`),
+            remedy: "A deployed function does not read old versions yet. Deploy this plugin without its versions files, and pin stored names where you renamed."
+          }]
+      });
+    }
+  });
   OwnerScope$Reventless.defaultElevatedRoles([Role$Reventless.admin]);
   Role$Reventless.provideGroupsFrom(() => [Role$Reventless.adminGroup()].concat(AccountsManifest$Reventless.declaredGroups()));
   Stdlib_Option.forEach(commandHandlerConfig.aggregates, param => {

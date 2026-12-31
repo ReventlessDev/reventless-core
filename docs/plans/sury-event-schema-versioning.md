@@ -857,54 +857,12 @@ and the PPX constrained a named `upcast` wrongly and ignored a computed `current
 only safe together with stamping ([EH6](#eh6-events-are-stamped-on-write)), which lands in the same release.
 
 Follow-up, decided alone 2026-12-31 (the AWS side cannot be run here): the AWS entry points load spec
-modules by URL and never import the generated `Plugin.res`, so no versions are registered there; an old
-event is then refused as newer or without an upcast, never misread. Registering them needs a module
-the generator writes with only the versions and the aggregate names, and its URL in each Lambda's
-handler configuration. Until it is built, no upcast should be deployed to AWS.
-
-One shared function, run **inside the two decoders**: `DcbDecode.makeDecoder` and
-`Message.decodeEvent` take the plugin's versions and the source as required arguments. A place that
-reads a recorded event without them then does not compile, so no list of call sites has to be kept
-complete.
-
-**A reader says whose events it reads.** One part can read both kinds: a read model's mapping names
-its source (`M.sourceName`), and an automation picks its mapping by the event's `meta.service`. Where
-that name is an aggregate of the plugin, the source is `Aggregate(name)`; otherwise it is `Slices`.
-The plugin knows which names are aggregates, and the generator passes that with the versions. An
-aggregate reading its own log and a slice reading its boundary know their source without it.
-
-**The decoder is given the stored version.** `DcbDecode`'s `decode(~eventType, ~data)` gets no meta
-today; it gains `~version`, required, so that no caller can leave it out.
-
-**Sealed fields are opened by the stored version's schema, wherever they are opened.** Not every
-opening is inside a decoder. Read in the code on 2026-12-31:
-
-- For an aggregate, `EventLog_Operations.openStored` opens before the decoder runs, and finds the
-  sealed fields by the names in the *current* `Spec.eventSchema`. A personal field that was renamed
-  stays sealed in an old event, and the upcast then refuses it.
-- For slices, `Pii.openDataNow` is called inside `DcbDecode`, with the consumer's schema.
-
-Both take the schema from the versions file when the stored version is older. Fetching the keys
-(`Pii.prepare`) needs no change: it reads the key ids from the stored JSON, not from a schema.
-
-The places as of 2026-12-31:
-
-- **Logs:** `EventLog_Operations` (replay, stream, envelopes); the read in `StateChangeSlice_Callback`.
-- **Deliveries:** `StateViewSlice_Builder` and `_Callback`, `AutomationSlice_Route` and `_Callback`,
-  `OutboundTranslationSlice_Builder`, `ProjectionMapper`, `EventMapper_Callback`,
-  `SideEffectHandler_Callback`, `EventTopic_Operations`, and the AWS entry points
-  (`StateViewSliceEntryPoint_Ops`, `AutomationSliceEntryPoint_Ops`), which load modules on their own.
-- **The plugin's own events at its edge:** the `Delegate` decode in `ExtensionPointMapping` and
-  `ExtensionMapping`. What is *published* to another plugin is a contract with its own versions
-  ([§5](#5-what-an-upcast-cannot-do)) and is not upcast.
-- **The test harnesses:** `Decision_GWT`, `Flow_GWT` and `Automation_GWT` build their own decoders, so
-  they take the versions too. Otherwise a scenario with a stored old event
-  ([EH8](#eh8-tests-example-and-guide)) would not go through the upcast.
-
-Deliveries matter because a message can be in flight during a deploy, and because
-[catching up from the stored log](a-part-added-later-catches-up-from-the-stored-log.md) delivers old
-events. The tolerant decoder no longer invents scalars for an app event's details, with or without
-old versions ([EH2](#eh2-an-unreadable-event-stops-a-decision)).
+modules by URL and never import the generated `Plugin.res`, so no versions are registered there. A
+deployed function would read an unstamped old event as current and write new events unstamped, so,
+after the third group's review, the AWS platform refuses a plugin whose events have old versions at
+deploy and preview (`Plugin_BuiltHook.onEventShapesHook`). Registering them needs a module the
+generator writes with only the versions and the aggregate names, and its URL in each Lambda's handler
+configuration; the refusal goes when that is built.
 
 ### EH8 Tests, example and guide
 
@@ -930,9 +888,11 @@ replaces "Message Versioning" in
 [messages.md](../../packages/doc/docs-framework/internals/messages.md#message-versioning), and
 [the process guide](../guides/changing-an-event-that-is-already-stored.md) says what is built.
 
-Found while building: the first-upcast rule of [EH6](#eh6-events-are-stamped-on-write) first fired on an app whose production branch holds
-no record at all. By [§4.3](#43-which-deployments-keep-their-events) such an app is not in production and nothing it holds is kept, so the rule now
-fires only on a production record that says its framework reads no versions.
+Found while building: the first-upcast rule of [EH6](#eh6-events-are-stamped-on-write) fires on these examples, since the repository's `main`
+holds them without a record. They deploy nowhere, so each now has an `environments.yaml` that lists no
+environment, and nothing is production. (For a while the rule was narrowed to a production record of
+a framework that reads no versions; the third group's review showed that left it dead, since every
+record says it reads them, and it fires again while production's branch holds no record.)
 
 - A GWT form that gives a stored event as raw JSON with a version, so an app can test its upcasts. It
   is offered wherever a scenario gives events: in `Decision_GWT`, which serves an aggregate's decision
@@ -1165,9 +1125,11 @@ With it a rename needs neither a reset nor an upcast.
 ### EH14 Versions production never held can be given up on purpose
 
 **Built 2026-12-31, except the rewrite of the versions file.** `check-event-shapes --update --give-up
-ProductAdded:2-3` records `ProductAdded (slices): 2 to 3` in the shape file's `givenUp`, which
-`--update` keeps from then on. It refuses while production's record holds one of the versions, or
-while the versions file still describes one. The check accepts a shared deployment's version that was
+ProductAdded:2-3` (or `aggregate:Category/Added:2-3` where several logs have the event) records
+`ProductAdded (slices): 2 to 3` in the shape file's `givenUp`, which `--update` keeps from then on,
+and says that every shared deployment that stored those versions must be reset. It refuses while
+production's record holds one of the versions or cannot be read, while the versions file still
+describes one, for a range that reaches the current version, and for an event no plugin has. The check accepts a shared deployment's version that was
 given up, and never production's; a local store that stored one refuses its start and names the reset.
 The outer module's `let current = N` keeps the numbers ([EH5](#eh5-versions-files-in-the-ppx-and-the-generator)), and the version's number comes from its module's
 name ([EH4](#eh4-the-eventversions-module)).

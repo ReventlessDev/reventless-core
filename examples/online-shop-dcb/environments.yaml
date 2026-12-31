@@ -1,0 +1,5 @@
+# The environments this example deploys to: none. It runs on the local platform only, so no
+# deployment keeps its events, and the event-shapes check compares with no branch. Without
+# this file the check would take the repository's `main` branch for production.
+# See docs/guides/deploy-environments.md.
+environments: []
