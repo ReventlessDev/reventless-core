@@ -42,7 +42,7 @@ it; decided for events with this plan) ·
 - *Do commands get a version too?* **No.** A command that does not fit is refused and sent again;
   nothing has to be translated. See [EH12](#eh12-a-command-that-does-not-fit-is-refused).
 
-**Id prefixes.** Steps are numbered EH1 to EH17 (**EH** for *event history*, the name this plan first gave to
+**Id prefixes.** Steps are numbered EH1 to EH18 (**EH** for *event history*, the name this plan first gave to
 an event's old versions), open questions EHQ1 to EHQ17.
 
 **Reviewed 2026-12-31** against the decoders and stores in the code. What the review added: upcasts are
@@ -1103,6 +1103,32 @@ them in; the three wordings of the refusal; that a preview stores nothing; and a
   nothing for it. It says in the documentation what happens to such a message today and how it is
   sent again.
 
+### EH18 Each deployed handler reads an old event
+
+Added 2026-12-31. [EH15](#eh15-deployed-functions-read-old-versions) asks for these tests, and they were left out when it was built: its tests check
+once, for all functions, that the versions are loaded. With the refusal at deploy gone, nothing shows
+yet that a function's own handler reads an old event. This step is done before the work lands.
+
+- **One test for each function that reads or stores an app's event:** the aggregate and the DCB
+  command function, the view, the read model, the automation, the outbound translation, the event
+  mapper, the side effect and the event collector.
+- **It goes in where AWS does:** through the exported handler of the function's entry shell, with the
+  handler configuration its builder writes and a message as the queue or the stream delivers it. Only
+  the AWS calls are stood in for.
+- **It gives the handler an event of an old version** and checks what came of it: the row that was
+  written, the command that was sent, the decision that was made. The two command functions also
+  store an event, and the stored one carries the current version.
+- **An event newer than the code** fails the delivery, or refuses the command with the cause `VERSION`.
+- **The versions reach the copy of the framework the handler reads with.** On AWS the framework comes
+  from the Lambda layer and the app from the code archive. If the versions module loaded a second copy
+  of `reventless-spec`, it would register there and the handler would read an empty table. One test
+  lays the two out as they are deployed and shows that there is one table.
+- **A test must be able to fail:** with the versions not loaded, each of them does. This is tried once
+  for each and noted here.
+
+A handler that turns out not to read an old event is fixed in this step. One that cannot be started in
+a test is named here with the reason, and is not left out silently.
+
 ## Order
 
 Decided 2026-12-31: all steps but [EH10](#eh10-an-explicit-tag-key-also-names-the-partition), which is dropped, are built now ([EHQ5](#6-open-questions)). The reasons the plan first gave for
@@ -1125,7 +1151,7 @@ Four groups. The first three are each releasable on their own:
    This group touches every read path of every app, so the limits are in place before it lands.
 3. **Stamping and the rest:** [EH6](#eh6-events-are-stamped-on-write), [EH11](#eh11-a-corrected-upcast-sets-aside-what-was-built-from-old-events), and the example and guide of [EH8](#eh8-tests-example-and-guide).
    [EH14](#eh14-versions-production-never-held-can-be-given-up-on-purpose) comes last and can wait for the first team that asks.
-4. **AWS**, added 2026-12-31: [EH15](#eh15-deployed-functions-read-old-versions), [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold), then [EH17](#eh17-the-aws-part-is-tried-and-described). The first three groups were built for the
+4. **AWS**, added 2026-12-31: [EH15](#eh15-deployed-functions-read-old-versions), [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold), [EH17](#eh17-the-aws-part-is-tried-and-described) and [EH18](#eh18-each-deployed-handler-reads-an-old-event). The first three groups were built for the
    local platform, where they can be tried. This group brings them to deployed functions, and it
    lands together with them.
 
