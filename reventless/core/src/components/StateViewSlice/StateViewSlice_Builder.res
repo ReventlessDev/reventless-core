@@ -63,7 +63,10 @@ module Make = (
         ),
     }
 
-    let decoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+    let decoder = Reventless.DcbDecode.makeDecoder(
+      Spec.consumedEventSchema,
+      ~versions=Reventless.EventVersions.current,
+    )
 
     let construct = (~dcbEventLog: DcbEventLog.component, ~runtime, self, _name) => {
       let opts = {Pulumi.ComponentResource.parent: self->Component.toPulumiResource}
@@ -135,7 +138,12 @@ module Make = (
                     ->Option.flatMap(JSON.Decode.string)
                     ->Option.getOr("")
                   let (eventType, dataDict) = rawEvent->Message.splitMessage
-                  switch decoder.decode(~eventType, ~data=dataDict) {
+                  switch decoder.decode(
+                    ~eventType,
+                    ~data=dataDict,
+                    ~version=meta.schemaVersion,
+                    ~source=Reventless.EventVersions.sourceOf(meta.service),
+                  ) {
                   | Some(event) =>
                     let actions = try Projection.project({
                       event,

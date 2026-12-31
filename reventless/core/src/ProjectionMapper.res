@@ -39,7 +39,13 @@ module Make = (
         let acceptedTags = Reventless.DcbTag.extractAllVariantNames(M.sourceEventSchema)
         // The storage edge: the envelope and the table carry strings, the
         // projection typed ids — the same strings, decoded and encoded here.
-        let decode = json => json->Message.decodeEvent'(M.SourceId.schema, M.sourceEventSchema)
+        let decode = json =>
+          json->Message.decodeEvent'(
+            M.SourceId.schema,
+            M.sourceEventSchema,
+            ~versions=Reventless.EventVersions.current,
+            ~source=Reventless.EventVersions.sourceOf(M.sourceName),
+          )
         let project = MapperNto1.makeGenericMap(decode, msg =>
           msg
           ->M.project

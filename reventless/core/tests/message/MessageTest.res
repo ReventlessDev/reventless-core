@@ -170,7 +170,13 @@ describe("Message should", () => {
 
       // Tolerant decode heals: kind -> Domain (first variant), missing array -> [],
       // missing `T | null` fields -> None.
-      let decoded = oldJson->Message.decodeEvent'(S.string, PluginSpec.eventSchema)
+      let decoded =
+        oldJson->Message.decodeEvent'(
+          S.string,
+          PluginSpec.eventSchema,
+          ~versions=Reventless.EventVersions.none,
+          ~source=Reventless.EventVersions.Slices,
+        )
       switch decoded.event {
       | VersionConnected(d) =>
         expect(

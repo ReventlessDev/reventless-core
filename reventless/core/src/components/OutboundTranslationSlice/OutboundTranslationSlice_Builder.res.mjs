@@ -21,6 +21,7 @@ import * as ReadModel$Reventless from "@reventlessdev/reventless-spec/src/compon
 import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types/OwnerScope.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as Component$ReventlessCore from "../Component.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as EventTopic$ReventlessCore from "../EventTopic/EventTopic.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
 import * as ComponentType$ReventlessCore from "../../ComponentType.res.mjs";
@@ -49,7 +50,7 @@ function Make(RuntimeEnvironment) {
         visibility: "Public"
       })(QueryDbStorage)(QueryDbResolvers);
       let SpecificEventCollector = EventCollector_Builder$ReventlessCore.Make(RuntimeEnvironment)(EventCollectorChannel);
-      let decoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+      let decoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
       let syncToQueryDb = async queryDbOps => {
         let items = Object.entries(Callback.todoItems);
         await Stdlib_Array.reduce(items, Promise.resolve(), async (prev, param) => {
@@ -121,12 +122,13 @@ function Make(RuntimeEnvironment) {
               let rawEvent = Stdlib_Option.getOr(Stdlib_Option.flatMap(envelope, d => d["event"]), json);
               let sourceId = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(envelope, d => d["id"]), Stdlib_JSON.Decode.string), "");
               let match = Message$ReventlessCore.splitMessage(rawEvent);
-              let event = decoder.decode(match[0], match[1]);
+              let meta = Message$ReventlessCore.metaOfEnvelope(envelope);
+              let event = decoder.decode(match[0], match[1], Stdlib_Option.flatMap(meta, m => m.schemaVersion), EventVersions$Reventless.sourceOf(Stdlib_Option.mapOr(meta, "", m => m.service)));
               if (event !== undefined) {
                 return [[
                     sourceId,
                     Primitive_option.valFromOption(event),
-                    Message$ReventlessCore.metaOfEnvelope(envelope)
+                    meta
                   ]];
               } else {
                 return [];

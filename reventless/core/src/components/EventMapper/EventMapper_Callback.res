@@ -161,7 +161,14 @@ module MakeCounterHandler = (
               let eventDecoded =
                 eventObj
                 ->Dict.get("event")
-                ->Option.map(event => event->Message.decodeEvent(Mapping.Source.eventSchema))
+                ->Option.map(event =>
+                  event->Message.decodeEvent(
+                    Mapping.Source.eventSchema,
+                    ~versions=Reventless.EventVersions.current,
+                    ~source=Reventless.EventVersions.sourceOf(Mapping.Source.name),
+                    ~version=JSON.Object(eventObj)->Message.envelopeVersion,
+                  )
+                )
 
               switch (idDecoded, eventDecoded) {
               | (Some(eventId), Some(event)) =>

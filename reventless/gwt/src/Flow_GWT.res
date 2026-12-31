@@ -71,6 +71,8 @@ type logEntry = {
   // mapping published it with; a DCB event's, the value of its first indexed
   // tag, as the local runtime records it.
   id: string,
+  // The version it was stored at, where a scenario gives a stored event of an old one.
+  version?: int,
 }
 
 let sourceIdOf = (entry: logEntry) => entry.id
@@ -311,6 +313,7 @@ let decodeMatching = (
   log: array<logEntry>,
   decoder: Reventless.DcbDecode.makeDecoderResult<'c>,
   query: Reventless.DcbTag.query,
+  ~source: Reventless.EventVersions.source=Slices,
 ): array<'c> =>
   log->Array.filterMap(entry =>
     if entry->entryMatchesQuery(query) {
@@ -318,7 +321,7 @@ let decodeMatching = (
       | Object(d) => d
       | _ => Dict.make()
       }
-      decoder.decode(~eventType=entry.eventType, ~data)
+      decoder.decode(~eventType=entry.eventType, ~data, ~version=entry.version, ~source)
     } else {
       None
     }
@@ -331,6 +334,7 @@ let decodeMatching = (
 let decodeAggregateMatching = (
   log: array<logEntry>,
   ~id: string,
+  ~source: Reventless.EventVersions.source,
   decoder: Reventless.DcbDecode.makeDecoderResult<'c>,
 ): array<'c> =>
   log->Array.filterMap(entry =>
@@ -340,7 +344,7 @@ let decodeAggregateMatching = (
       | Object(d) => d
       | _ => Dict.make()
       }
-      decoder.decode(~eventType=entry.eventType, ~data)
+      decoder.decode(~eventType=entry.eventType, ~data, ~version=entry.version, ~source)
     | _ => None
     }
   )
@@ -601,7 +605,10 @@ module DecisionStep = (
   Decision: Decision_GWT.Decision with module Spec := Spec,
 ) => {
   let part: Outcome.part = {kind: Decision, name: Spec.name}
-  let consumedDecoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+  let consumedDecoder = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
   let consumedEventTypes = consumedDecoder.eventTypes
 
   // Seed prior history with events this slice can emit.
@@ -771,7 +778,10 @@ module AggregateStep = (
   Decision: Reventless.Decision.T with module Spec = Spec,
 ) => {
   let part: Outcome.part = {kind: Aggregate, name: Spec.name}
-  let aggregateDecoder = Reventless.DcbDecode.makeDecoder(Spec.eventSchema)
+  let aggregateDecoder = Reventless.DcbDecode.makeDecoder(
+    Spec.eventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
 
   // Seed `id`'s history before the first `whenCommand`. Useful when a flow
   // starts mid-stream (e.g. the order is already Placed when the test begins).
@@ -795,7 +805,12 @@ module AggregateStep = (
   })
 
   let decideOne = (s: flowState, ~id: string, command: Spec.command) => {
-    let history = decodeAggregateMatching(s.log, ~id, aggregateDecoder)
+    let history = decodeAggregateMatching(
+      s.log,
+      ~id,
+      ~source=Aggregate(Spec.name),
+      aggregateDecoder,
+    )
     let state = history->Array.reduce(Decision.initialState, Decision.evolve)
     switch Decision.decide(state, command) {
     | Ok(events) => {
@@ -825,7 +840,10 @@ module AggregateStep = (
         [],
         {...who, claim: who->Caller.claimWith(~elevated=elevated.contents)},
       )->ignore
-      Guard.refuses(decodeAggregateMatching(s.log, ~id, aggregateDecoder), command)
+      Guard.refuses(
+        decodeAggregateMatching(s.log, ~id, ~source=Aggregate(Spec.name), aggregateDecoder),
+        command,
+      )
         ? s->forbidden(Guard.refusal.contents->Option.map(Guard.encRefusal))
         : s->decideOne(~id, command)
     }
@@ -877,7 +895,10 @@ module ViewStep = (
 ) => {
   module P = Projection_GWT.Make(Spec, Projection)
   let part: Outcome.part = {kind: View, name: Spec.name}
-  let consumedDecoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+  let consumedDecoder = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
 
   let encState = (st: Spec.state) => st->Message.encode(Spec.stateSchema)
 
@@ -967,7 +988,10 @@ module QueryStep = (
     let authorization = Spec.authorization
   })
   let part: Outcome.part = {kind: Query, name: Spec.name}
-  let consumedDecoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+  let consumedDecoder = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
   let encState = (st: Spec.state) => st->Message.encode(Spec.stateSchema)
 
   // Every row of the view, built from the record at the times of its events, and
@@ -1036,7 +1060,10 @@ module SideEffectStep = (SE: Reventless.SideEffect.T) => {
     ->Option.flatMap(file => file->String.split(".")->Array.get(0))
     ->Option.getOr("SideEffect")
   let part: Outcome.part = {kind: SideEffect, name}
-  let decoder = Reventless.DcbDecode.makeDecoder(SE.Source.eventSchema)
+  let decoder = Reventless.DcbDecode.makeDecoder(
+    SE.Source.eventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
   let key = "sideEffect:" ++ name
 
   // The side effect runs for each of its source's events on the record it has
@@ -1051,7 +1078,14 @@ module SideEffectStep = (SE: Reventless.SideEffect.T) => {
       ->Array.filterMap(((i, entry)) =>
         handled->Array.includes(i)
           ? None
-          : decodeMatching([entry], decoder, [])->Array.get(0)->Option.map(ev => (i, entry, ev))
+          : decodeMatching(
+              [entry],
+              decoder,
+              [],
+              ~source=Reventless.EventVersions.sourceOf(SE.Source.name),
+            )
+            ->Array.get(0)
+            ->Option.map(ev => (i, entry, ev))
       )
     let before = mock.snapshot()->Array.length
     let rec run = async i =>
@@ -1124,6 +1158,7 @@ module AutomationStep = (
         d.handle(
           entry.json,
           ~sourceId=entry->sourceIdOf,
+          ~version=entry.version,
           A.testContext->A.withRecordedAt(Some(entry.at)),
         )
       ),
@@ -1279,7 +1314,10 @@ module OutboundStep = (
   Translation: Reventless.OutboundTranslationSlice.Translation with module Spec := Spec,
 ) => {
   let part: Outcome.part = {kind: Outbound, name: Spec.name}
-  let consumedDecoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+  let consumedDecoder = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
 
   let encItems = (arr: array<(string, Spec.outboundItem)>) =>
     arr->Array.map(((id, item)) => (id, item->Message.encode(Spec.outboundItemSchema)))
@@ -1412,7 +1450,10 @@ let sortJson = (arr: array<JSON.t>) =>
 // for `thenPublicEvent(s)` / the following `ExtensionStep`.
 module ExtensionPointStep = (M: EPMapping.Mapping) => {
   let part: Outcome.part = {kind: ExtensionPoint, name: portName(M.ExtensionPoint.name)}
-  let delegateDecoder = Reventless.DcbDecode.makeDecoder(M.Delegate.eventSchema)
+  let delegateDecoder = Reventless.DcbDecode.makeDecoder(
+    M.Delegate.eventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
 
   // Each event the step before recorded, mapped with the id it was recorded
   // under, as the runtime gives it; each public event appended with the id the
@@ -1453,6 +1494,8 @@ module ExtensionPointStep = (M: EPMapping.Mapping) => {
         delegateDecoder.decode(
           ~eventType=json->Reventless.Message.variantNameOfJson,
           ~data,
+          ~version=None,
+          ~source=Reventless.EventVersions.sourceOf(M.Delegate.name),
         )->Option.map(ev => (id, ev))
       })
     let publicEvents = await runMapping(delegateEvents)
@@ -1489,7 +1532,10 @@ module ExtensionPointStep = (M: EPMapping.Mapping) => {
 // executes the asserted command.
 module ExtensionStep = (M: ExtMapping.Mapping) => {
   let part: Outcome.part = {kind: Extension, name: portName(M.ExtensionPoint.name)}
-  let epDecoder = Reventless.DcbDecode.makeDecoder(M.ExtensionPoint.eventSchema)
+  let epDecoder = Reventless.DcbDecode.makeDecoder(
+    M.ExtensionPoint.eventSchema,
+    ~versions=Reventless.EventVersions.none,
+  )
   let encCmd = (c: M.Delegate.command) => c->Message.encode(M.Delegate.commandSchema)
 
   let key = "extension:" ++ part.name

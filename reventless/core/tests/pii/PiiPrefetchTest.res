@@ -80,28 +80,57 @@ describe("decoding sealed fields with prepared keys", () => {
   })
   afterEach(() => Reventless.Pii.Provider.install(Reventless.Pii.plain))
 
-  let decoder = Reventless.DcbDecode.makeDecoder(Spec.eventSchema)
+  let decoder = Reventless.DcbDecode.makeDecoder(
+    Spec.eventSchema,
+    ~versions=Reventless.EventVersions.none,
+  )
 
   testSync("an unprepared key fails the read, it does not drop the event", () =>
-    expect(threw(() => decoder.decode(~eventType="MemberNamed", ~data=sealedData())))->toBe(true)
+    expect(
+      threw(
+        () =>
+          decoder.decode(
+            ~eventType="MemberNamed",
+            ~data=sealedData(),
+            ~version=None,
+            ~source=Reventless.EventVersions.Slices,
+          ),
+      ),
+    )->toBe(true)
   )
 
   testPromise("after prepare the DCB decoder reads the value", async () => {
     await Reventless.Pii.prepareOrThrow([JSON.Object(sealedData())])
-    expect(decoder.decode(~eventType="MemberNamed", ~data=sealedData()))->toEqual(
-      Some(Spec.MemberNamed({memberId: "m-1", name: Value("Ada")})),
-    )
+    expect(
+      decoder.decode(
+        ~eventType="MemberNamed",
+        ~data=sealedData(),
+        ~version=None,
+        ~source=Reventless.EventVersions.Slices,
+      ),
+    )->toEqual(Some(Spec.MemberNamed({memberId: "m-1", name: Value("Ada")})))
   })
 
   testPromise("after prepare an envelope decodes through decodeEvent'", async () => {
     expect(
       threw(
-        () => envelope()->Message.decodeEvent'(Reventless.Id.StringPure.schema, Spec.eventSchema),
+        () =>
+          envelope()->Message.decodeEvent'(
+            Reventless.Id.StringPure.schema,
+            Spec.eventSchema,
+            ~versions=Reventless.EventVersions.none,
+            ~source=Reventless.EventVersions.Slices,
+          ),
       ),
     )->toBe(true)
     await Reventless.Pii.prepareOrThrow([envelope()])
     let decoded =
-      envelope()->Message.decodeEvent'(Reventless.Id.StringPure.schema, Spec.eventSchema)
+      envelope()->Message.decodeEvent'(
+        Reventless.Id.StringPure.schema,
+        Spec.eventSchema,
+        ~versions=Reventless.EventVersions.none,
+        ~source=Reventless.EventVersions.Slices,
+      )
     expect(decoded.event)->toEqual(Spec.MemberNamed({memberId: "m-1", name: Value("Ada")}))
   })
 

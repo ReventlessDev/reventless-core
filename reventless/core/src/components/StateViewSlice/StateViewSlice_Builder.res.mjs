@@ -18,6 +18,7 @@ import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/U
 import * as Projection$Reventless from "@reventlessdev/reventless-spec/src/types/Projection.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as Component$ReventlessCore from "../Component.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as Projection$ReventlessCore from "../../Projection.res.mjs";
 import * as ViewChange$ReventlessCore from "../../ViewChange.res.mjs";
@@ -59,7 +60,7 @@ function Make(RuntimeEnvironment) {
           param[1]
         ]))
       });
-      let decoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+      let decoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
       let make = (dcbEventLog, runtime, opts) => Component$ReventlessCore.make(ComponentType$ReventlessCore.toString(StateViewSlice$ReventlessCore.componentType), Spec.name, (extra, extra$1) => {
         let opts_parent = Component$ReventlessCore.toPulumiResource(extra);
         let opts = {
@@ -109,7 +110,7 @@ function Make(RuntimeEnvironment) {
               let recordedAt = Stdlib_Option.getOr(Stdlib_Option.flatMap(envelopeDict["recordedAt"], Stdlib_JSON.Decode.string), "");
               let match = Message$ReventlessCore.splitMessage(rawEvent);
               let eventType = match[0];
-              let event = decoder.decode(eventType, match[1]);
+              let event = decoder.decode(eventType, match[1], meta.schemaVersion, EventVersions$Reventless.sourceOf(meta.service));
               if (event === undefined) {
                 return [];
               }

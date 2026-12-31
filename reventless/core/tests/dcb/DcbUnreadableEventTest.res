@@ -71,4 +71,33 @@ describe("a stored event a slice consumes but cannot read", () => {
     expect(results->Array.every(Result.isError))->toBe(true)
     expect(mock.getEvents()->Array.length)->toBe(1)
   })
+
+  testPromise(
+    "refuses with the cause VERSION when a stored event is newer than the code",
+    async () => {
+      let _ = await mock.operations.append([
+        {
+          eventType: "ItemCreated",
+          data: `{"itemId":"item-1","name":"Lamp"}`->JSON.parseOrThrow,
+          tags: [{key: "itemId", value: "item-1"}],
+          meta: {...DcbFixtures.testMeta, schemaVersion: 2},
+        },
+      ])
+      let heard = []
+      let stop = CommandTopic_Helpers.registerCommandOutcome(r => heard->Array.push(r))
+      let results = await send(CreateItem({itemId: "item-1", name: "Lamp"}))
+      stop()
+      expect(results->Array.every(Result.isError))->toBe(true)
+      expect(
+        heard->Array.map(
+          r =>
+            switch r.outcome {
+            | OutcomeRejected({cause}) => cause == VersionMismatch
+            | _ => false
+            },
+        ),
+      )->toEqual([true])
+      expect(mock.getEvents()->Array.length)->toBe(1)
+    },
+  )
 })

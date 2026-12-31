@@ -8,6 +8,7 @@ import * as Notices$OrderingPlugin from "./Notification/StateViewStream/Notices.
 import * as OrderId$OrderingPlugin from "./Order/OrderId.res.mjs";
 import * as Customer$OrderingPlugin from "./Customer/Aggregate/Customer.res.mjs";
 import * as Customers$OrderingPlugin from "./Customer/ReadModelStream/Customers.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as ShipOrder$OrderingPlugin from "./Order/StateChange/ShipOrder.res.mjs";
 import * as CustomerId$OrderingPlugin from "./Customer/CustomerId.res.mjs";
 import * as PlaceOrder$OrderingPlugin from "./Order/StateChange/PlaceOrder.res.mjs";
@@ -118,6 +119,10 @@ let dcbSliceSchemas = [
     moduleUrl: SyncCatalogProduct$OrderingPlugin.moduleUrl
   }
 ];
+
+let eventVersions = [].flat();
+
+EventVersions$Reventless.register([Customer$OrderingPlugin.name], eventVersions);
 
 let aggregateEventSchemas = [[
     Customer$OrderingPlugin.name,
@@ -824,7 +829,8 @@ function Make(Platform) {
 
 export {
   dcbSliceSchemas,
+  eventVersions,
   aggregateEventSchemas,
   Make,
 }
-/* Id-Reventless Not a pure module */
+/* eventVersions Not a pure module */

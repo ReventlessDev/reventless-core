@@ -8,6 +8,7 @@ import * as Message$Reventless from "../types/Message.res.mjs";
 import * as Semantic$Reventless from "../semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
+import * as EventVersions$Reventless from "./EventVersions.res.mjs";
 
 function buildVariantLookup(schema) {
   let lookup = {};
@@ -71,35 +72,55 @@ function buildPayloadLessConstructors(schema, lookup) {
   return constructors;
 }
 
-function makeDecoder(schema) {
+function makeDecoder(schema, versions) {
   let lookup = buildVariantLookup(schema);
   let constructors = buildPayloadLessConstructors(schema, lookup);
   let eventTypes = Object.keys(lookup);
-  let read = (eventType, data) => {
+  let read = (eventType, data, version, source) => {
     let match = lookup[eventType];
     if (match === undefined) {
       return;
     }
     if (match === "PayloadLess") {
-      return constructors[eventType];
+      let match$1 = EventVersions$Reventless.oldVersion(versions(), source, eventType, version);
+      if (match$1.TAG === "Ok") {
+        return constructors[eventType];
+      }
+      let match$2 = match$1._0;
+      switch (match$2.TAG) {
+        case "Newer" :
+          throw {
+            RE_EXN_ID: Message$Reventless.NewerEvent,
+            eventType: eventType,
+            version: match$2.version,
+            current: match$2.current,
+            Error: new Error()
+          };
+        case "NoUpcast" :
+        case "Failed" :
+          return constructors[eventType];
+      }
+    } else {
+      let stored = EventVersions$Reventless.schemaOf(versions(), source, eventType, version, schema);
+      let opened = Pii$Reventless.openDataNow(stored, eventType, data);
+      let data$1;
+      data$1 = opened.TAG === "Ok" ? opened._0 : Stdlib_JsError.throwWithMessage(`cannot open ` + eventType + `: ` + Pii$Reventless.errorMessage(opened._0));
+      let jsonDict = Object.assign({}, data$1);
+      jsonDict["TAG"] = eventType;
+      let current = Message$Reventless.upcastEvent(jsonDict, versions, source, version);
+      let event;
+      try {
+        event = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(current, schema));
+      } catch (raw_exn) {
+        let exn = Primitive_exceptions.internalToException(raw_exn);
+        throw Message$Reventless.unreadable(exn, eventType);
+      }
+      return Primitive_option.some(event);
     }
-    let opened = Pii$Reventless.openDataNow(schema, eventType, data);
-    let data$1;
-    data$1 = opened.TAG === "Ok" ? opened._0 : Stdlib_JsError.throwWithMessage(`cannot open ` + eventType + `: ` + Pii$Reventless.errorMessage(opened._0));
-    let jsonDict = Object.assign({}, data$1);
-    jsonDict["TAG"] = eventType;
-    let event;
-    try {
-      event = Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.fromJson(jsonDict, schema));
-    } catch (raw_exn) {
-      let exn = Primitive_exceptions.internalToException(raw_exn);
-      throw Message$Reventless.unreadable(exn, eventType);
-    }
-    return Primitive_option.some(event);
   };
-  let decode = (eventType, data) => {
+  let decode = (eventType, data, version, source) => {
     try {
-      return read(eventType, data);
+      return read(eventType, data, version, source);
     } catch (raw_exn) {
       let exn = Primitive_exceptions.internalToException(raw_exn);
       if (exn.RE_EXN_ID === Message$Reventless.UnreadableEvent) {

@@ -205,17 +205,36 @@ let table = (lists: array<t>): table => {
 // platform hosting several plugins holds all of theirs, and refuses two for one key.
 let registered: ref<table> = ref(Dict.make())
 
-/** Registers a plugin's versions for this process. */
-let register = (lists: array<t>) => {
+// The names of the process's aggregates: a reader whose source names one reads that
+// aggregate's log; any other source is the slices' shared log.
+let aggregates: ref<array<string>> = ref([])
+
+/** Registers a plugin's versions, and its aggregates' names, for this process. */
+let register = (~aggregates as names: array<string>=[], lists: array<t>) => {
   let merged = registered.contents->Dict.toArray->Array.map(((_, l)) => l)->Array.concat(lists)
   registered := table(merged)
+  aggregates :=
+    aggregates.contents->Array.concat(
+      names->Array.filter(n => !(aggregates.contents->Array.includes(n))),
+    )
 }
 
 /** The process's versions, as every decoder of a recorded event is given them. */
 let current = (): table => registered.contents
 
+/** No versions: for a reader of another plugin's published events, which are a
+    contract of their own and are not upcast. */
+let none = (): table => Dict.make()
+
+/** Where the events of a source (`meta.service`, a mapping's `sourceName`) are stored. */
+let sourceOf = (name: string): source =>
+  aggregates.contents->Array.includes(name) ? Aggregate(name) : Slices
+
 /** Resets the process's versions; for tests. */
-let reset = () => registered := Dict.make()
+let reset = () => {
+  registered := Dict.make()
+  aggregates := []
+}
 
 /** The current version of an event type: what an event written now is stamped with.
     `None` for version 1, which is never stamped. */

@@ -228,7 +228,12 @@ module Make = (MappingImpl: Mapping): (
       []
     } else {
       let {id, meta, event} =
-        targetEventJson'->Reventless.Message.decodeEvent'(Delegate.Id.schema, Delegate.eventSchema)
+        targetEventJson'->Reventless.Message.decodeEvent'(
+          Delegate.Id.schema,
+          Delegate.eventSchema,
+          ~versions=Reventless.EventVersions.current,
+          ~source=Reventless.EventVersions.sourceOf(Delegate.name),
+        )
       // The published event is derived from the Delegate's: `index` is the
       // action's position, so a stream redelivery of the same event publishes
       // the same `msgId`s.

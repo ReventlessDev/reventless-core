@@ -37,10 +37,18 @@ describe("a pinned rename", () => {
   })
 
   testSync("is read by a slice that pins the same names", () => {
-    let decoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
-    let data = dict{"productId": JSON.String("p1"), "name": JSON.String("Lamp")}
-    expect(decoder.read(~eventType="ProductAdded", ~data))->toEqual(
-      Some(Spec.ItemListed({itemId: "p1", title: "Lamp"})),
+    let decoder = Reventless.DcbDecode.makeDecoder(
+      Spec.consumedEventSchema,
+      ~versions=Reventless.EventVersions.none,
     )
+    let data = dict{"productId": JSON.String("p1"), "name": JSON.String("Lamp")}
+    expect(
+      decoder.read(
+        ~eventType="ProductAdded",
+        ~data,
+        ~version=None,
+        ~source=Reventless.EventVersions.Slices,
+      ),
+    )->toEqual(Some(Spec.ItemListed({itemId: "p1", title: "Lamp"})))
   })
 })

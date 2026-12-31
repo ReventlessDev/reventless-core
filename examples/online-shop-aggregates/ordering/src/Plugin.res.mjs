@@ -7,6 +7,7 @@ import * as ProductId$CatalogSpec from "@reventlessdev/online-shop-aggregates-ca
 import * as OrderId$OrderingPlugin from "./Order/OrderId.res.mjs";
 import * as Customer$OrderingPlugin from "./Customer/Aggregate/Customer.res.mjs";
 import * as Customers$OrderingPlugin from "./Customer/ReadModel/Customers.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as CustomerId$OrderingPlugin from "./Customer/CustomerId.res.mjs";
 import * as CatalogProduct$OrderingPlugin from "./CatalogProduct/Aggregate/CatalogProduct.res.mjs";
 import * as LifecycleModel$OrderingPlugin from "./LifecycleModel.res.mjs";
@@ -24,6 +25,14 @@ import * as Customers_Projections$OrderingPlugin from "./Customer/ReadModel/Cust
 import * as CatalogProduct_Decision$OrderingPlugin from "./CatalogProduct/Aggregate/CatalogProduct_Decision.res.mjs";
 import * as Orders_ExtensionPointMapping$OrderingPlugin from "./ExtensionPoint/Orders_ExtensionPointMapping.res.mjs";
 import * as AvailableProducts_Projections$OrderingPlugin from "./CatalogProduct/ReadModel/AvailableProducts_Projections.res.mjs";
+
+let eventVersions = [].flat();
+
+EventVersions$Reventless.register([
+  CatalogProduct$OrderingPlugin.name,
+  Customer$OrderingPlugin.name,
+  Order$OrderingPlugin.name
+], eventVersions);
 
 let aggregateEventSchemas = [
   [
@@ -285,7 +294,8 @@ function Make(Platform) {
 }
 
 export {
+  eventVersions,
   aggregateEventSchemas,
   Make,
 }
-/* Order-OrderingPlugin Not a pure module */
+/* eventVersions Not a pure module */

@@ -369,7 +369,7 @@ function Make(Spec) {
         let sourceName = context.meta.service;
         let dict = Stdlib_JSON.Decode.object(json);
         let eventPayload = dict !== undefined ? Stdlib_Option.getOr(dict["event"], json) : json;
-        let routed = Route.route(eventPayload, sourceName, context.id, ctx);
+        let routed = Route.route(eventPayload, sourceName, context.id, context.meta.schemaVersion, ctx);
         let source = sourceName === Clock$Reventless.name ? undefined : Message$ReventlessCore.flowSourceOf(context.meta);
         for (let j = 0, j_finish = routed.length; j < j_finish; ++j) {
           await apply(routed[j], capabilities, source);
@@ -387,7 +387,7 @@ function Make(Spec) {
         let dict = Stdlib_JSON.Decode.object(json);
         let eventPayload = dict !== undefined ? Stdlib_Option.getOr(dict["event"], json) : json;
         let recordedAt = Stdlib_Option.getOr(recordedAtOf(context.meta.time), Date.now());
-        reschedule(Route.route(eventPayload, context.meta.service, context.id, {
+        reschedule(Route.route(eventPayload, context.meta.service, context.id, context.meta.schemaVersion, {
           environment: "",
           platformName: "",
           pluginName: "",

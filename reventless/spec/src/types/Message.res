@@ -337,6 +337,14 @@ exception UnreadableEvent({
   reason: string,
 })
 
+/** A recorded event stamped with a version newer than this code: newer code wrote it.
+    No part skips it; the delivery is tried again, and the newer code reads it. */
+exception NewerEvent({
+  eventType: string,
+  version: int,
+  current: int,
+})
+
 /** The message of an `UnreadableEvent`, for a log line or a refusal. */
 let unreadableMessage = (~eventType, ~reason) => `cannot read a stored ${eventType}: ${reason}`
 
@@ -374,7 +382,7 @@ let unreadable = (exn, ~eventType) => UnreadableEvent({
     rule (`Semantic.readingRecorded`), so a rule tightened after the event was
     written still reads it. Strict unless the schema heals on read: a stored event
     that does not fit raises `UnreadableEvent`. */
-let decodeEvent = (json, schema: S.t<'a>) =>
+let decodeEventDetails = (json, schema: S.t<'a>) =>
   Semantic.readingRecorded(() =>
     if healsOnRead(schema) {
       json->parseJsonTolerant(schema)
@@ -425,6 +433,34 @@ let parseRecordedEnvelope = (json, envelopeSchema: S.t<'a>, eventSchema: S.t<'e>
     }
   }
 
+/** A recorded event (its variant JSON) in the current shape, through its type's old
+    versions: an event at the current version is returned as it is. A version newer
+    than the code raises `NewerEvent`; one without an upcast, or one the upcast does
+    not take, raises `UnreadableEvent`. */
+let upcastEvent = (
+  json: JSON.t,
+  ~versions: unit => EventVersions.table,
+  ~source: EventVersions.source,
+  ~version: option<int>,
+): JSON.t => {
+  let eventType = json->variantNameOfJson
+  switch versions()->EventVersions.read(~source, ~eventType, ~version, json) {
+  | Ok(current) => current
+  | Error(Newer({eventType, version, current})) => throw(NewerEvent({eventType, version, current}))
+  | Error(e) => throw(UnreadableEvent({eventType, reason: e->EventVersions.errorMessage}))
+  }
+}
+
+/** A stored event's details (its variant JSON), through its old versions
+    (`upcastEvent`), as `decodeEventDetails` reads them. */
+let decodeEvent = (
+  json,
+  schema: S.t<'a>,
+  ~versions: unit => EventVersions.table,
+  ~source: EventVersions.source,
+  ~version: option<int>,
+) => json->upcastEvent(~versions, ~source, ~version)->decodeEventDetails(schema)
+
 /**
 Encode a value to JSON using a sury schema.
 
@@ -465,11 +501,56 @@ let openEnvelope = (json: JSON.t, eventSchema: S.t<'e>): JSON.t =>
   | _ => json
   }
 
+/** The version an event envelope was stamped with, from its `meta.schemaVersion`. */
+let envelopeVersion = (json: JSON.t): option<int> =>
+  json
+  ->JSON.Decode.object
+  ->Option.flatMap(o => o->Dict.get("meta"))
+  ->Option.flatMap(JSON.Decode.object)
+  ->Option.flatMap(m => m->Dict.get("schemaVersion"))
+  ->Option.flatMap(JSON.Decode.float)
+  ->Option.map(Float.toInt)
+
+/** A stored event envelope with its event in the current shape: sealed fields opened by
+    the stored version's schema, which knows the old names, then upcast. */
+let upcastEnvelope = (
+  json: JSON.t,
+  eventSchema: S.t<'e>,
+  ~versions: unit => EventVersions.table,
+  ~source: EventVersions.source,
+): JSON.t =>
+  switch json {
+  | Object(obj) =>
+    switch obj->Dict.get("event") {
+    | Some(event) =>
+      let version = json->envelopeVersion
+      let stored =
+        versions()->EventVersions.schemaOf(
+          ~source,
+          ~eventType=event->variantNameOfJson,
+          ~version,
+          eventSchema,
+        )
+      let opened = Pii.openEventNow(stored, event)
+      let current = opened->upcastEvent(~versions, ~source, ~version)
+      if current === event {
+        json
+      } else {
+        let out = obj->Dict.copy
+        out->Dict.set("event", current)
+        JSON.Object(out)
+      }
+    | None => json
+    }
+  | _ => json
+  }
+
 /** Decode a raw event JSON envelope into a typed `event'<'id, 'event>`, as
     `parseRecordedEnvelope` reads it. */
-let decodeEvent' = (json, idSchema, eventSchema) =>
+let decodeEvent' = (json, idSchema, eventSchema, ~versions, ~source) =>
   Semantic.readingRecorded(() =>
     json
+    ->upcastEnvelope(eventSchema, ~versions, ~source)
     ->openEnvelope(eventSchema)
     ->parseRecordedEnvelope(toEventSchema'(idSchema, eventSchema), eventSchema)
   )

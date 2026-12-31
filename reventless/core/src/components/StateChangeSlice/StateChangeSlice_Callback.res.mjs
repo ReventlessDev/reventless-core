@@ -24,6 +24,7 @@ import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types
 import * as Message$ReventlessCore from "../../Message.res.mjs";
 import * as Metrics$ReventlessCore from "../../util/Metrics.res.mjs";
 import * as DcbFenceCount$Reventless from "@reventlessdev/reventless-spec/src/components/DcbFenceCount.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
@@ -33,7 +34,7 @@ import * as CommandTopic_Helpers$ReventlessCore from "../CommandTopic/CommandTop
 function Make(Spec) {
   return Decision => {
     let comp = `StateChangeSlice(` + Spec.name + `)`;
-    let decoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+    let decoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
     let queryEventTypes = decoder.eventTypes;
     let producedEventTypes = DcbTag$Reventless.extractAllVariantNames(Spec.eventSchema);
     let queryEventTypesWithOwn = queryEventTypes.concat(producedEventTypes.filter(t => !queryEventTypes.includes(t)));
@@ -299,11 +300,32 @@ function Make(Spec) {
           let data = Stdlib_Option.getOr(Stdlib_JSON.Decode.object(raw.data), {});
           let event;
           try {
-            event = Stdlib_Option.isSome(unreadable.contents) ? undefined : decoder.read(raw.eventType, data);
+            event = Stdlib_Option.isSome(unreadable.contents) ? undefined : decoder.read(raw.eventType, data, raw.meta.schemaVersion, "Slices");
           } catch (raw_exn) {
             let exn = Primitive_exceptions.internalToException(raw_exn);
             if (exn.RE_EXN_ID === Message$ReventlessCore.UnreadableEvent) {
-              unreadable.contents = Message$ReventlessCore.unreadableMessage(exn.eventType, exn.reason);
+              unreadable.contents = [
+                Message$ReventlessCore.unreadableMessage(exn.eventType, exn.reason),
+                false
+              ];
+              return [
+                dm,
+                raw.position,
+                reads,
+                owners,
+                repeated
+              ];
+            }
+            if (exn.RE_EXN_ID === Message$ReventlessCore.NewerEvent) {
+              unreadable.contents = [
+                Message$ReventlessCore.describeExn({
+                  RE_EXN_ID: Message$ReventlessCore.NewerEvent,
+                  eventType: exn.eventType,
+                  version: exn.version,
+                  current: exn.current
+                }),
+                true
+              ];
               return [
                 dm,
                 raw.position,
@@ -360,220 +382,222 @@ function Make(Spec) {
           let state = param[0];
           let match = unreadable.contents;
           let match$1 = DcbFenceCount$Reventless.shortfalls(fences, fenceClauses, seen);
-          if (match !== undefined) {
-            cacheInvalidate();
-            CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
-              errorCode: CommandOutcome$Reventless.code("UnreadableEvent"),
-              errorDetail: match
-            });
-            return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `not decided: ` + match), () => ({
-              TAG: "Error",
-              _0: match
-            }));
-          } else if (match$1.length !== 0) {
-            let detail = match$1.map(m => m.tag.key + `=` + m.tag.value + ` ` + m.eventType + `: read ` + m.read.toString() + ` of ` + m.counted.toString()).join(", ");
-            if (retries > 0) {
-              seed.contents = undefined;
-              return Effect$1.flatMap(Effect$1.flatMap(EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, `index behind its fence (retrying ` + ((3 - retries | 0) + 1 | 0).toString() + `/` + (3).toString() + `): ` + detail), () => Effect$1.sleep(Duration.millis(100 * ((3 - retries | 0) + 1 | 0) | 0))), () => attempt(retries - 1 | 0));
+          if (match === undefined) {
+            if (match$1.length !== 0) {
+              let detail = match$1.map(m => m.tag.key + `=` + m.tag.value + ` ` + m.eventType + `: read ` + m.read.toString() + ` of ` + m.counted.toString()).join(", ");
+              if (retries > 0) {
+                seed.contents = undefined;
+                return Effect$1.flatMap(Effect$1.flatMap(EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, `index behind its fence (retrying ` + ((3 - retries | 0) + 1 | 0).toString() + `/` + (3).toString() + `): ` + detail), () => Effect$1.sleep(Duration.millis(100 * ((3 - retries | 0) + 1 | 0) | 0))), () => attempt(retries - 1 | 0));
+              } else {
+                cacheInvalidate();
+                CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
+                  errorCode: CommandOutcome$Reventless.code("Conflict"),
+                  errorDetail: `index behind its fence: ` + detail
+                });
+                return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `index behind its fence, retries exhausted: ` + detail), () => ({
+                  TAG: "Error",
+                  _0: detail
+                }));
+              }
             } else {
-              cacheInvalidate();
-              CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
-                errorCode: CommandOutcome$Reventless.code("Conflict"),
-                errorDetail: `index behind its fence: ` + detail
-              });
-              return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `index behind its fence, retries exhausted: ` + detail), () => ({
-                TAG: "Error",
-                _0: detail
-              }));
-            }
-          } else {
-            return Effect$1.flatMap(EffectLogger$ReventlessCore.logDebug(comp, undefined, ids, `deciding: id=` + Stdlib_Option.getOr(entityId, "-") + ` head=` + Stdlib_Option.getOr(headPosition, "-") + ` cmd=` + LogFormat$ReventlessCore.cmdName(cmdJson)), () => {
-              let match = ownershipRefusal(owners);
-              if (repeated) {
-                CommandTopic_Helpers$ReventlessCore.reportAccepted(Spec.name, cmdJson.meta.correlationId, cmdJson.meta.causationId, cmdJson.meta.msgId, entityId !== undefined ? ({
-                    entityId: entityId,
-                    eventCount: 0
-                  }) : ({
-                    eventCount: 0
-                  }));
-                return Effect$1.map(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, `repeat dropped: ` + LogFormat$ReventlessCore.cmdName(cmdJson) + ` msgId=` + cmdJson.meta.msgId + ` already caused events in id=` + Stdlib_Option.getOr(entityId, "-")), () => ({
-                  TAG: "Ok",
-                  _0: "ok"
-                }));
-              }
-              if (match !== undefined) {
-                let rejected = match.rejected;
-                cachePut([
-                  state,
-                  headPosition,
-                  owners,
-                  seen
-                ]);
-                CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "AccessRefusal", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, rejected);
-                let line = `refused: ` + rejected.errorDetail + ` id=` + Stdlib_Option.getOr(entityId, "-");
-                return Effect$1.map(match.isDefect ? EffectLogger$ReventlessCore.logError(comp, undefined, ids, line) : EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, line), () => ({
-                  TAG: "Ok",
-                  _0: "rejected"
-                }));
-              }
-              let newEvents = Decision.decide(state, command$p.command);
-              if (newEvents.TAG === "Ok") {
-                let newEvents$1 = newEvents._0;
-                if (newEvents$1.length === 0) {
-                  cachePut([
-                    state,
-                    headPosition,
-                    owners,
-                    seen
-                  ]);
+              return Effect$1.flatMap(EffectLogger$ReventlessCore.logDebug(comp, undefined, ids, `deciding: id=` + Stdlib_Option.getOr(entityId, "-") + ` head=` + Stdlib_Option.getOr(headPosition, "-") + ` cmd=` + LogFormat$ReventlessCore.cmdName(cmdJson)), () => {
+                let match = ownershipRefusal(owners);
+                if (repeated) {
                   CommandTopic_Helpers$ReventlessCore.reportAccepted(Spec.name, cmdJson.meta.correlationId, cmdJson.meta.causationId, cmdJson.meta.msgId, entityId !== undefined ? ({
                       entityId: entityId,
                       eventCount: 0
                     }) : ({
                       eventCount: 0
                     }));
-                  return Effect$1.map(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, "no events produced"), () => ({
+                  return Effect$1.map(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, `repeat dropped: ` + LogFormat$ReventlessCore.cmdName(cmdJson) + ` msgId=` + cmdJson.meta.msgId + ` already caused events in id=` + Stdlib_Option.getOr(entityId, "-")), () => ({
                     TAG: "Ok",
                     _0: "ok"
                   }));
                 }
-                let eventTime = Message$ReventlessCore.sentAtOf(Spec.commandSchema, command$p.command);
-                let encoded = newEvents$1.map(e => {
-                  let parentMeta = command$p.meta;
-                  let json = Util_Sury$Reventless.toJson(e, Spec.eventSchema);
-                  let match = Message$ReventlessCore.splitMessage(json);
-                  let eventType = match[0];
-                  let baseTags = DcbTag$Reventless.extractTagsExpanded(Spec.eventSchema, e);
-                  let keys = tagKeysByEventType[eventType];
-                  let indexedTags = keys !== undefined ? baseTags.filter(t => keys.includes(t.key)) : baseTags;
-                  let tags = DcbTag$Reventless.withKindTag(indexedTags, eventType, Stdlib_Option.getOr(tagKeysByEventType[eventType], []));
-                  let meta = Message$ReventlessCore.eventMetaOf(parentMeta, eventTime);
-                  return {
-                    eventType: eventType,
-                    data: match[1],
-                    tags: tags,
-                    meta: meta
-                  };
-                });
-                return Effect$1.flatMap(Effect$1.promise(() => sealRawEvents(encoded)), sealResult => {
-                  if (sealResult.TAG === "Ok") {
-                    let rawEvents = sealResult._0;
-                    let eventCount = rawEvents.length.toString();
-                    let eventDetails = rawEvents.map(e => {
-                      let dict = e.data;
-                      if (typeof dict === "object" && dict !== null && !Array.isArray(dict)) {
-                        return LogFormat$ReventlessCore.cmdLabelOfJson(Message$ReventlessCore.combineMessage(e.eventType, dict));
-                      } else {
-                        return LogFormat$ReventlessCore.bold(e.eventType);
-                      }
-                    }).join(", ");
-                    let eventJsons = rawEvents.map(e => e.data);
-                    let fenceCounts = DcbFenceCount$Reventless.readCounts(fences, fenceClauses, seen);
-                    let condition_fenceCounts = Primitive_object.equal(fenceCounts, []) ? undefined : fenceCounts;
-                    let condition = {
-                      query: query,
-                      after: headPosition,
-                      fenceCounts: condition_fenceCounts
-                    };
-                    return Effect$1.flatMap(Effect$1.flatMap(EffectLogger$ReventlessCore.logInfo(comp, eventJsons, ids, `produced ` + eventCount + ` event(s): [` + eventDetails + `]`), () => Effect$1.promise(() => {
-                      if (DcbTag$Reventless.readsNothing(query)) {
-                        return dcbEventLog.append(rawEvents, undefined);
-                      } else {
-                        return dcbEventLog.append(rawEvents, condition);
-                      }
-                    })), appendResult => {
-                      if (appendResult.TAG === "Ok") {
-                        cachePut([
-                          state,
-                          headPosition,
-                          owners,
-                          seen
-                        ]);
-                        CommandTopic_Helpers$ReventlessCore.reportAccepted(Spec.name, cmdJson.meta.correlationId, cmdJson.meta.causationId, cmdJson.meta.msgId, entityId !== undefined ? ({
-                            entityId: entityId,
-                            eventCount: rawEvents.length
-                          }) : ({
-                            eventCount: rawEvents.length
-                          }));
-                        return Effect$1.map(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, `append: ` + eventCount + ` event(s)`), () => ({
-                          TAG: "Ok",
-                          _0: "ok"
-                        }));
-                      }
-                      let err = appendResult._0;
-                      let match;
-                      match = typeof err !== "object" ? [
-                          CommandOutcome$Reventless.code("Conflict"),
-                          "conflict: condition check failed"
-                        ] : [
-                          CommandOutcome$Reventless.code("AppendFailed"),
-                          err._0
-                        ];
-                      let errDetail = match[1];
-                      let errorCode = match[0];
-                      if (retries > 0) {
-                        seed.contents = [
-                          state,
-                          headPosition,
-                          owners,
-                          seen
-                        ];
-                        Metrics$ReventlessCore.emitCount("AppendRetry", Spec.name, undefined);
-                        return Effect$1.flatMap(EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, `append failed (retrying ` + ((3 - retries | 0) + 1 | 0).toString() + `/` + (3).toString() + `): ` + errDetail), () => attempt(retries - 1 | 0));
-                      } else {
-                        cacheInvalidate();
-                        if (errorCode === CommandOutcome$Reventless.code("Conflict")) {
-                          Metrics$ReventlessCore.emitCount("AppendConflict", Spec.name, undefined);
-                        }
-                        CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
-                          errorCode: errorCode,
-                          errorDetail: errDetail
-                        });
-                        return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `append failed, retries exhausted: ` + errDetail), () => ({
-                          TAG: "Error",
-                          _0: errDetail
-                        }));
-                      }
-                    });
-                  }
-                  let detail = sealResult._0;
+                if (match !== undefined) {
+                  let rejected = match.rejected;
                   cachePut([
                     state,
                     headPosition,
                     owners,
                     seen
                   ]);
-                  CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
-                    errorCode: CommandOutcome$Reventless.code("AppendFailed"),
-                    errorDetail: detail
-                  });
-                  return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `append refused: ` + detail), () => ({
-                    TAG: "Error",
-                    _0: detail
+                  CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "AccessRefusal", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, rejected);
+                  let line = `refused: ` + rejected.errorDetail + ` id=` + Stdlib_Option.getOr(entityId, "-");
+                  return Effect$1.map(match.isDefect ? EffectLogger$ReventlessCore.logError(comp, undefined, ids, line) : EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, line), () => ({
+                    TAG: "Ok",
+                    _0: "rejected"
                   }));
+                }
+                let newEvents = Decision.decide(state, command$p.command);
+                if (newEvents.TAG === "Ok") {
+                  let newEvents$1 = newEvents._0;
+                  if (newEvents$1.length === 0) {
+                    cachePut([
+                      state,
+                      headPosition,
+                      owners,
+                      seen
+                    ]);
+                    CommandTopic_Helpers$ReventlessCore.reportAccepted(Spec.name, cmdJson.meta.correlationId, cmdJson.meta.causationId, cmdJson.meta.msgId, entityId !== undefined ? ({
+                        entityId: entityId,
+                        eventCount: 0
+                      }) : ({
+                        eventCount: 0
+                      }));
+                    return Effect$1.map(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, "no events produced"), () => ({
+                      TAG: "Ok",
+                      _0: "ok"
+                    }));
+                  }
+                  let eventTime = Message$ReventlessCore.sentAtOf(Spec.commandSchema, command$p.command);
+                  let encoded = newEvents$1.map(e => {
+                    let parentMeta = command$p.meta;
+                    let json = Util_Sury$Reventless.toJson(e, Spec.eventSchema);
+                    let match = Message$ReventlessCore.splitMessage(json);
+                    let eventType = match[0];
+                    let baseTags = DcbTag$Reventless.extractTagsExpanded(Spec.eventSchema, e);
+                    let keys = tagKeysByEventType[eventType];
+                    let indexedTags = keys !== undefined ? baseTags.filter(t => keys.includes(t.key)) : baseTags;
+                    let tags = DcbTag$Reventless.withKindTag(indexedTags, eventType, Stdlib_Option.getOr(tagKeysByEventType[eventType], []));
+                    let meta = Message$ReventlessCore.eventMetaOf(parentMeta, eventTime);
+                    return {
+                      eventType: eventType,
+                      data: match[1],
+                      tags: tags,
+                      meta: meta
+                    };
+                  });
+                  return Effect$1.flatMap(Effect$1.promise(() => sealRawEvents(encoded)), sealResult => {
+                    if (sealResult.TAG === "Ok") {
+                      let rawEvents = sealResult._0;
+                      let eventCount = rawEvents.length.toString();
+                      let eventDetails = rawEvents.map(e => {
+                        let dict = e.data;
+                        if (typeof dict === "object" && dict !== null && !Array.isArray(dict)) {
+                          return LogFormat$ReventlessCore.cmdLabelOfJson(Message$ReventlessCore.combineMessage(e.eventType, dict));
+                        } else {
+                          return LogFormat$ReventlessCore.bold(e.eventType);
+                        }
+                      }).join(", ");
+                      let eventJsons = rawEvents.map(e => e.data);
+                      let fenceCounts = DcbFenceCount$Reventless.readCounts(fences, fenceClauses, seen);
+                      let condition_fenceCounts = Primitive_object.equal(fenceCounts, []) ? undefined : fenceCounts;
+                      let condition = {
+                        query: query,
+                        after: headPosition,
+                        fenceCounts: condition_fenceCounts
+                      };
+                      return Effect$1.flatMap(Effect$1.flatMap(EffectLogger$ReventlessCore.logInfo(comp, eventJsons, ids, `produced ` + eventCount + ` event(s): [` + eventDetails + `]`), () => Effect$1.promise(() => {
+                        if (DcbTag$Reventless.readsNothing(query)) {
+                          return dcbEventLog.append(rawEvents, undefined);
+                        } else {
+                          return dcbEventLog.append(rawEvents, condition);
+                        }
+                      })), appendResult => {
+                        if (appendResult.TAG === "Ok") {
+                          cachePut([
+                            state,
+                            headPosition,
+                            owners,
+                            seen
+                          ]);
+                          CommandTopic_Helpers$ReventlessCore.reportAccepted(Spec.name, cmdJson.meta.correlationId, cmdJson.meta.causationId, cmdJson.meta.msgId, entityId !== undefined ? ({
+                              entityId: entityId,
+                              eventCount: rawEvents.length
+                            }) : ({
+                              eventCount: rawEvents.length
+                            }));
+                          return Effect$1.map(EffectLogger$ReventlessCore.logInfo(comp, undefined, ids, `append: ` + eventCount + ` event(s)`), () => ({
+                            TAG: "Ok",
+                            _0: "ok"
+                          }));
+                        }
+                        let err = appendResult._0;
+                        let match;
+                        match = typeof err !== "object" ? [
+                            CommandOutcome$Reventless.code("Conflict"),
+                            "conflict: condition check failed"
+                          ] : [
+                            CommandOutcome$Reventless.code("AppendFailed"),
+                            err._0
+                          ];
+                        let errDetail = match[1];
+                        let errorCode = match[0];
+                        if (retries > 0) {
+                          seed.contents = [
+                            state,
+                            headPosition,
+                            owners,
+                            seen
+                          ];
+                          Metrics$ReventlessCore.emitCount("AppendRetry", Spec.name, undefined);
+                          return Effect$1.flatMap(EffectLogger$ReventlessCore.logWarn(comp, undefined, ids, `append failed (retrying ` + ((3 - retries | 0) + 1 | 0).toString() + `/` + (3).toString() + `): ` + errDetail), () => attempt(retries - 1 | 0));
+                        } else {
+                          cacheInvalidate();
+                          if (errorCode === CommandOutcome$Reventless.code("Conflict")) {
+                            Metrics$ReventlessCore.emitCount("AppendConflict", Spec.name, undefined);
+                          }
+                          CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
+                            errorCode: errorCode,
+                            errorDetail: errDetail
+                          });
+                          return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `append failed, retries exhausted: ` + errDetail), () => ({
+                            TAG: "Error",
+                            _0: errDetail
+                          }));
+                        }
+                      });
+                    }
+                    let detail = sealResult._0;
+                    cachePut([
+                      state,
+                      headPosition,
+                      owners,
+                      seen
+                    ]);
+                    CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
+                      errorCode: CommandOutcome$Reventless.code("AppendFailed"),
+                      errorDetail: detail
+                    });
+                    return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `append refused: ` + detail), () => ({
+                      TAG: "Error",
+                      _0: detail
+                    }));
+                  });
+                }
+                cachePut([
+                  state,
+                  headPosition,
+                  owners,
+                  seen
+                ]);
+                let errorJson = Util_Sury$Reventless.toJson(newEvents._0, Spec.errorSchema);
+                let errorCode = Message$ReventlessCore.variantNameOfJson(errorJson);
+                let match$1 = Message$ReventlessCore.splitMessage(errorJson);
+                let payloadDict = match$1[1];
+                let errorDetail = Object.entries(payloadDict).length === 0 ? "" : JSON.stringify(payloadDict);
+                CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "DomainRejection", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
+                  errorCode: errorCode,
+                  errorDetail: errorDetail
                 });
-              }
-              cachePut([
-                state,
-                headPosition,
-                owners,
-                seen
-              ]);
-              let errorJson = Util_Sury$Reventless.toJson(newEvents._0, Spec.errorSchema);
-              let errorCode = Message$ReventlessCore.variantNameOfJson(errorJson);
-              let match$1 = Message$ReventlessCore.splitMessage(errorJson);
-              let payloadDict = match$1[1];
-              let errorDetail = Object.entries(payloadDict).length === 0 ? "" : JSON.stringify(payloadDict);
-              CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, "DomainRejection", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
-                errorCode: errorCode,
-                errorDetail: errorDetail
+                return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `decide rejected: ` + errorCode + ` ` + errorDetail), () => ({
+                  TAG: "Ok",
+                  _0: "rejected"
+                }));
               });
-              return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `decide rejected: ` + errorCode + ` ` + errorDetail), () => ({
-                TAG: "Ok",
-                _0: "rejected"
-              }));
-            });
+            }
           }
+          let detail$1 = match[0];
+          cacheInvalidate();
+          CommandTopic_Helpers$ReventlessCore.reportRejected(Spec.name, match[1] ? "VersionMismatch" : "InfrastructureFailure", cmdJson.meta.correlationId, cmdJson.meta.causationId, Stdlib_Option.isSome(cmdJson.meta.callerClaim), cmdJson.meta.msgId, {
+            errorCode: CommandOutcome$Reventless.code("UnreadableEvent"),
+            errorDetail: detail$1
+          });
+          return Effect$1.map(EffectLogger$ReventlessCore.logError(comp, undefined, ids, `not decided: ` + detail$1), () => ({
+            TAG: "Error",
+            _0: detail$1
+          }));
         }));
       };
       return attempt(3);

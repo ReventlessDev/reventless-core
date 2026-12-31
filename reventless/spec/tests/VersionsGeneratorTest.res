@@ -34,7 +34,9 @@ describe("a plugin's versions files", () => {
         "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([AddProduct_Versions.versions])",
       ),
     )->toBe(true)
-    expect(source->String.includes("Reventless.EventVersions.register(eventVersions)"))->toBe(true)
+    expect(
+      source->String.includes("Reventless.EventVersions.register(~aggregates=[], eventVersions)"),
+    )->toBe(true)
     expect(source->String.includes("AddProduct_Versions_Decision"))->toBe(false)
   })
 

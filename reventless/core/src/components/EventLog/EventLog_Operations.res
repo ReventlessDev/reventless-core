@@ -234,6 +234,30 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
       }
     }
 
+  // Where this aggregate's events are stored, as its versions are registered.
+  let source = Reventless.EventVersions.Aggregate(Spec.name)
+
+  // The version a stored item was stamped with: its flat `schemaVersion`, or the one in
+  // its `meta`.
+  let storedVersion = (json: JSON.t): option<int> =>
+    switch json->JSON.Decode.object {
+    | Some(dict) =>
+      switch dict->Dict.get("schemaVersion") {
+      | Some(Number(n)) => Some(n->Float.toInt)
+      | _ => json->Message.envelopeVersion
+      }
+    | None => None
+    }
+
+  // The schema a stored item's sealed fields are found by: its version's.
+  let storedSchema = (~eventType, json) =>
+    Reventless.EventVersions.current()->Reventless.EventVersions.schemaOf(
+      ~source,
+      ~eventType,
+      ~version=storedVersion(json),
+      Spec.eventSchema,
+    )
+
   let decodeEvent = (id, json) =>
     try {
       JSON.Decode.object(json)
@@ -246,7 +270,12 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
         }
       )
       ->Option.getOrThrow
-      ->Message.decodeEvent(Spec.eventSchema)
+      ->Message.decodeEvent(
+        Spec.eventSchema,
+        ~versions=Reventless.EventVersions.current,
+        ~source,
+        ~version=storedVersion(json),
+      )
     } catch {
     | Message.UnreadableEvent({eventType, reason}) =>
       JsError.throwWithMessage(
@@ -282,7 +311,7 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
     | Some(dict) =>
       switch (dict->Dict.get("event"), dict->Dict.get("data")) {
       | (Some(JSON.String(eventType)), Some(JSON.Object(data)))
-        if Reventless.Pii.needsOpen(Spec.eventSchema, ~eventType, data) =>
+        if Reventless.Pii.needsOpen(storedSchema(~eventType, json), ~eventType, data) =>
         Some((dict, eventType, data))
       | _ => None
       }
@@ -293,7 +322,7 @@ module Make = (Spec: ReventlessInfra.EventLog.T, Ops: Ops with module Spec = Spe
     switch sealedParts(json) {
     | None => json
     | Some((dict, eventType, data)) =>
-      switch await Reventless.Pii.openData(Spec.eventSchema, ~eventType, data) {
+      switch await Reventless.Pii.openData(storedSchema(~eventType, json), ~eventType, data) {
       | Ok(opened) =>
         let out = dict->Dict.copy
         out->Dict.set("data", JSON.Object(opened))

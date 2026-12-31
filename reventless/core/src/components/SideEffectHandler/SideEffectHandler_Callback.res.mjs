@@ -12,6 +12,7 @@ import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/component
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as Util_Error$ReventlessCore from "../../util/Util_Error.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
@@ -64,7 +65,7 @@ function Make(Spec) {
       return `SideEffectHandler.eventHandler: Couldn't decode event: ` + LogFormat$ReventlessCore.jsonForLog(eventJson$p) + ` ` + errMsg;
     }, () => {
       let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, sideEffect.Source.Id.schema));
-      let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decodeEvent(json, sideEffect.Source.eventSchema));
+      let eventDecoded = Stdlib_Option.map(eventObj["event"], json => Message$ReventlessCore.decodeEvent(json, sideEffect.Source.eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(sideEffect.Source.name), Message$ReventlessCore.envelopeVersion(eventObj)));
       return [
         idDecoded,
         eventDecoded

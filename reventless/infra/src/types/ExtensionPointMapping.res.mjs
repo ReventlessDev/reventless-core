@@ -9,6 +9,7 @@ import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/component
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
 import * as AnsiStyle$Reventless from "@reventlessdev/reventless-spec/src/AnsiStyle.res.mjs";
 import * as Message$ReventlessInfra from "./Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 
 function Make(MappingImpl) {
   let Spec = MappingImpl.ExtensionPoint;
@@ -57,7 +58,7 @@ function Make(MappingImpl) {
     if (!acceptedTags.includes(tag)) {
       return [];
     }
-    let match = Message$Reventless.decodeEvent$p(extra, Delegate.Id.schema, Delegate.eventSchema);
+    let match = Message$Reventless.decodeEvent$p(extra, Delegate.Id.schema, Delegate.eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(Delegate.name));
     let meta = match.meta;
     return mapOutgoingEventImpl(Delegate.Id.toString(match.id), match.event, meta, extra$3).map((eventAction, index) => {
       switch (eventAction.TAG) {

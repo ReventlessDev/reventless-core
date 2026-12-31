@@ -30,7 +30,10 @@ describe("DcbDecode:", () => {
   describe("makeDecoder — payload-less", () => {
     let {Reventless.DcbDecode.decode: decode, eventTypes} = Reventless.DcbDecode.makeDecoder(
       consumedPayloadLessSchema,
+      ~versions=Reventless.EventVersions.none,
     )
+    let decode = (~eventType, ~data) =>
+      decode(~eventType, ~data, ~version=None, ~source=Reventless.EventVersions.Slices)
 
     testSync(
       "returns correct eventTypes",
@@ -79,7 +82,10 @@ describe("DcbDecode:", () => {
   describe("makeDecoder — partial projection", () => {
     let {Reventless.DcbDecode.decode: decode} = Reventless.DcbDecode.makeDecoder(
       consumedPartialSchema,
+      ~versions=Reventless.EventVersions.none,
     )
+    let decode = (~eventType, ~data) =>
+      decode(~eventType, ~data, ~version=None, ~source=Reventless.EventVersions.Slices)
 
     testSync(
       "decodes ItemCreated with only itemId field",
@@ -115,7 +121,12 @@ describe("DcbDecode:", () => {
   })
 
   describe("makeDecoder — full shape", () => {
-    let {Reventless.DcbDecode.decode: decode} = Reventless.DcbDecode.makeDecoder(consumedFullSchema)
+    let {Reventless.DcbDecode.decode: decode} = Reventless.DcbDecode.makeDecoder(
+      consumedFullSchema,
+      ~versions=Reventless.EventVersions.none,
+    )
+    let decode = (~eventType, ~data) =>
+      decode(~eventType, ~data, ~version=None, ~source=Reventless.EventVersions.Slices)
 
     testSync(
       "decodes ItemCreated with all fields",

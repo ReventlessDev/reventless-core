@@ -22,7 +22,10 @@ module Make = (
   type queryDbOperations = QueryDb.operations<string, Spec.state>
 
   let comp = `StateViewSlice(${Spec.name})`
-  let decoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+  let decoder = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
 
   // Each row the events change is logged, and handed to whoever listens.
   let onChange = ViewChange.reporter(~comp, ~view=Spec.name, ~stateToJson=state =>
@@ -45,6 +48,8 @@ module Make = (
       let decoded = decoder.decode(
         ~eventType=raw.eventType,
         ~data=raw.data->JSON.Decode.object->Option.getOr(Dict.make()),
+        ~version=raw.meta.schemaVersion,
+        ~source=Reventless.EventVersions.sourceOf(raw.meta.service),
       )
       switch decoded {
       | Some(event) =>

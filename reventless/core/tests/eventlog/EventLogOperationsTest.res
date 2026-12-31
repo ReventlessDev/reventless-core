@@ -148,3 +148,48 @@ describe("EventLog_Operations:", () => {
     )
   })
 })
+
+module ItemCreatedV1 = {
+  @schema
+  type event = ItemCreated({title: string})
+  let version = 1
+  module Next = ItemEventLogSpec
+  let upcast = (ItemCreated({title})): Next.event => Next.ItemCreated({name: title})
+}
+
+describe("an aggregate's replay", () => {
+  afterEach(() => Reventless.EventVersions.reset())
+
+  testPromise("reads an old event through the versions registered for its aggregate", async () => {
+    Reventless.EventVersions.register([
+      Reventless.EventVersions.make(
+        ~source=Aggregate("TestItemEventLog"),
+        ~eventType="ItemCreated",
+        [module(ItemCreatedV1: Reventless.EventVersions.Version)],
+      ),
+    ])
+    storedEvents.contents->Dict.set(
+      "item-1",
+      [
+        `{"event":"ItemCreated","data":{"title":"Widget"}}`->JSON.parseOrThrow,
+        `{"event":"ItemCreated","data":{"name":"Gadget"},"schemaVersion":2}`->JSON.parseOrThrow,
+      ],
+    )
+    expect(await Ops.replay("item-1"))->toEqual([
+      ItemEventLogSpec.ItemCreated({name: "Widget"}),
+      ItemEventLogSpec.ItemCreated({name: "Gadget"}),
+    ])
+  })
+
+  testPromise("stops at an event stamped newer than the code", async () => {
+    storedEvents.contents->Dict.set(
+      "item-1",
+      [`{"event":"ItemCreated","data":{"name":"Widget"},"schemaVersion":2}`->JSON.parseOrThrow],
+    )
+    let newer = switch await Ops.replay("item-1") {
+    | _ => false
+    | exception Message.NewerEvent(_) => true
+    }
+    expect(newer)->toBe(true)
+  })
+})

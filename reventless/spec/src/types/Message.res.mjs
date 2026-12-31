@@ -7,6 +7,7 @@ import * as Pii$Reventless from "../components/Pii.res.mjs";
 import * as Semantic$Reventless from "../semantic/Semantic.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "../util/Util_Sury.res.mjs";
+import * as EventVersions$Reventless from "../components/EventVersions.res.mjs";
 
 let serviceSchema = Sury.string;
 
@@ -157,6 +158,8 @@ let decode = parseJsonTolerant;
 
 let UnreadableEvent = /* @__PURE__ */Primitive_exceptions.create("Message-Reventless.UnreadableEvent");
 
+let NewerEvent = /* @__PURE__ */Primitive_exceptions.create("Message-Reventless.NewerEvent");
+
 function unreadableMessage(eventType, reason) {
   return `cannot read a stored ` + eventType + `: ` + reason;
 }
@@ -198,7 +201,7 @@ function unreadable(exn, eventType) {
   };
 }
 
-function decodeEvent(json, schema) {
+function decodeEventDetails(json, schema) {
   return Semantic$Reventless.readingRecorded(() => {
     if (healedSchemas.has(schema)) {
       return parseJsonTolerant(json, schema);
@@ -245,6 +248,37 @@ function parseRecordedEnvelope(json, envelopeSchema, eventSchema) {
   }
 }
 
+function upcastEvent(json, versions, source, version) {
+  let eventType = variantNameOfJson(json);
+  let current = EventVersions$Reventless.read(versions(), source, eventType, version, json);
+  if (current.TAG === "Ok") {
+    return current._0;
+  }
+  let e = current._0;
+  switch (e.TAG) {
+    case "Newer" :
+      throw {
+        RE_EXN_ID: NewerEvent,
+        eventType: e.eventType,
+        version: e.version,
+        current: e.current,
+        Error: new Error()
+      };
+    case "NoUpcast" :
+    case "Failed" :
+      throw {
+        RE_EXN_ID: UnreadableEvent,
+        eventType: eventType,
+        reason: EventVersions$Reventless.errorMessage(e),
+        Error: new Error()
+      };
+  }
+}
+
+function decodeEvent(json, schema, versions, source, version) {
+  return decodeEventDetails(upcastEvent(json, versions, source, version), schema);
+}
+
 let encode = Util_Sury$Reventless.toJson;
 
 let InvalidEvent = /* @__PURE__ */Primitive_exceptions.create("Message-Reventless.InvalidEvent");
@@ -274,8 +308,32 @@ function openEnvelope(json, eventSchema) {
   return out;
 }
 
-function decodeEvent$p(json, idSchema, eventSchema) {
-  return Semantic$Reventless.readingRecorded(() => parseRecordedEnvelope(openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema), eventSchema));
+function envelopeVersion(json) {
+  return Stdlib_Option.map(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), o => o["meta"]), Stdlib_JSON.Decode.object), m => m["schemaVersion"]), Stdlib_JSON.Decode.float), prim => prim | 0);
+}
+
+function upcastEnvelope(json, eventSchema, versions, source) {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) {
+    return json;
+  }
+  let event = json["event"];
+  if (event === undefined) {
+    return json;
+  }
+  let version = envelopeVersion(json);
+  let stored = EventVersions$Reventless.schemaOf(versions(), source, variantNameOfJson(event), version, eventSchema);
+  let opened = Pii$Reventless.openEventNow(stored, event);
+  let current = upcastEvent(opened, versions, source, version);
+  if (current === event) {
+    return json;
+  }
+  let out = Object.assign({}, json);
+  out["event"] = current;
+  return out;
+}
+
+function decodeEvent$p(json, idSchema, eventSchema, versions, source) {
+  return Semantic$Reventless.readingRecorded(() => parseRecordedEnvelope(openEnvelope(upcastEnvelope(json, eventSchema, versions, source), eventSchema), toEventSchema$p(idSchema, eventSchema), eventSchema));
 }
 
 function composeEventJson$p(id, meta, eventJson) {
@@ -306,20 +364,25 @@ export {
   parseJsonTolerant,
   decode,
   UnreadableEvent,
+  NewerEvent,
   unreadableMessage,
   variantNameOfJson,
   healedSchemas,
   healOnRead,
   healsOnRead,
   unreadable,
-  decodeEvent,
+  decodeEventDetails,
   parseHealedEnvelope,
   payloadName,
   parseRecordedEnvelope,
+  upcastEvent,
+  decodeEvent,
   encode,
   InvalidEvent,
   toEventSchema$p,
   openEnvelope,
+  envelopeVersion,
+  upcastEnvelope,
   decodeEvent$p,
   composeEventJson$p,
 }

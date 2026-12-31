@@ -538,7 +538,13 @@ module Make = (
       | None => json
       }
       // Multiple mappings can share a sourceName; all matching dispatches run.
-      let routed = Route.route(eventPayload, ~sourceName, ~sourceId=context.id, ctx)
+      let routed = Route.route(
+        eventPayload,
+        ~sourceName,
+        ~sourceId=context.id,
+        ~version=context.meta.schemaVersion,
+        ctx,
+      )
       // A tick's meta is made up as it fires, so a row it creates starts a flow.
       let source =
         sourceName == Reventless.Clock.name ? None : Some(Message.flowSourceOf(context.meta))
@@ -570,6 +576,7 @@ module Make = (
         eventPayload,
         ~sourceName=context.meta.service,
         ~sourceId=context.id,
+        ~version=context.meta.schemaVersion,
         {environment: "", platformName: "", pluginName: "", sliceName: Spec.name, recordedAt},
       )->reschedule(~setBy=context.meta.msgId, ~recordedAt)
     })

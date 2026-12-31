@@ -4,6 +4,7 @@ import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/component
 import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as Projection$Reventless from "@reventlessdev/reventless-spec/src/types/Projection.res.mjs";
 import * as Message$ReventlessCore from "./Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as MapperNto1$ReventlessCore from "./MapperNto1.res.mjs";
 
 function MakeGenericTargetFromStateTarget(StateTarget) {
@@ -28,7 +29,7 @@ function Make(Target) {
     };
     let mappings = Mappings.mappings.map(M => {
       let acceptedTags = DcbTag$Reventless.extractAllVariantNames(M.sourceEventSchema);
-      let decode = json => Message$ReventlessCore.decodeEvent$p(json, M.SourceId.schema, M.sourceEventSchema);
+      let decode = json => Message$ReventlessCore.decodeEvent$p(json, M.SourceId.schema, M.sourceEventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(M.sourceName));
       let project = MapperNto1$ReventlessCore.makeGenericMap(decode, msg => Projection$Reventless.mapActionId(M.project(msg), M.targetIdToString, M.targetIdFromString));
       return {
         sourceName: M.sourceName,

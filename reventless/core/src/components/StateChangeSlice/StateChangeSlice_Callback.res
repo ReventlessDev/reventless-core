@@ -30,7 +30,10 @@ module Make = (
 
   let comp = `StateChangeSlice(${Spec.name})`
 
-  let decoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+  let decoder = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
   let queryEventTypes = decoder.eventTypes
 
   // For a command with a stable id the read also covers the slice's own produced
@@ -521,9 +524,18 @@ module Make = (
           let data = raw.data->JSON.Decode.object->Option.getOr(Dict.make())
           switch unreadable.contents->Option.isSome
             ? None
-            : decoder.read(~eventType=raw.eventType, ~data) {
+            : decoder.read(
+                ~eventType=raw.eventType,
+                ~data,
+                ~version=raw.meta.schemaVersion,
+                ~source=Slices,
+              ) {
           | exception Message.UnreadableEvent({eventType, reason}) =>
-            unreadable := Some(Message.unreadableMessage(~eventType, ~reason))
+            unreadable := Some((Message.unreadableMessage(~eventType, ~reason), false))
+            (dm, Some(raw.position), reads, owners, repeated)
+          | exception Message.NewerEvent({eventType, version, current}) =>
+            unreadable :=
+              Some((Message.describeExn(Message.NewerEvent({eventType, version, current})), true))
             (dm, Some(raw.position), reads, owners, repeated)
           | None => (dm, Some(raw.position), reads, owners, repeated)
           | Some(event) => (
@@ -592,14 +604,16 @@ module Make = (
             unreadable.contents,
             Reventless.DcbFenceCount.shortfalls(fences, fenceClauses, seen),
           ) {
-          | (Some(detail), _) =>
+          | (Some((detail, newer)), _) =>
             cacheInvalidate()
+            // A newer event is read by newer code: during a deploy, the command is sent
+            // again and the newer code answers it.
             CommandTopic_Helpers.reportRejected(
               ~component=Spec.name,
               ~correlationId=cmdJson.meta.correlationId,
               ~claimed=cmdJson.meta.callerClaim->Option.isSome,
               ~causationId=?cmdJson.meta.causationId,
-              ~cause=InfrastructureFailure,
+              ~cause=newer ? VersionMismatch : InfrastructureFailure,
               cmdJson.meta.msgId,
               {errorCode: Reventless.CommandOutcome.code(UnreadableEvent), errorDetail: detail},
             )

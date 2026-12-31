@@ -61,6 +61,9 @@ let dcbSliceSchemas: array<Reventless.DcbTag.sliceSchemas> = [
   },
 ]
 
+let eventVersions: array<Reventless.EventVersions.t> = Array.flat([])
+let () = Reventless.EventVersions.register(~aggregates=[Customer.name], eventVersions)
+
 let aggregateEventSchemas: array<(string, S.t<unknown>)> = [
   (Customer.name, Customer.eventSchema->S.castToUnknown),
 ]

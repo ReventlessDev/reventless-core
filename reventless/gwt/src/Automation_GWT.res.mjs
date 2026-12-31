@@ -16,6 +16,7 @@ import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/compon
 import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
 import * as TestFixtures$ReventlessGwt from "./TestFixtures.res.mjs";
 import * as AutomationSlice_Route$ReventlessCore from "@reventlessdev/reventless-core/src/components/AutomationSlice/AutomationSlice_Route.res.mjs";
@@ -316,14 +317,10 @@ function FromSlice(Spec) {
     let atTime = (events, time) => events.map(e => {
       if (Stdlib_Option.isSome(e.recordedAt)) {
         return e;
-      } else {
-        return {
-          sourceName: e.sourceName,
-          sourceId: e.sourceId,
-          payload: e.payload,
-          recordedAt: time
-        };
       }
+      let newrecord = {...e};
+      newrecord.recordedAt = time;
+      return newrecord;
     });
     let latestRecorded = events => Stdlib_Array.reduce(events, undefined, (latest, e) => {
       let match = e.recordedAt;
@@ -339,7 +336,7 @@ function FromSlice(Spec) {
     });
     let routeEach = (events, context) => events.map(e => [
       e,
-      Route.route(e.payload, e.sourceName, e.sourceId, withRecordedAt(context, e.recordedAt))
+      Route.route(e.payload, e.sourceName, e.sourceId, e.version, withRecordedAt(context, e.recordedAt))
     ]);
     let routeAll = (events, context) => routeEach(events, context).flatMap(param => param[1]);
     let foldSchedules = (rows, routedEvents, now) => {
@@ -570,7 +567,7 @@ function FromSlice(Spec) {
         payload: Message$ReventlessCore.encode(e, V.consumedEventSchema),
         recordedAt: recordedAt
       });
-      let decoder = DcbDecode$Reventless.makeDecoder(V.consumedEventSchema);
+      let decoder = DcbDecode$Reventless.makeDecoder(V.consumedEventSchema, EventVersions$Reventless.current);
       let key = V.Id.toString;
       let decoded = (rows, id) => Stdlib_Option.getOr(rows[key(id)], []).map(j => Message$ReventlessCore.decode(j, V.stateSchema));
       let put = (rows, id, states) => {
@@ -643,7 +640,7 @@ function FromSlice(Spec) {
       };
       let fold = (rows, e) => {
         let match = Message$ReventlessCore.splitMessage(e.payload);
-        Stdlib_Option.forEach(decoder.decode(match[0], match[1]), event => {
+        Stdlib_Option.forEach(decoder.decode(match[0], match[1], undefined, "Slices"), event => {
           let time = Stdlib_Option.mapOr(e.recordedAt, TestFixtures$ReventlessGwt.meta.time, ms => new Date(ms).toISOString());
           let newrecord = {...TestFixtures$ReventlessGwt.meta};
           P.project({

@@ -22,7 +22,14 @@ module Mappings = {
         let sourceName = "Catalog"
         let acceptedTags = ["ProductAdded"]
         let project = json =>
-          switch (json->Message.decodeEvent'(S.string, eventSchema)).event {
+          switch (
+            json->Message.decodeEvent'(
+              S.string,
+              eventSchema,
+              ~versions=Reventless.EventVersions.none,
+              ~source=Reventless.EventVersions.Slices,
+            )
+          ).event {
           | ProductAdded({productId, title}) => Reventless.Projection.Create(productId, title)
           }
       }

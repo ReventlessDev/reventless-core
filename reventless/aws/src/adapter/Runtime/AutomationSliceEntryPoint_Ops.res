@@ -720,7 +720,10 @@ let makeOutboundJsonEventsHandler = (
   ~loadTodoItems: unit => promise<unit>,
   ~claim: ReventlessCore.OutboundTranslationSlice_Callback.claim,
 ): ReventlessCore.EventCollector.jsonEventsHandler => {
-  let decoder = Reventless.DcbDecode.makeDecoder(consumedEventSchema)
+  let decoder = Reventless.DcbDecode.makeDecoder(
+    consumedEventSchema,
+    ~versions=Reventless.EventVersions.current,
+  )
   stream =>
     stream
     ->Stream.mapEffect(json =>
@@ -737,8 +740,14 @@ let makeOutboundJsonEventsHandler = (
           ->Option.flatMap(JSON.Decode.string)
           ->Option.getOr("")
         let (eventType, dataDict) = rawEvent->ReventlessCore.Message.splitMessage
-        switch decoder.decode(~eventType, ~data=dataDict) {
-        | Some(event) => [(sourceId, event, ReventlessCore.Message.metaOfEnvelope(envelope))]
+        let meta = ReventlessCore.Message.metaOfEnvelope(envelope)
+        switch decoder.decode(
+          ~eventType,
+          ~data=dataDict,
+          ~version=meta->Option.flatMap(m => m.schemaVersion),
+          ~source=Reventless.EventVersions.sourceOf(meta->Option.mapOr("", m => m.service)),
+        ) {
+        | Some(event) => [(sourceId, event, meta)]
         | None => []
         }
       })

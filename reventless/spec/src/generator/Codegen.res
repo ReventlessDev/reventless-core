@@ -857,16 +857,22 @@ let renderComposition = (
     lines->Array.push("]")
   }
 
-  // The old versions of the plugin's events, registered for every reader in this process
-  // as the module loads: before any component is made, and in a function that loads
-  // only what it reads.
-  if versions->Array.length > 0 {
+  // The old versions of the plugin's events, and its aggregates' names, registered for
+  // every reader in this process as the module loads: before any component is made, and
+  // in a function that loads only what it reads. A reader whose source names an
+  // aggregate reads that aggregate's log.
+  if versions->Array.length > 0 || resolved.aggregates->Array.length > 0 {
     lines->Array.push("")
     lines->Array.push(
       "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" ++
       versions->Array.map(m => `${m}.versions`)->Array.join(", ") ++ "])",
     )
-    lines->Array.push("let () = Reventless.EventVersions.register(eventVersions)")
+    lines->Array.push(
+      "let () = Reventless.EventVersions.register(~aggregates=[" ++
+      resolved.aggregates
+      ->Array.map(({spec}) => `${spec}.name`)
+      ->Array.join(", ") ++ "], eventVersions)",
+    )
   }
 
   // The aggregates' events, each under its aggregate's name, for the same reason: what

@@ -15,6 +15,7 @@ import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js
 import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as Util_Error$ReventlessCore from "../../util/Util_Error.res.mjs";
 import * as CommandSent$ReventlessCore from "../../CommandSent.res.mjs";
@@ -137,7 +138,7 @@ function MakeCounterHandler(Target) {
         }
         try {
           let idDecoded = Stdlib_Option.map(eventObj["id"], id => Message$ReventlessCore.decode(id, mapping.Source.Id.schema));
-          let eventDecoded = Stdlib_Option.map(eventObj["event"], event => Message$ReventlessCore.decodeEvent(event, mapping.Source.eventSchema));
+          let eventDecoded = Stdlib_Option.map(eventObj["event"], event => Message$ReventlessCore.decodeEvent(event, mapping.Source.eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(mapping.Source.name), Message$ReventlessCore.envelopeVersion(eventObj)));
           let exit = 0;
           if (idDecoded !== undefined) {
             if (eventDecoded !== undefined) {

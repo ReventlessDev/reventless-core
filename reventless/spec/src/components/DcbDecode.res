@@ -86,43 +86,68 @@ let buildPayloadLessConstructors = (schema: S.t<'event>, lookup: dict<variantKin
 
 type makeDecoderResult<'event> = {
   /** A view's read: `None` for a type it does not consume, and for one it cannot
-      read, with a warning, so one event does not block a projection. */
-  decode: (~eventType: string, ~data: dict<JSON.t>) => option<'event>,
-  /** A decision's read: `None` for a type it does not consume; a consumed event
-      that does not fit raises `Message.UnreadableEvent`. */
-  read: (~eventType: string, ~data: dict<JSON.t>) => option<'event>,
+      read, with a warning, so one event does not block a projection. An event newer
+      than the code raises `Message.NewerEvent`: no part skips it. */
+  decode: (
+    ~eventType: string,
+    ~data: dict<JSON.t>,
+    ~version: option<int>,
+    ~source: EventVersions.source,
+  ) => option<'event>,
+  /** A decision's read: `None` for a type it does not consume; a consumed event that
+      does not fit raises `Message.UnreadableEvent`, one newer than the code
+      `Message.NewerEvent`. */
+  read: (
+    ~eventType: string,
+    ~data: dict<JSON.t>,
+    ~version: option<int>,
+    ~source: EventVersions.source,
+  ) => option<'event>,
   eventTypes: array<string>,
 }
 
-let makeDecoder = (schema: S.t<'event>): makeDecoderResult<'event> => {
+/** A decoder for a consumed event schema. Stored events of an old version are brought
+    to the current shape through `versions` (`EventVersions`) before they are read; the
+    stored version is given on every read, from the event's `meta.schemaVersion`. */
+let makeDecoder = (schema: S.t<'event>, ~versions: unit => EventVersions.table): makeDecoderResult<
+  'event,
+> => {
   let unknownSchema: S.t<unknown> = unsafeCast(schema)
   let lookup = buildVariantLookup(unknownSchema)
   let constructors = buildPayloadLessConstructors(schema, lookup)
   let eventTypes = lookup->Dict.keysToArray
 
-  let read = (~eventType: string, ~data: dict<JSON.t>): option<'event> =>
+  let read = (~eventType: string, ~data: dict<JSON.t>, ~version, ~source): option<'event> =>
     switch lookup->Dict.get(eventType) {
     | None => None
-    | Some(PayloadLess) => constructors->Dict.get(eventType)
+    | Some(PayloadLess) =>
+      // Only its existence is read; a newer one still stops the read.
+      switch versions()->EventVersions.oldVersion(~source, ~eventType, ~version) {
+      | Error(Newer({version, current})) => throw(Message.NewerEvent({eventType, version, current}))
+      | _ => constructors->Dict.get(eventType)
+      }
     | Some(WithFields) =>
-      // Opened before the parse and outside its `catch`: a sealed field whose key
-      // is not at hand must fail the read, never be dropped as drift.
-      let data = switch Pii.openDataNow(schema, ~eventType, data) {
+      // Opened before the parse and outside its `catch`, by the stored version's
+      // schema: a sealed field whose key is not at hand must fail the read, never be
+      // dropped as drift.
+      let stored = versions()->EventVersions.schemaOf(~source, ~eventType, ~version, schema)
+      let data = switch Pii.openDataNow(stored, ~eventType, data) {
       | Ok(opened) => opened
       | Error(e) => JsError.throwWithMessage(`cannot open ${eventType}: ${Pii.errorMessage(e)}`)
       }
       // Reconstruct the JSON with TAG for sury parsing
       let jsonDict = data->Dict.copy
       jsonDict->Dict.set("TAG", JSON.String(eventType))
+      let current = JSON.Object(jsonDict)->Message.upcastEvent(~versions, ~source, ~version)
       // A recorded event: its shape is checked, not a value type's rule.
-      switch Semantic.readingRecorded(() => JSON.Object(jsonDict)->Util_Sury.fromJson(schema)) {
+      switch Semantic.readingRecorded(() => current->Util_Sury.fromJson(schema)) {
       | event => Some(event)
       | exception exn => throw(exn->Message.unreadable(~eventType))
       }
     }
 
-  let decode = (~eventType: string, ~data: dict<JSON.t>): option<'event> =>
-    switch read(~eventType, ~data) {
+  let decode = (~eventType: string, ~data: dict<JSON.t>, ~version, ~source): option<'event> =>
+    switch read(~eventType, ~data, ~version, ~source) {
     | event => event
     | exception Message.UnreadableEvent({reason}) =>
       Console.warn(`DcbDecode: skipped ${Message.unreadableMessage(~eventType, ~reason)}`)

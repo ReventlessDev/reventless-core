@@ -90,7 +90,14 @@ module Make = (Spec: Spec): T => {
               let eventDecoded =
                 eventObj
                 ->Dict.get("event")
-                ->Option.map(json => json->Message.decodeEvent(SideEffect.Source.eventSchema))
+                ->Option.map(json =>
+                  json->Message.decodeEvent(
+                    SideEffect.Source.eventSchema,
+                    ~versions=Reventless.EventVersions.current,
+                    ~source=Reventless.EventVersions.sourceOf(SideEffect.Source.name),
+                    ~version=JSON.Object(eventObj)->Message.envelopeVersion,
+                  )
+                )
               (idDecoded, eventDecoded)
             },
           )

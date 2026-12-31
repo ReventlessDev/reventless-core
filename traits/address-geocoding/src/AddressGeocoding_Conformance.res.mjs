@@ -2,8 +2,8 @@
 
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
+import * as DcbTag$Reventless from "@reventlessdev/reventless-spec/src/components/DcbTag.res.mjs";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
-import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
 import * as Outcome$ReventlessGwt from "@reventlessdev/reventless-gwt/src/Outcome.res.mjs";
 import * as Capabilities$Reventless from "@reventlessdev/reventless-spec/src/semantic/Capabilities.res.mjs";
 import * as Decision_GWT$ReventlessGwt from "@reventlessdev/reventless-gwt/src/Decision_GWT.res.mjs";
@@ -71,7 +71,7 @@ function Make(B) {
   let sorted = names => names.toSorted(Primitive_string.compare);
   let strings = names => names.map(prim => prim);
   let consumedSetMatchesTriggers = () => {
-    let consumed = sorted(DcbDecode$Reventless.makeDecoder(B.Slice.consumedEventSchema).eventTypes);
+    let consumed = sorted(DcbTag$Reventless.extractAllVariantNames(B.Slice.consumedEventSchema));
     let triggers = sorted(B.triggers(B.subjectA).map(e => Message$Reventless.variantNameOfJson(Message$Reventless.encode(e, B.Slice.consumedEventSchema))));
     let standsDownOn = B.standsDownOn.map(e => Message$Reventless.variantNameOfJson(Message$Reventless.encode(e, B.Spec.eventSchema)));
     let widened = consumed.some(t => standsDownOn.includes(t));
@@ -154,4 +154,4 @@ export {
   suiteName,
   Make,
 }
-/* Message-Reventless Not a pure module */
+/* DcbTag-Reventless Not a pure module */

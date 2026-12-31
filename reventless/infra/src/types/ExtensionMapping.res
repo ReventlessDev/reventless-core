@@ -395,7 +395,12 @@ module Make = (MappingImpl: Mapping): (
       []
     } else {
       let {id, meta, event} =
-        targetEvent'Json->Reventless.Message.decodeEvent'(Delegate.Id.schema, Delegate.eventSchema)
+        targetEvent'Json->Reventless.Message.decodeEvent'(
+          Delegate.Id.schema,
+          Delegate.eventSchema,
+          ~versions=Reventless.EventVersions.current,
+          ~source=Reventless.EventVersions.sourceOf(Delegate.name),
+        )
       let encodeExtensionPointCommandJson = (
         commandJson,
         ~id,

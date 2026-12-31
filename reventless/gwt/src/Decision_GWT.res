@@ -604,7 +604,10 @@ module Make = (Spec: DecisionSpec, Decision: Decision with module Spec := Spec):
   // their own checks; [thenAppends*] bypass it.
   let appendConditionFailure: ref<option<Outcome.mismatch>> = ref(None)
 
-  let consumedEventTypes = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema).eventTypes
+  let consumedEventTypes = Reventless.DcbDecode.makeDecoder(
+    Spec.consumedEventSchema,
+    ~versions=Reventless.EventVersions.none,
+  ).eventTypes
 
   // Scope derived from this slice's schemas, mirroring the StateChangeSlice runtime.
   let scopeShape = Reventless.DcbTag.sliceShapeFromSchemas(
@@ -653,7 +656,10 @@ module Make = (Spec: DecisionSpec, Decision: Decision with module Spec := Spec):
   // carries its productIds over to the cancel event). Flow_GWT catches this
   // because it threads a real tagged log; this lets the per-slice GWT catch it
   // too, rather than folding an unreachable event straight through.
-  let emittedEventTypes = Reventless.DcbDecode.makeDecoder(Spec.eventSchema).eventTypes
+  let emittedEventTypes = Reventless.DcbDecode.makeDecoder(
+    Spec.eventSchema,
+    ~versions=Reventless.EventVersions.none,
+  ).eventTypes
   // A type read whole is read by its kind, never by a tag of the command.
   let wholeEventTypes = Reventless.DcbTag.wholeEventTypesOfSchema(Spec.consumedEventSchema)
   let consumedTagKeysByType =

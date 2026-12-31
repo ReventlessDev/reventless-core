@@ -67,9 +67,10 @@ let toCommandSchema' = (idSchema, commandSchema) =>
 // The two decoders with the memoized envelope schema. An event envelope is read as
 // `Reventless.Message.parseRecordedEnvelope` reads it: the envelope healed, the
 // event's details only for the framework's own records.
-let decodeEvent' = (json, idSchema, eventSchema) =>
+let decodeEvent' = (json, idSchema, eventSchema, ~versions, ~source) =>
   Reventless.Semantic.readingRecorded(() =>
     json
+    ->Reventless.Message.upcastEnvelope(eventSchema, ~versions, ~source)
     ->Reventless.Message.openEnvelope(eventSchema)
     ->parseRecordedEnvelope(toEventSchema'(idSchema, eventSchema), eventSchema)
   )
@@ -188,6 +189,8 @@ let describeExn = (exn: exn): string =>
   switch exn {
   | UnreadableEvent({eventType, reason}) => unreadableMessage(~eventType, ~reason)
   | UnfitCommand({commandType, reason}) => unfitMessage(~commandType, ~reason)
+  | NewerEvent({eventType, version, current}) =>
+    `${eventType} is stored at version ${version->Int.toString}, newer than this code's ${current->Int.toString}`
   | exn => exn->Reventless.Util_Sury.exnMessage
   }
 

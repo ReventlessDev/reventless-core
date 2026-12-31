@@ -18,6 +18,7 @@ import * as Outcome$ReventlessGwt from "./Outcome.res.mjs";
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as Query_GWT$ReventlessGwt from "./Query_GWT.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as RequestOrigin$Reventless from "@reventlessdev/reventless-spec/src/semantic/RequestOrigin.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as StubRuntime$ReventlessGwt from "./StubRuntime.res.mjs";
@@ -323,7 +324,8 @@ function lastIdsOf(log, n) {
   return log.slice(log.length - n | 0).map(e => e.id);
 }
 
-function decodeMatching(log, decoder, query) {
+function decodeMatching(log, decoder, query, sourceOpt) {
+  let source = sourceOpt !== undefined ? sourceOpt : "Slices";
   return Stdlib_Array.filterMap(log, entry => {
     if (!entryMatchesQuery(entry, query)) {
       return;
@@ -331,11 +333,11 @@ function decodeMatching(log, decoder, query) {
     let d = entry.json;
     let data;
     data = typeof d === "object" && d !== null && !Array.isArray(d) ? d : ({});
-    return decoder.decode(entry.eventType, data);
+    return decoder.decode(entry.eventType, data, entry.version, source);
   });
 }
 
-function decodeAggregateMatching(log, id, decoder) {
+function decodeAggregateMatching(log, id, source, decoder) {
   return Stdlib_Array.filterMap(log, entry => {
     let eid = entry.aggregateId;
     if (eid === undefined) {
@@ -347,7 +349,7 @@ function decodeAggregateMatching(log, id, decoder) {
     let d = entry.json;
     let data;
     data = typeof d === "object" && d !== null && !Array.isArray(d) ? d : ({});
-    return decoder.decode(entry.eventType, data);
+    return decoder.decode(entry.eventType, data, entry.version, source);
   });
 }
 
@@ -760,7 +762,7 @@ function DecisionStep(Spec) {
       kind: "Decision",
       name: part_name
     };
-    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
     let consumedEventTypes = consumedDecoder.eventTypes;
     let givenEvents = async (flowP, at, events) => {
       let s = await enter(flowP, "givenEvents", part, at);
@@ -802,7 +804,7 @@ function DecisionStep(Spec) {
         key: key
       }
     })), crossPartitionTagKeys);
-    let historyFor = (s, command) => decodeMatching(s.log, consumedDecoder, DcbTag$Reventless.buildQueryFromCommand(consumedEventTypes, Spec.commandSchema, command, tagKeysByEventType, crossPartitionTagKeys, payloadTagKeys, undefined, DcbTag$Reventless.wholeEventTypesOfSchema(Spec.consumedEventSchema)));
+    let historyFor = (s, command) => decodeMatching(s.log, consumedDecoder, DcbTag$Reventless.buildQueryFromCommand(consumedEventTypes, Spec.commandSchema, command, tagKeysByEventType, crossPartitionTagKeys, payloadTagKeys, undefined, DcbTag$Reventless.wholeEventTypesOfSchema(Spec.consumedEventSchema)), undefined);
     let Guard = Decision_GWT$ReventlessGwt.Acting({
       name: Spec.name,
       historySchema: Spec.consumedEventSchema,
@@ -935,7 +937,7 @@ function AggregateStep(Spec) {
       kind: "Aggregate",
       name: part_name
     };
-    let aggregateDecoder = DcbDecode$Reventless.makeDecoder(Spec.eventSchema);
+    let aggregateDecoder = DcbDecode$Reventless.makeDecoder(Spec.eventSchema, EventVersions$Reventless.current);
     let givenEvents = async (flowP, id, at, events) => {
       let s = await enter(flowP, "givenEvents", part, at);
       return {
@@ -968,7 +970,10 @@ function AggregateStep(Spec) {
       ownedById: false
     });
     let decideOne = (s, id, command) => {
-      let history = decodeAggregateMatching(s.log, id, aggregateDecoder);
+      let history = decodeAggregateMatching(s.log, id, {
+        TAG: "Aggregate",
+        _0: Spec.name
+      }, aggregateDecoder);
       let state = Stdlib_Array.reduce(history, Decision.initialState, Decision.evolve);
       let events = Decision.decide(state, command);
       if (events.TAG !== "Ok") {
@@ -1026,7 +1031,10 @@ function AggregateStep(Spec) {
           roles: who.roles,
           signedIn: who.signedIn
         });
-        if (Guard.refuses(decodeAggregateMatching(s.log, id, aggregateDecoder), command)) {
+        if (Guard.refuses(decodeAggregateMatching(s.log, id, {
+            TAG: "Aggregate",
+            _0: Spec.name
+          }, aggregateDecoder), command)) {
           return forbidden(s, Stdlib_Option.map(Guard.refusal.contents, Guard.encRefusal));
         } else {
           return decideOne(s, id, command);
@@ -1071,10 +1079,10 @@ function ViewStep(Spec) {
       kind: "View",
       name: part_name
     };
-    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
     let encState = st => Message$ReventlessCore.encode(st, Spec.stateSchema);
     let rowsOf = async (s, id) => {
-      let events = s.log.flatMap(entry => decodeMatching([entry], consumedDecoder, []).map(e => [
+      let events = s.log.flatMap(entry => decodeMatching([entry], consumedDecoder, [], undefined).map(e => [
         e,
         iso(entry.at)
       ]));
@@ -1143,10 +1151,10 @@ function QueryStep(Spec) {
       kind: "Query",
       name: part_name
     };
-    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
     let encState = st => Message$ReventlessCore.encode(st, Spec.stateSchema);
     let rowsOf = async s => {
-      let store = await P.givenEventsAt(s.log.flatMap(entry => decodeMatching([entry], consumedDecoder, []).map(e => [
+      let store = await P.givenEventsAt(s.log.flatMap(entry => decodeMatching([entry], consumedDecoder, [], undefined).map(e => [
         e,
         iso(entry.at)
       ])));
@@ -1249,7 +1257,7 @@ function SideEffectStep(SE) {
     kind: "SideEffect",
     name: name
   };
-  let decoder = DcbDecode$Reventless.makeDecoder(SE.Source.eventSchema);
+  let decoder = DcbDecode$Reventless.makeDecoder(SE.Source.eventSchema, EventVersions$Reventless.current);
   let key = "sideEffect:" + name;
   let whenRuns = async (flowP, mock) => {
     let s = await enter(flowP, "whenRuns", part, undefined);
@@ -1263,7 +1271,7 @@ function SideEffectStep(SE) {
         return;
       }
       let entry = param[1];
-      return Stdlib_Option.map(decodeMatching([entry], decoder, [])[0], ev => [
+      return Stdlib_Option.map(decodeMatching([entry], decoder, [], EventVersions$Reventless.sourceOf(SE.Source.name))[0], ev => [
         i,
         entry,
         ev
@@ -1357,7 +1365,7 @@ function AutomationStep(Spec) {
     };
     let routedLog = s => s.log.map(entry => [
       entry,
-      Stdlib_Array.filterMap(A.Route.dispatches, d => d.handle(entry.json, entry.id, A.withRecordedAt(A.testContext, entry.at)))
+      Stdlib_Array.filterMap(A.Route.dispatches, d => d.handle(entry.json, entry.id, entry.version, A.withRecordedAt(A.testContext, entry.at)))
     ]);
     let key = "automation:" + Spec.name;
     let dueTicks = (s, log, from) => {
@@ -1518,7 +1526,7 @@ function AutomationOverViewStep(Spec) {
     };
     let routedLog = s => s.log.map(entry => [
       entry,
-      Stdlib_Array.filterMap(A.Route.dispatches, d => d.handle(entry.json, entry.id, A.withRecordedAt(A.testContext, entry.at)))
+      Stdlib_Array.filterMap(A.Route.dispatches, d => d.handle(entry.json, entry.id, entry.version, A.withRecordedAt(A.testContext, entry.at)))
     ]);
     let key = "automation:" + Spec.name;
     let dueTicks = (s, log, from) => {
@@ -1678,12 +1686,12 @@ function OutboundStep(Spec) {
       kind: "Outbound",
       name: part_name
     };
-    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema);
+    let consumedDecoder = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.current);
     let encItems = arr => arr.map(param => [
       param[0],
       Message$ReventlessCore.encode(param[1], Spec.outboundItemSchema)
     ]);
-    let collected = s => s.log.flatMap(entry => decodeMatching([entry], consumedDecoder, []).flatMap(e => Translation.collect(e, entry.id)));
+    let collected = s => s.log.flatMap(entry => decodeMatching([entry], consumedDecoder, [], undefined).flatMap(e => Translation.collect(e, entry.id)));
     let outbound = async (flowP, verb, expected) => {
       let s = await enter(flowP, verb, part, undefined);
       let actual = encItems(collected(s));
@@ -1908,7 +1916,7 @@ function ExtensionPointStep(M) {
     kind: "ExtensionPoint",
     name: part_name
   };
-  let delegateDecoder = DcbDecode$Reventless.makeDecoder(M.Delegate.eventSchema);
+  let delegateDecoder = DcbDecode$Reventless.makeDecoder(M.Delegate.eventSchema, EventVersions$Reventless.current);
   let runMapping = async events => {
     let f = M.mapOutgoingEvent;
     if (f === undefined) {
@@ -1939,7 +1947,7 @@ function ExtensionPointStep(M) {
       let id = param[0];
       let data;
       data = typeof json === "object" && json !== null && !Array.isArray(json) ? json : ({});
-      return Stdlib_Option.map(delegateDecoder.decode(Message$Reventless.variantNameOfJson(json), data), ev => [
+      return Stdlib_Option.map(delegateDecoder.decode(Message$Reventless.variantNameOfJson(json), data, undefined, EventVersions$Reventless.sourceOf(M.Delegate.name)), ev => [
         id,
         ev
       ]);
@@ -1996,7 +2004,7 @@ function ExtensionStep(M) {
     kind: "Extension",
     name: part_name
   };
-  let epDecoder = DcbDecode$Reventless.makeDecoder(M.ExtensionPoint.eventSchema);
+  let epDecoder = DcbDecode$Reventless.makeDecoder(M.ExtensionPoint.eventSchema, EventVersions$Reventless.none);
   let encCmd = c => Message$ReventlessCore.encode(c, M.Delegate.commandSchema);
   let key = "extension:" + part_name;
   let reactWith = async s => {
@@ -2010,7 +2018,7 @@ function ExtensionStep(M) {
         return;
       }
       let entry = param[1];
-      return Stdlib_Option.map(decodeMatching([entry], epDecoder, [])[0], ev => [
+      return Stdlib_Option.map(decodeMatching([entry], epDecoder, [], undefined)[0], ev => [
         i,
         entry.id,
         ev

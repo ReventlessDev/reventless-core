@@ -47,8 +47,8 @@ function toCommandSchema$p(idSchema, commandSchema) {
   })));
 }
 
-function decodeEvent$p(json, idSchema, eventSchema) {
-  return Semantic$Reventless.readingRecorded(() => Message$Reventless.parseRecordedEnvelope(Message$Reventless.openEnvelope(json, eventSchema), toEventSchema$p(idSchema, eventSchema), eventSchema));
+function decodeEvent$p(json, idSchema, eventSchema, versions, source) {
+  return Semantic$Reventless.readingRecorded(() => Message$Reventless.parseRecordedEnvelope(Message$Reventless.openEnvelope(Message$Reventless.upcastEnvelope(json, eventSchema, versions, source), eventSchema), toEventSchema$p(idSchema, eventSchema), eventSchema));
 }
 
 function withSentAt(json, commandSchema) {
@@ -160,6 +160,8 @@ function describeExn(exn) {
     return Message$Reventless.unreadableMessage(exn.eventType, exn.reason);
   } else if (exn.RE_EXN_ID === UnfitCommand) {
     return unfitMessage(exn.commandType, exn.reason);
+  } else if (exn.RE_EXN_ID === Message$Reventless.NewerEvent) {
+    return exn.eventType + ` is stored at version ` + exn.version.toString() + `, newer than this code's ` + exn.current.toString();
   } else {
     return Util_Sury$Reventless.exnMessage(exn, undefined);
   }
@@ -577,6 +579,8 @@ let decode = Message$Reventless.decode;
 
 let UnreadableEvent = Message$Reventless.UnreadableEvent;
 
+let NewerEvent = Message$Reventless.NewerEvent;
+
 let unreadableMessage = Message$Reventless.unreadableMessage;
 
 let healedSchemas = Message$Reventless.healedSchemas;
@@ -587,7 +591,7 @@ let healsOnRead = Message$Reventless.healsOnRead;
 
 let unreadable = Message$Reventless.unreadable;
 
-let decodeEvent = Message$Reventless.decodeEvent;
+let decodeEventDetails = Message$Reventless.decodeEventDetails;
 
 let parseHealedEnvelope = Message$Reventless.parseHealedEnvelope;
 
@@ -595,11 +599,19 @@ let payloadName = Message$Reventless.payloadName;
 
 let parseRecordedEnvelope = Message$Reventless.parseRecordedEnvelope;
 
+let upcastEvent = Message$Reventless.upcastEvent;
+
+let decodeEvent = Message$Reventless.decodeEvent;
+
 let encode = Message$Reventless.encode;
 
 let InvalidEvent = Message$Reventless.InvalidEvent;
 
 let openEnvelope = Message$Reventless.openEnvelope;
+
+let envelopeVersion = Message$Reventless.envelopeVersion;
+
+let upcastEnvelope = Message$Reventless.upcastEnvelope;
 
 let deriveStableMeta = Message$ReventlessInfra.deriveStableMeta;
 
@@ -617,18 +629,23 @@ export {
   parseJsonTolerant,
   decode,
   UnreadableEvent,
+  NewerEvent,
   unreadableMessage,
   healedSchemas,
   healOnRead,
   healsOnRead,
   unreadable,
-  decodeEvent,
+  decodeEventDetails,
   parseHealedEnvelope,
   payloadName,
   parseRecordedEnvelope,
+  upcastEvent,
+  decodeEvent,
   encode,
   InvalidEvent,
   openEnvelope,
+  envelopeVersion,
+  upcastEnvelope,
   _rawMemoize,
   memoizeBySchemaPair,
   toEventSchema$p,

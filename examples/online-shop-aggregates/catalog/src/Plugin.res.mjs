@@ -7,6 +7,7 @@ import * as Category$CatalogPlugin from "./Category/Aggregate/Category.res.mjs";
 import * as Products$CatalogPlugin from "./Product/ReadModel/Products.res.mjs";
 import * as Categories$CatalogPlugin from "./Category/ReadModel/Categories.res.mjs";
 import * as CategoryId$CatalogPlugin from "./Category/CategoryId.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as ProductDemand$CatalogPlugin from "./ProductDemand/Aggregate/ProductDemand.res.mjs";
 import * as ImportProducts$CatalogPlugin from "./Task/ImportProducts.res.mjs";
 import * as LifecycleModel$CatalogPlugin from "./LifecycleModel.res.mjs";
@@ -22,6 +23,14 @@ import * as Categories_Projections$CatalogPlugin from "./Category/ReadModel/Cate
 import * as ProductDemand_Decision$CatalogPlugin from "./ProductDemand/Aggregate/ProductDemand_Decision.res.mjs";
 import * as ProductDemands_Projections$CatalogPlugin from "./ProductDemand/ReadModel/ProductDemands_Projections.res.mjs";
 import * as Products_ExtensionPointMapping$CatalogPlugin from "./ExtensionPoint/Products_ExtensionPointMapping.res.mjs";
+
+let eventVersions = [].flat();
+
+EventVersions$Reventless.register([
+  Category$CatalogPlugin.name,
+  Product$CatalogPlugin.name,
+  ProductDemand$CatalogPlugin.name
+], eventVersions);
 
 let aggregateEventSchemas = [
   [
@@ -280,7 +289,8 @@ function Make(Platform) {
 }
 
 export {
+  eventVersions,
   aggregateEventSchemas,
   Make,
 }
-/* Product-CatalogPlugin Not a pure module */
+/* eventVersions Not a pure module */

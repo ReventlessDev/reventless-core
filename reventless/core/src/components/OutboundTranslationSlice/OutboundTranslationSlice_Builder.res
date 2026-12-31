@@ -68,7 +68,10 @@ module Make = (
       EventCollectorChannel,
     )
 
-    let decoder = Reventless.DcbDecode.makeDecoder(Spec.consumedEventSchema)
+    let decoder = Reventless.DcbDecode.makeDecoder(
+      Spec.consumedEventSchema,
+      ~versions=Reventless.EventVersions.current,
+    )
 
     let syncToQueryDb = async (queryDbOps: SpecificQueryDb.operations) => {
       let items = Callback.todoItems->Dict.toArray
@@ -216,8 +219,16 @@ module Make = (
                     ->Option.flatMap(JSON.Decode.string)
                     ->Option.getOr("")
                   let (eventType, dataDict) = rawEvent->Message.splitMessage
-                  switch decoder.decode(~eventType, ~data=dataDict) {
-                  | Some(event) => [(sourceId, event, Message.metaOfEnvelope(envelope))]
+                  let meta = Message.metaOfEnvelope(envelope)
+                  switch decoder.decode(
+                    ~eventType,
+                    ~data=dataDict,
+                    ~version=meta->Option.flatMap(m => m.schemaVersion),
+                    ~source=Reventless.EventVersions.sourceOf(
+                      meta->Option.mapOr("", m => m.service),
+                    ),
+                  ) {
+                  | Some(event) => [(sourceId, event, meta)]
                   | None => []
                   }
                 },

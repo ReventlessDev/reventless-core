@@ -12,6 +12,7 @@ import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Me
 import * as AnsiStyle$Reventless from "@reventlessdev/reventless-spec/src/AnsiStyle.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Message$ReventlessInfra from "./Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as PluginExtensionPointSpec$ReventlessInfra from "./PluginExtensionPointSpec.res.mjs";
 
 let schema = Sury.string;
@@ -216,7 +217,7 @@ function Make(MappingImpl) {
     if (!acceptedTags.includes(tag)) {
       return [];
     }
-    let match = Message$Reventless.decodeEvent$p(extra, Delegate.Id.schema, Delegate.eventSchema);
+    let match = Message$Reventless.decodeEvent$p(extra, Delegate.Id.schema, Delegate.eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(Delegate.name));
     let meta = match.meta;
     let encodeExtensionPointCommandJson = (commandJson, id, extensionPointName, action, index) => {
       compLog(`Extension(` + delegateName + `)`, action + `: ` + AnsiStyle$Reventless.bold(Message$Reventless.variantNameOfJson(commandJson)) + `(` + id + `)`);

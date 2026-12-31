@@ -161,17 +161,39 @@ let registered = {
   contents: {}
 };
 
-function register(lists) {
+let aggregates = {
+  contents: []
+};
+
+function register(namesOpt, lists) {
+  let names = namesOpt !== undefined ? namesOpt : [];
   let merged = Object.entries(registered.contents).map(param => param[1]).concat(lists);
   registered.contents = table(merged);
+  aggregates.contents = aggregates.contents.concat(names.filter(n => !aggregates.contents.includes(n)));
 }
 
 function current() {
   return registered.contents;
 }
 
+function none() {
+  return {};
+}
+
+function sourceOf(name) {
+  if (aggregates.contents.includes(name)) {
+    return {
+      TAG: "Aggregate",
+      _0: name
+    };
+  } else {
+    return "Slices";
+  }
+}
+
 function reset() {
   registered.contents = {};
+  aggregates.contents = [];
 }
 
 function stampOf(table, source, eventType) {
@@ -324,8 +346,11 @@ export {
   key,
   table,
   registered,
+  aggregates,
   register,
   current,
+  none,
+  sourceOf,
   reset,
   stampOf,
   correctedOf,

@@ -4,14 +4,15 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 
 function Make(Spec) {
   return Automation => {
     let dispatches = Automation.mappings.map(M => {
-      let decoder = DcbDecode$Reventless.makeDecoder(M.sourceEventSchema);
-      let handle = (json, sourceId, ctx) => {
+      let decoder = DcbDecode$Reventless.makeDecoder(M.sourceEventSchema, EventVersions$Reventless.current);
+      let handle = (json, sourceId, version, ctx) => {
         let match = Message$ReventlessCore.splitMessage(json);
-        return Stdlib_Option.map(decoder.decode(match[0], match[1]), event => ({
+        return Stdlib_Option.map(decoder.decode(match[0], match[1], version, EventVersions$Reventless.sourceOf(M.sourceName)), event => ({
           collected: M.collect(event, sourceId, ctx),
           resolved: M.resolve(event),
           rescheduled: M.reschedule(event)
@@ -22,9 +23,9 @@ function Make(Spec) {
         handle: handle
       };
     });
-    let route = (payload, sourceName, sourceId, ctx) => Stdlib_Array.filterMap(dispatches, d => {
+    let route = (payload, sourceName, sourceId, version, ctx) => Stdlib_Array.filterMap(dispatches, d => {
       if (d.sourceName === sourceName) {
-        return d.handle(payload, sourceId, ctx);
+        return d.handle(payload, sourceId, version, ctx);
       }
     });
     return {

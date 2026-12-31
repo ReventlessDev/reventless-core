@@ -2,6 +2,12 @@
 
 @val external uiBundleUrl: option<string> = "process.env.CATALOG_UI_BUNDLE_URL"
 
+let eventVersions: array<Reventless.EventVersions.t> = Array.flat([])
+let () = Reventless.EventVersions.register(
+  ~aggregates=[Category.name, Product.name, ProductDemand.name],
+  eventVersions,
+)
+
 let aggregateEventSchemas: array<(string, S.t<unknown>)> = [
   (Category.name, Category.eventSchema->S.castToUnknown),
   (Product.name, Product.eventSchema->S.castToUnknown),

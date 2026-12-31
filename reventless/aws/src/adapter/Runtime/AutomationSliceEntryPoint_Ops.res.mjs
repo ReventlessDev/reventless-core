@@ -18,6 +18,7 @@ import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/U
 import * as LibDynamodb from "@aws-sdk/lib-dynamodb";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as Capabilities$Reventless from "@reventlessdev/reventless-spec/src/semantic/Capabilities.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as EffectLogger$ReventlessCore from "@reventlessdev/reventless-core/src/util/EffectLogger.res.mjs";
 import * as DynamoDb_Error$ReventlessAws from "../../errors/DynamoDb_Error.res.mjs";
 import * as DynamoDb_DocumentClient$AwsSdk from "@reventlessdev/rescript-aws-sdk/src/DynamoDb_DocumentClient.res.mjs";
@@ -480,18 +481,19 @@ function makeAutomationJsonEventsHandler(context, callback, publishJsons, publis
 
 function makeOutboundJsonEventsHandler(capabilitiesOpt, consumedEventSchema, callback, publishJsons, publishJsonsAndWait, syncTodoItems, loadTodoItems, claim) {
   let capabilities$1 = capabilitiesOpt !== undefined ? capabilitiesOpt : capabilities;
-  let decoder = DcbDecode$Reventless.makeDecoder(consumedEventSchema);
+  let decoder = DcbDecode$Reventless.makeDecoder(consumedEventSchema, EventVersions$Reventless.current);
   return stream => Effect$1.flatMap(Stream$1.runCollect(Stream$1.flatMap(Stream.mapEffect(stream, json => Effect$1.sync(() => {
     let envelope = Stdlib_JSON.Decode.object(json);
     let rawEvent = Stdlib_Option.getOr(Stdlib_Option.flatMap(envelope, d => d["event"]), json);
     let sourceId = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(envelope, d => d["id"]), Stdlib_JSON.Decode.string), "");
     let match = Message$ReventlessCore.splitMessage(rawEvent);
-    let event = decoder.decode(match[0], match[1]);
+    let meta = Message$ReventlessCore.metaOfEnvelope(envelope);
+    let event = decoder.decode(match[0], match[1], Stdlib_Option.flatMap(meta, m => m.schemaVersion), EventVersions$Reventless.sourceOf(Stdlib_Option.mapOr(meta, "", m => m.service)));
     if (event !== undefined) {
       return [[
           sourceId,
           Primitive_option.valFromOption(event),
-          Message$ReventlessCore.metaOfEnvelope(envelope)
+          meta
         ]];
     } else {
       return [];

@@ -161,9 +161,12 @@ module Make = (
       ~ids=?EffectLogger.idsOfJson(eventJson'),
       `incoming EP event: ${LogFormat.eventSummary(eventJson')}`,
     )->Effect.runSync
+    // Another plugin's published events are a contract of their own, not upcast.
     switch eventJson'->Message.decodeEvent'(
       Reventless.Id.StringPure.schema,
       MappingSpec.eventSchema,
+      ~versions=Reventless.EventVersions.none,
+      ~source=Slices,
     ) {
     | event' =>
       let commandActions = mapIncomingEvent(event', pluginDef, Ops.queryEngine)

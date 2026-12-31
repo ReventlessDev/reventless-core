@@ -18,6 +18,7 @@ import * as OwnerScope$Reventless from "@reventlessdev/reventless-spec/src/types
 import * as JestBind$ReventlessGwt from "./JestBind.res.mjs";
 import * as Message$ReventlessCore from "@reventlessdev/reventless-core/src/Message.res.mjs";
 import * as Authorization$Reventless from "@reventlessdev/reventless-spec/src/types/Authorization.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as CommandOutcome$Reventless from "@reventlessdev/reventless-spec/src/components/CommandOutcome.res.mjs";
 import * as DcbScopeInference$Reventless from "@reventlessdev/reventless-spec/src/components/DcbScopeInference.res.mjs";
 import * as ScenarioRecorder$ReventlessGwt from "./ScenarioRecorder.res.mjs";
@@ -621,7 +622,7 @@ function Make(Spec) {
     let appendConditionFailure = {
       contents: undefined
     };
-    let consumedEventTypes = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema).eventTypes;
+    let consumedEventTypes = DcbDecode$Reventless.makeDecoder(Spec.consumedEventSchema, EventVersions$Reventless.none).eventTypes;
     let scopeShape = DcbTag$Reventless.sliceShapeFromSchemas("", Spec.commandSchema, Spec.consumedEventSchema, Spec.eventSchema, undefined);
     let set = new Set();
     DcbTag$Reventless.extractCrossPartitionTagKeys(Spec.eventSchema).forEach(k => {
@@ -638,7 +639,7 @@ function Make(Spec) {
         key: key
       }
     })), crossPartitionTagKeys);
-    let emittedEventTypes = DcbDecode$Reventless.makeDecoder(Spec.eventSchema).eventTypes;
+    let emittedEventTypes = DcbDecode$Reventless.makeDecoder(Spec.eventSchema, EventVersions$Reventless.none).eventTypes;
     let wholeEventTypes = DcbTag$Reventless.wholeEventTypesOfSchema(Spec.consumedEventSchema);
     let consumedTagKeysByType = Object.fromEntries(Object.entries(DcbTag$Reventless.extractTagKeysByEventType(Spec.consumedEventSchema)).filter(param => !wholeEventTypes.includes(param[0])));
     let queryTagKeys = query => query.flatMap(qi => Stdlib_Option.mapOr(qi.tags, [], tags => tags.map(t => t.key)));

@@ -41,7 +41,7 @@ module Make = (B: AddressGeocoding.Binding) => {
   let strings = names => names->Array.map(JSON.Encode.string)
 
   let consumedSetMatchesTriggers = () => {
-    let consumed = Reventless.DcbDecode.makeDecoder(B.Slice.consumedEventSchema).eventTypes->sorted
+    let consumed = Reventless.DcbTag.extractAllVariantNames(B.Slice.consumedEventSchema)->sorted
     let triggers =
       B.triggers(B.subjectA)
       ->Array.map(e =>

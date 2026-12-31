@@ -245,7 +245,14 @@ module FromSlice = (
   /** A source event as the runtime receives it: encoded, addressed by its
       source's name, and recorded at a time when the scenario gives one. Built
       with `Mapping(M).event`. */
-  type sourced = {sourceName: string, sourceId: string, payload: JSON.t, recordedAt: option<float>}
+  type sourced = {
+    sourceName: string,
+    sourceId: string,
+    payload: JSON.t,
+    recordedAt: option<float>,
+    /** The version it was stored at, for a stored event of an old one. */
+    version?: int,
+  }
 
   let withRecordedAt = (context: Reventless.AutomationSlice.context, recordedAt) =>
     recordedAt->Option.mapOr(context, recordedAt => {...context, recordedAt})
@@ -382,6 +389,7 @@ module FromSlice = (
         e.payload,
         ~sourceName=e.sourceName,
         ~sourceId=e.sourceId,
+        ~version=e.version,
         context->withRecordedAt(e.recordedAt),
       ),
     ))
@@ -608,7 +616,10 @@ module FromSlice = (
       recordedAt,
     }
 
-    let decoder = Reventless.DcbDecode.makeDecoder(V.consumedEventSchema)
+    let decoder = Reventless.DcbDecode.makeDecoder(
+      V.consumedEventSchema,
+      ~versions=Reventless.EventVersions.current,
+    )
     let key = V.Id.toString
     let decoded = (rows: dict<array<JSON.t>>, id) =>
       rows->Dict.get(key(id))->Option.getOr([])->Array.map(j => j->Message.decode(V.stateSchema))
@@ -659,7 +670,7 @@ module FromSlice = (
     /** Projects `e` into the rows when the view reads it, at the time it was recorded. */
     let fold: fold = (rows, e) => {
       let (eventType, data) = e.payload->Message.splitMessage
-      decoder.decode(~eventType, ~data)->Option.forEach(event => {
+      decoder.decode(~eventType, ~data, ~version=None, ~source=Slices)->Option.forEach(event => {
         let time =
           e.recordedAt->Option.mapOr(TestFixtures.meta.time, ms =>
             ms->Date.fromTime->Date.toISOString

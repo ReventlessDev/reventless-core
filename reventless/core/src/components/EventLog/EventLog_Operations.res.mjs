@@ -15,6 +15,7 @@ import * as Schedule$1 from "effect/Schedule";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as Message$ReventlessCore from "../../Message.res.mjs";
+import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as LogFormat$ReventlessCore from "../../util/LogFormat.res.mjs";
 import * as Util_Error$ReventlessCore from "../../util/Util_Error.res.mjs";
 import * as EffectLogger$ReventlessCore from "../../util/EffectLogger.res.mjs";
@@ -222,6 +223,23 @@ function Make(Spec) {
         };
       }
     };
+    let source = {
+      TAG: "Aggregate",
+      _0: Spec.name
+    };
+    let storedVersion = json => {
+      let dict = Stdlib_JSON.Decode.object(json);
+      if (dict === undefined) {
+        return;
+      }
+      let match = dict["schemaVersion"];
+      if (typeof match === "number") {
+        return match | 0;
+      } else {
+        return Message$ReventlessCore.envelopeVersion(json);
+      }
+    };
+    let storedSchema = (eventType, json) => EventVersions$Reventless.schemaOf(EventVersions$Reventless.current(), source, eventType, storedVersion(json), Spec.eventSchema);
     let decodeEvent = (id, json) => {
       try {
         return Message$ReventlessCore.decodeEvent(Stdlib_Option.getOrThrow(Stdlib_Option.map(Stdlib_JSON.Decode.object(json), dict => {
@@ -240,7 +258,7 @@ function Make(Spec) {
           } else {
             return Stdlib_JsError.throwWithMessage("event type or data incorrect");
           }
-        }), undefined), Spec.eventSchema);
+        }), undefined), Spec.eventSchema, EventVersions$Reventless.current, source, storedVersion(json));
       } catch (raw_e) {
         let e = Primitive_exceptions.internalToException(raw_e);
         if (e.RE_EXN_ID === Message$ReventlessCore.UnreadableEvent) {
@@ -270,7 +288,7 @@ function Make(Spec) {
       }
       let match = dict["event"];
       let match$1 = dict["data"];
-      if (match !== undefined && typeof match === "string" && match$1 !== undefined && typeof match$1 === "object" && match$1 !== null && !Array.isArray(match$1) && Pii$Reventless.needsOpen(Spec.eventSchema, match, match$1)) {
+      if (match !== undefined && typeof match === "string" && match$1 !== undefined && typeof match$1 === "object" && match$1 !== null && !Array.isArray(match$1) && Pii$Reventless.needsOpen(storedSchema(match, json), match, match$1)) {
         return [
           dict,
           match,
@@ -284,7 +302,7 @@ function Make(Spec) {
         return json;
       }
       let eventType = match[1];
-      let opened = await Pii$Reventless.openData(Spec.eventSchema, eventType, match[2]);
+      let opened = await Pii$Reventless.openData(storedSchema(eventType, json), eventType, match[2]);
       if (opened.TAG !== "Ok") {
         return Stdlib_JsError.throwWithMessage(`EventLog.replay: Error: id:` + id + `: cannot open ` + eventType + `: ` + Pii$Reventless.errorMessage(opened._0));
       }
