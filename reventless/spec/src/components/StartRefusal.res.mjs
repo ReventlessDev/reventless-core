@@ -30,6 +30,8 @@ function code(r) {
       return "whole-read-unwritten";
     case "EventShapeMismatch" :
       return "event-shape-mismatch";
+    case "StoredEventsUnreadable" :
+      return "stored-events-unreadable";
   }
 }
 
@@ -37,6 +39,7 @@ function slice(r) {
   switch (r.TAG) {
     case "StoreInUse" :
     case "RoleUnhonoured" :
+    case "StoredEventsUnreadable" :
       return;
     default:
       return r.slice;
@@ -76,6 +79,8 @@ function describe(r) {
       return r.eventType + ` is read whole, but no slice of the boundary writes it. Only a slice's append tags an event by its kind, so the read would find none: read it by its tags, or write it from a slice of this boundary.`;
     case "EventShapeMismatch" :
       return r.detail;
+    case "StoredEventsUnreadable" :
+      return r.plugin + `: ` + r.findings.join("; ") + `. ` + r.remedy;
   }
 }
 
@@ -102,6 +107,8 @@ function message(t) {
       return `DCB whole read refused (` + component + `): ` + bySlice();
     case "EventShapeMismatch" :
       return `DCB event shapes disagree (` + component + `): ` + bySlice();
+    case "StoredEventsUnreadable" :
+      return `The stored events cannot be read by this code:\n` + t.refusals.map(r => `  ` + describe(r)).join("\n");
   }
   return `DCB partition contradiction (` + component + `): ` + bySlice();
 }
@@ -244,6 +251,22 @@ function refusalToJson(r) {
         [
           "detail",
           r.detail
+        ]
+      ];
+      break;
+    case "StoredEventsUnreadable" :
+      fields = [
+        [
+          "plugin",
+          r.plugin
+        ],
+        [
+          "findings",
+          r.findings.map(prim => prim)
+        ],
+        [
+          "remedy",
+          r.remedy
         ]
       ];
       break;

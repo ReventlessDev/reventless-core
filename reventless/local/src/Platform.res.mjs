@@ -65,10 +65,12 @@ import * as GraphQL_Stitcher$ReventlessCore from "@reventlessdev/reventless-core
 import * as LocalCheckStart$ReventlessLocal from "./LocalCheckStart.res.mjs";
 import * as LocalPluginSpec$ReventlessLocal from "./adapter/LocalPluginSpec.res.mjs";
 import * as NoEventMappings$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/NoEventMappings.res.mjs";
+import * as Plugin_BuiltHook$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_BuiltHook.res.mjs";
 import * as QueryDb_Ordering$ReventlessCore from "@reventlessdev/reventless-core/src/components/QueryDb/QueryDb_Ordering.res.mjs";
 import * as RuntimeExtension$ReventlessCore from "@reventlessdev/reventless-core/src/adapter/RuntimeExtension/RuntimeExtension.res.mjs";
 import * as DomainMCP_Server$ReventlessLocal from "./adapter/DomainMCP_Server.res.mjs";
 import * as ExtensionMapping$ReventlessInfra from "@reventlessdev/reventless-infra/src/types/ExtensionMapping.res.mjs";
+import * as LocalEventShapes$ReventlessLocal from "./adapter/LocalEventShapes.res.mjs";
 import * as LocalObjectStore$ReventlessLocal from "./adapter/ObjectStore/LocalObjectStore.res.mjs";
 import * as LocalQueryEngine$ReventlessLocal from "./adapter/QueryEngine/LocalQueryEngine.res.mjs";
 import * as Platform_AdminApi$ReventlessCore from "@reventlessdev/reventless-core/src/admin/Platform_AdminApi.res.mjs";
@@ -202,6 +204,7 @@ function MakeWithConfig(Config) {
     }
     let db = SqliteDriver$ReventlessLocal.openDb(path);
     BackendState$ReventlessLocal.setSqlite(db, path);
+    Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook(LocalEventShapes$ReventlessLocal.hook);
     if (resetOnStart) {
       LocalObjectStore$ReventlessLocal.reset();
     }
@@ -2102,6 +2105,7 @@ function Make($star) {
     }
     let db = SqliteDriver$ReventlessLocal.openDb(path);
     BackendState$ReventlessLocal.setSqlite(db, path);
+    Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook(LocalEventShapes$ReventlessLocal.hook);
     if (resetOnStart) {
       LocalObjectStore$ReventlessLocal.reset();
     }

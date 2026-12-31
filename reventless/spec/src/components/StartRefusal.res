@@ -24,6 +24,7 @@ module Code = {
     | @as("roles-unhonoured") RolesUnhonoured
     | @as("whole-read-unwritten") WholeReadUnwritten
     | @as("event-shape-mismatch") EventShapeMismatch
+    | @as("stored-events-unreadable") StoredEventsUnreadable
     | @as("unknown") Unknown
 
   let toString = (code: t): string => (code :> string)
@@ -64,6 +65,9 @@ type refusal =
       field the producer lacks or types otherwise, one it makes optional and the reader
       requires, or two producers that disagree. */
   | EventShapeMismatch({slice: string, detail: string})
+  /** A plugin's logs hold events this code cannot read: the shapes they were last
+      started with, against the code's. `remedy` says what to do on this deployment. */
+  | StoredEventsUnreadable({plugin: string, findings: array<string>, remedy: string})
 
 /** One refused start: the findings of one check, and the component it refused. */
 type t = {
@@ -81,6 +85,7 @@ let code = (r: refusal): Code.t =>
   | RoleUnhonoured(_) => RolesUnhonoured
   | WholeReadUnwritten(_) => WholeReadUnwritten
   | EventShapeMismatch(_) => EventShapeMismatch
+  | StoredEventsUnreadable(_) => StoredEventsUnreadable
   }
 
 /** The slice a finding is about, for the findings that are about one. */
@@ -93,7 +98,7 @@ let slice = (r: refusal): option<string> =>
   | WholeReadUnwritten({slice})
   | EventShapeMismatch({slice}) =>
     Some(slice)
-  | StoreInUse(_) | RoleUnhonoured(_) => None
+  | StoreInUse(_) | RoleUnhonoured(_) | StoredEventsUnreadable(_) => None
   }
 
 let markHint = (named, arms) =>
@@ -128,6 +133,8 @@ let describe = (r: refusal): string =>
     `refusing to reset ${path}: it is the store of ${app} running at :${port->Int.toString} (pid ${pid->Int.toString}). ` ++ `Stop that platform first, or start this one without ?reset.`
   | RoleUnhonoured({plugin, role, why}) => `${plugin}: ${role} ${why}`
   | EventShapeMismatch({detail}) => detail
+  | StoredEventsUnreadable({plugin, findings, remedy}) =>
+    `${plugin}: ${findings->Array.join("; ")}. ${remedy}`
   | WholeReadUnwritten({eventType}) =>
     `${eventType} is read whole, but no slice of the boundary writes it. Only a slice's append tags an event by its kind, so the read would find none: read it by its tags, or write it from a slice of this boundary.`
   }
@@ -149,6 +156,9 @@ let message = (t: t): string => {
   | Some(NoPartitionKey(_)) => `DCB partition key cannot be inferred — ${bySlice()}`
   | Some(WholeReadUnwritten(_)) => `DCB whole read refused (${component}): ${bySlice()}`
   | Some(EventShapeMismatch(_)) => `DCB event shapes disagree (${component}): ${bySlice()}`
+  | Some(StoredEventsUnreadable(_)) =>
+    `The stored events cannot be read by this code:\n` ++
+    t.refusals->Array.map(r => `  ${r->describe}`)->Array.join("\n")
   | Some(StoreInUse(_)) => t.refusals->Array.map(describe)->Array.join(" ")
   | Some(RoleUnhonoured(_)) =>
     `Admission this platform cannot honor — the people it is for could not get in:\n` ++
@@ -205,6 +215,11 @@ let refusalToJson = (r: refusal): JSON.t => {
   | EventShapeMismatch({slice, detail}) => [
       ("slice", JSON.Encode.string(slice)),
       ("detail", JSON.Encode.string(detail)),
+    ]
+  | StoredEventsUnreadable({plugin, findings, remedy}) => [
+      ("plugin", JSON.Encode.string(plugin)),
+      ("findings", strings(findings)),
+      ("remedy", JSON.Encode.string(remedy)),
     ]
   }
   [

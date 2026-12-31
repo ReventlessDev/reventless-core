@@ -381,3 +381,36 @@ let unreadable = (~where: string, ~kept: file, ~current: file): array<string> =>
 /** Whether the record `current` holds every event type `committed` holds, as it holds
     it: a stale file is refreshed, never edited by hand. */
 let stale = (~committed: file, ~current: file): bool => print(committed) != print(current)
+
+// ── What a log was started with ─────────────────────────────────────────────
+
+/** A start of code recorded as `current` on logs that were last started with
+    `logged`: the record to keep from now on, or why the logs hold events this code
+    cannot read. Event types the code no longer has stay in the record, so one that
+    comes back is compared with what was stored. */
+let start = (~logged: file, ~current: file, ~where: string): result<file, array<string>> =>
+  switch unreadable(~where, ~kept=logged, ~current) {
+  | [] =>
+    let logs =
+      logged.logs
+      ->Dict.toArray
+      ->Array.map(((log, types)) => {
+        let now = current.logs->Dict.get(log)->Option.getOr(Dict.make())
+        (
+          log,
+          types
+          ->Dict.toArray
+          ->Array.filter(((eventType, _)) => now->Dict.get(eventType)->Option.isNone)
+          ->Array.concat(now->Dict.toArray)
+          ->sortedDict,
+        )
+      })
+      ->Array.concat(
+        current.logs
+        ->Dict.toArray
+        ->Array.filter(((log, _)) => logged.logs->Dict.get(log)->Option.isNone),
+      )
+      ->sortedDict
+    Ok({...current, logs})
+  | findings => Error(findings)
+  }

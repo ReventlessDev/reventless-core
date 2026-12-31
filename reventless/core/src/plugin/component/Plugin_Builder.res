@@ -1202,6 +1202,24 @@ module Make = (
     PluginRuntimeBuilder.registerPluginName(name)
     // Here, outside any `Output.apply`, so a preview refuses the plugin too.
     pluginStructure->Option.forEach(s => Reventless.RoleCoverage.check(s, ~plugin=name))
+    // Here too: a store that holds events this code cannot read refuses the start.
+    Plugin_BuiltHook.onEventShapesHook.contents->Option.forEach(hook =>
+      hook(
+        ~plugin=name,
+        Reventless.EventShapes.ofPlugin(
+          ~slices=stateChangeSlices->Array.map((module(Sc: StateChangeSlice.T)) => {
+            Reventless.DcbTag.name: Sc.Spec.name,
+            commandSchema: Sc.Spec.commandSchema->S.castToUnknown,
+            consumedEventSchema: Sc.Spec.consumedEventSchema->S.castToUnknown,
+            eventSchema: Sc.Spec.eventSchema->S.castToUnknown,
+            moduleUrl: Sc.Spec.moduleUrl,
+          }),
+          ~aggregates=aggregates->Array.map((
+            module(A: ReventlessInfra.Aggregate.T with type api = api),
+          ) => (A.Spec.name, A.Spec.eventSchema->S.castToUnknown)),
+        ),
+      )
+    )
     let version = Reventless.PackageVersion.fromCaller()
     Component.make(
       ~componentType=Plugin.componentType->ComponentType.toString,

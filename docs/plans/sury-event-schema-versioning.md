@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (first written for sury 11.0.0-alpha.5; rewritten against sury 11.1.0);
 the format of old versions changed and the plan moved out of the backlog 2026-12-31<br/>
-**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build). Decided 2026-12-31: stored events are versioned, and every step
+**Status:** In progress. Built: [EH1](#eh1-the-stamp-belongs-to-one-message), [EH2](#eh2-an-unreadable-event-stops-a-decision), [EH12](#eh12-a-command-that-does-not-fit-is-refused), [EH13](#eh13-a-pinned-name-is-the-name-every-pass-uses), [EH3](#eh3-a-changed-event-shape-fails-the-build), [EH9](#eh9-a-deployment-refuses-events-its-code-has-no-upcast-for) (local platform). Decided 2026-12-31: stored events are versioned, and every step
 of this plan except [EH10](#eh10-an-explicit-tag-key-also-names-the-partition) (dropped) is built now, in [the order below](#order). The sury dependency is met: core runs sury
 11.1.0, the latest release.<br/>
 **Relates to:**
@@ -856,6 +856,19 @@ old versions ([EH2](#eh2-an-unreadable-event-stops-a-decision)).
   recommends upcasting although the framework has none.
 
 ### EH9 A deployment refuses events its code has no upcast for
+
+**Built 2026-12-31, for the local platform.** `Plugin_Builder.make` hands each plugin's record
+(`EventShapes.ofPlugin`) to `Plugin_BuiltHook.onEventShapesHook`, outside any `Output.apply`. The local
+platform's hook (`LocalEventShapes`) keeps the record in its SQLite store (`event_shapes`), compares a
+start with it through `EventShapes.start` (the same rules as [EH3](#eh3-a-changed-event-shape-fails-the-build)), keeps event types the code no longer has, and
+throws a `StartRefusal` (`stored-events-unreadable`) that names the reset; `seed:reset` removes the
+record with the events. A store in memory holds nothing and is not compared.
+
+Follow-up, decided alone 2026-12-31 as the smaller, reversible step: the AWS side ([EHQ6](#6-open-questions), at deploy,
+outside an `Output.apply`, reading a record item beside each log) and the local Postgres backend are not
+built. Both need a store item and a read at deploy that cannot be tried here; the hook is where they
+plug in. Until then the build check ([EH3](#eh3-a-changed-event-shape-fails-the-build)) is the gate for a deployed stack, and the refusal's wording
+for production and shared deployments is not used yet.
 
 **Each log keeps the shapes it was last started with**: for every event type, its version and its
 shape as [EH3](#eh3-a-changed-event-shape-fails-the-build) records it. There is no number to raise and nothing to accept. At each deploy and each

@@ -27,6 +27,14 @@ function clearOnPluginBuilt() {
   onPluginBuiltHook.contents = undefined;
 }
 
+let onEventShapesHook = {
+  contents: undefined
+};
+
+function setOnEventShapesHook(hook) {
+  onEventShapesHook.contents = hook;
+}
+
 export {
   componentSchemaRegistry,
   pluginMetadataRegistry,
@@ -35,5 +43,7 @@ export {
   onPluginBuiltHook,
   registerOnPluginBuilt,
   clearOnPluginBuilt,
+  onEventShapesHook,
+  setOnEventShapesHook,
 }
 /* No side effect */

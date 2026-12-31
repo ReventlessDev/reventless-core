@@ -250,3 +250,23 @@ describe("check-event-shapes against a repository", () => {
     )->toBe(true)
   })
 })
+
+describe("a start on logs recorded before", () => {
+  testSync("keeps an event type the code no longer has", () => {
+    let logged = recordOf(Kept.eventSchema)
+    let current = EventShapes.ofPlugin(~slices=[], ~aggregates=[])
+    expect(
+      EventShapes.start(~logged, ~current, ~where="the logs hold")->Result.map(EventShapes.print),
+    )->toEqual(Ok(EventShapes.print({...logged, logs: logged.logs})))
+  })
+
+  testSync("is refused on a shape changed at the same version", () =>
+    expect(
+      EventShapes.start(
+        ~logged=recordOf(Kept.eventSchema),
+        ~current=recordOf(NewRequired.eventSchema),
+        ~where="the logs hold",
+      )->Result.isError,
+    )->toBe(true)
+  )
+})

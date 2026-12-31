@@ -158,3 +158,13 @@ let registerOnPluginBuilt = (hook: pluginBuiltInfo => unit) => {
 let clearOnPluginBuilt = () => {
   onPluginBuiltHook.contents = None
 }
+
+/** What a platform does with a plugin's record of its stored event shapes when the
+    plugin is made: the local platform compares it with what its store was last
+    started with, and throws a `StartRefusal` when the store holds events this code
+    cannot read. Unset: nothing is compared. */
+let onEventShapesHook: ref<option<(~plugin: string, Reventless.EventShapes.file) => unit>> = ref(
+  None,
+)
+
+let setOnEventShapesHook = hook => onEventShapesHook := Some(hook)

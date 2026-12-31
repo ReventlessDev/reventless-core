@@ -470,6 +470,31 @@ function stale(committed, current) {
   return print(committed) !== print(current);
 }
 
+function start(logged, current, where) {
+  let findings = unreadable(where, logged, current);
+  if (findings.length !== 0) {
+    return {
+      TAG: "Error",
+      _0: findings
+    };
+  }
+  let logs = sortedDict(Object.entries(logged.logs).map(param => {
+    let log = param[0];
+    let now = Stdlib_Option.getOr(current.logs[log], {});
+    return [
+      log,
+      sortedDict(Object.entries(param[1]).filter(param => Stdlib_Option.isNone(now[param[0]])).concat(Object.entries(now)))
+    ];
+  }).concat(Object.entries(current.logs).filter(param => Stdlib_Option.isNone(logged.logs[param[0]]))));
+  return {
+    TAG: "Ok",
+    _0: {
+      readsVersions: current.readsVersions,
+      logs: logs
+    }
+  };
+}
+
 export {
   str,
   obj,
@@ -493,5 +518,6 @@ export {
   describeShape,
   unreadable,
   stale,
+  start,
 }
 /* eventShapeSchema Not a pure module */

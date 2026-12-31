@@ -13,6 +13,7 @@ import * as ReadModelKey$ReventlessCore from "@reventlessdev/reventless-core/src
 import * as ComponentType$ReventlessCore from "@reventlessdev/reventless-core/src/ComponentType.res.mjs";
 import * as SqliteDriver$ReventlessLocal from "../adapter/SqliteDriver.res.mjs";
 import * as LocalSeedTarget$ReventlessLocal from "../LocalSeedTarget.res.mjs";
+import * as LocalEventShapes$ReventlessLocal from "../adapter/LocalEventShapes.res.mjs";
 import * as LocalObjectStore$ReventlessLocal from "../adapter/ObjectStore/LocalObjectStore.res.mjs";
 import * as PluginsReadModelSpec$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/lifecycle/PluginsReadModelSpec.res.mjs";
 import * as ObjectStoreStorage_FileSystem$ReventlessLocal from "../adapter/ObjectStore/ObjectStoreStorage_FileSystem.res.mjs";
@@ -317,6 +318,24 @@ function build(db, root, scope) {
         count: countWhere(db, table, "log_name", log),
         run: () => deleteWhere(db, table, "log_name", log)
       });
+    });
+  });
+  distinct(db, LocalEventShapes$ReventlessLocal.table, "plugin").filter(plugin => {
+    if (typeof scope === "object") {
+      return scope._0.split("@")[0] === plugin;
+    }
+    switch (scope) {
+      case "Platform" :
+        return false;
+      case "Domain" :
+      case "Everything" :
+        return true;
+    }
+  }).forEach(plugin => {
+    items.push({
+      label: LocalEventShapes$ReventlessLocal.table + ` (` + plugin + `)`,
+      count: 1,
+      run: () => deleteWhere(db, LocalEventShapes$ReventlessLocal.table, "plugin", plugin)
     });
   });
   distinct(db, "projection_checkpoint", "read_model").filter(rm => claimedComponents.includes(checkpointComponent(rm))).forEach(rm => {

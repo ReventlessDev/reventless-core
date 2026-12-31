@@ -17,7 +17,6 @@ type addProductCommand = AddProduct({productId: string, categoryId: string})
 type addProductConsumed =
   | ProductAdded({productId: string})
   | CategoryAdded({categoryId: string})
-  | CategoryArchived({categoryId: string})
 @schema
 type productAddedEvent = ProductAdded({productId: string, categoryId: string})
 
@@ -56,6 +55,17 @@ let withUnresolvableSlice = catalog->Array.concat([
   },
 ])
 
+// Reads an event nothing in the boundary writes.
+@schema
+type archivedConsumed = ProductAdded({productId: string}) | CategoryArchived({categoryId: string})
+
+let withUnproducedRead =
+  catalog->Array.map(s =>
+    s.name == "AddProduct"
+      ? {...s, consumedEventSchema: archivedConsumedSchema->S.castToUnknown}
+      : s
+  )
+
 describe("a system's boundary test", () => {
   testSync("a boundary whose slices all derive their partition passes", () =>
     expect(Boundary_GWT.resolves(~name="Catalog", catalog))->toEqual(Outcome.pass)
@@ -68,6 +78,15 @@ describe("a system's boundary test", () => {
         expect(reasons->Array.some(r => r->String.includes("ProductImages")))->toBe(true)
       }
     | other => expect(other)->toEqual(Outcome.pass)
+    }
+  )
+
+  testSync("a slice that reads what no slice produces fails the boundary, naming it", () =>
+    switch Boundary_GWT.resolves(~name="Catalog", withUnproducedRead) {
+    | Error(EventShapesDisagree({findings})) =>
+      expect(findings->Array.some(f => f->String.includes("CategoryArchived")))->toBe(true)
+    | other =>
+      expect(other)->toEqual(Outcome.fail(EventShapesDisagree({boundary: "", findings: []})))
     }
   )
 })

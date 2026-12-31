@@ -180,6 +180,8 @@ module MakeWithConfig = (
     }
     let db = SqliteDriver.openDb(~path)
     BackendState.setSqlite(~db, ~path)
+    // Each plugin's logs are compared with what this store was last started with.
+    ReventlessCore.Plugin_BuiltHook.setOnEventShapesHook(LocalEventShapes.hook)
 
     // The object store persists beside the database under this backend (see
     // LocalObjectStore), so a reset that wipes the events wipes the bytes they

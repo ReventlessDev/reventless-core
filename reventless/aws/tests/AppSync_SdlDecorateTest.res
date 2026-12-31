@@ -159,7 +159,7 @@ describe("AppSync_SdlDecorate.stampCanonicalTypes", () => {
       ->AppSync_SdlDecorate.stampAllTypesCognito
       ->AppSync_SdlDecorate.stampCanonicalTypes
     expect(stamped)->toContain(
-      "enum CommandRejectionCause {\n  DOMAIN\n  ACCESS\n  INFRASTRUCTURE\n}",
+      "enum CommandRejectionCause {\n  DOMAIN\n  ACCESS\n  INFRASTRUCTURE\n  VERSION\n}",
     )
     expect(stamped)->toContain("type CommandRejected @aws_cognito_user_pools @aws_iam @canonical {")
     expect(stamped)->toContain("  cause: CommandRejectionCause!")

@@ -395,6 +395,23 @@ let build = (db, ~root: string, ~scope: scope): plan => {
     )
   )
 
+  // What the logs were last started with goes with them, so a reset store starts afresh.
+  distinct(db, ~table=LocalEventShapes.table, ~column="plugin")
+  ->Array.filter(plugin =>
+    switch scope {
+    | Everything | Domain => true
+    | OnePlugin(name) => name->String.split("@")->Array.getUnsafe(0) == plugin
+    | Platform => false
+    }
+  )
+  ->Array.forEach(plugin =>
+    items->Array.push({
+      label: `${LocalEventShapes.table} (${plugin})`,
+      count: 1,
+      run: () => deleteWhere(db, ~table=LocalEventShapes.table, ~column="plugin", ~value=plugin),
+    })
+  )
+
   // A checkpoint without its read model's rows would stop the re-seeded events
   // ever being projected.
   distinct(db, ~table="projection_checkpoint", ~column="read_model")

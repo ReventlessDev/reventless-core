@@ -1028,6 +1028,10 @@ let registerOnPluginBuilt = Plugin_BuiltHook$ReventlessCore.registerOnPluginBuil
 
 let clearOnPluginBuilt = Plugin_BuiltHook$ReventlessCore.clearOnPluginBuilt;
 
+let onEventShapesHook = Plugin_BuiltHook$ReventlessCore.onEventShapesHook;
+
+let setOnEventShapesHook = Plugin_BuiltHook$ReventlessCore.setOnEventShapesHook;
+
 export {
   log,
   getRemoteStorageResources,
@@ -1074,6 +1078,8 @@ export {
   onPluginBuiltHook,
   registerOnPluginBuilt,
   clearOnPluginBuilt,
+  onEventShapesHook,
+  setOnEventShapesHook,
   onPluginDeployedHook,
   registerOnPluginDeployed,
   clearOnPluginDeployed,
