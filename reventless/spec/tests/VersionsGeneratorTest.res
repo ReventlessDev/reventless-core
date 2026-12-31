@@ -28,18 +28,42 @@ let plugin = (~extra=[]) => {
 
 describe("a plugin's versions files", () => {
   testSync("are listed and registered, and are no component", () => {
-    let (_, source) = PluginGenerator.render(~srcDir=plugin(), ~variant=Config.Composition)
+    let {source, versionsModule} = PluginGenerator.compose(
+      ~srcDir=plugin(),
+      ~variant=Config.Composition,
+    )
+    // In a module of their own, which a deployed function loads without the plugin.
+    let versions = versionsModule->Option.getOr("")
     expect(
-      source->String.includes(
+      versions->String.includes(
         "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([AddProduct_Versions.versions])",
       ),
     )->toBe(true)
     expect(
+      versions->String.includes(
+        "Reventless.EventVersions.register(~slicesLog=\"CatalogDcbEventLog\", ~aggregates=[], ~moduleUrl=\"@example/shop-catalog/src/PluginEventVersions.res.mjs\", eventVersions)",
+      ),
+    )->toBe(true)
+    expect(
       source->String.includes(
-        "Reventless.EventVersions.register(~slicesLog=\"CatalogDcbEventLog\", ~aggregates=[], eventVersions)",
+        "let eventVersions: array<Reventless.EventVersions.t> = PluginEventVersions.eventVersions",
       ),
     )->toBe(true)
     expect(source->String.includes("AddProduct_Versions_Decision"))->toBe(false)
+  })
+
+  testSync("a plugin without versions files gets no versions module", () => {
+    let root = scratch()
+    write(root, "package.json", `{"name": "@example/shop-catalog"}`)
+    write(root, "src/plugin.json", `{"name": "Catalog"}`)
+    write(root, "src/StateChange/AddProduct.res", `@@reventless.spec`)
+    write(root, "src/StateChange/AddProduct_Decision.res", `@@reventless.decision`)
+    let {source, versionsModule} = PluginGenerator.compose(
+      ~srcDir=NodePath.join([root, "src"]),
+      ~variant=Config.Composition,
+    )
+    expect(versionsModule)->toEqual(None)
+    expect(source->String.includes("PluginEventVersions"))->toBe(false)
   })
 
   testSync("are refused twice for one event type several slices produce, naming both", () => {

@@ -547,6 +547,28 @@ function renderEventShapesTest(config, resolved, hasVersionsOpt) {
   ].join("\n");
 }
 
+let versionsModuleName = "PluginEventVersions";
+
+function versionsModuleUrl(packageName, srcPath) {
+  return packageName + `/` + srcPath + `/` + versionsModuleName + `.res.mjs`;
+}
+
+function renderVersionsModule(config, resolved, versions, moduleUrl) {
+  if (versions.length === 0) {
+    return;
+  } else {
+    return [
+      "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
+      `// The old versions of the ` + config.name + ` plugin's events, registered as this module`,
+      "// loads. `Plugin.res` uses it, and a deployed function loads it on its own.",
+      "",
+      "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" + versions.map(m => m + `.versions`).join(", ") + "])",
+      `let () = Reventless.EventVersions.register(~slicesLog="` + config.name + `DcbEventLog", ~aggregates=[` + resolved.aggregates.map(param => param.spec + `.name`).join(", ") + (`], ~moduleUrl="` + moduleUrl + `", eventVersions)`),
+      ""
+    ].join("\n");
+  }
+}
+
 function renderComposition(config, resolved, componentChapters, hasLifecycleModel, identities, hasAdmission, admissionDoors, aliases, versionsOpt) {
   let versions = versionsOpt !== undefined ? versionsOpt : [];
   let lines = [];
@@ -567,7 +589,10 @@ function renderComposition(config, resolved, componentChapters, hasLifecycleMode
     });
     lines.push("]");
   }
-  if (versions.length !== 0 || resolved.aggregates.length !== 0) {
+  if (versions.length !== 0) {
+    lines.push("");
+    lines.push(`let eventVersions: array<Reventless.EventVersions.t> = ` + versionsModuleName + `.eventVersions`);
+  } else if (resolved.aggregates.length !== 0) {
     lines.push("");
     lines.push("let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" + versions.map(m => m + `.versions`).join(", ") + "])");
     lines.push(`let () = Reventless.EventVersions.register(~slicesLog="` + config.name + `DcbEventLog", ~aggregates=[` + resolved.aggregates.map(param => param.spec + `.name`).join(", ") + "], eventVersions)");
@@ -750,6 +775,9 @@ export {
   renderFlowSteps,
   renderBoundaryTest,
   renderEventShapesTest,
+  versionsModuleName,
+  versionsModuleUrl,
+  renderVersionsModule,
   renderComposition,
   render,
 }

@@ -6,7 +6,6 @@ import * as Orders$OrderingPlugin from "./Order/StateView/Orders.res.mjs";
 import * as ProductId$CatalogSpec from "@reventlessdev/online-shop-dcb-catalog-spec/src/ProductId.res.mjs";
 import * as OrderId$OrderingPlugin from "./Order/OrderId.res.mjs";
 import * as Customers$OrderingPlugin from "./Customer/StateView/Customers.res.mjs";
-import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as ShipOrder$OrderingPlugin from "./Order/StateChange/ShipOrder.res.mjs";
 import * as CustomerId$OrderingPlugin from "./Customer/CustomerId.res.mjs";
 import * as PlaceOrder$OrderingPlugin from "./Order/StateChange/PlaceOrder.res.mjs";
@@ -24,7 +23,7 @@ import * as ShipOrder_Decision$OrderingPlugin from "./Order/StateChange/ShipOrde
 import * as SyncCatalogProduct$OrderingPlugin from "./CatalogProduct/StateChange/SyncCatalogProduct.res.mjs";
 import * as Orders_ExtensionPoint$OrderingSpec from "@reventlessdev/online-shop-dcb-ordering-spec/src/Orders_ExtensionPoint.res.mjs";
 import * as PlaceOrder_Decision$OrderingPlugin from "./Order/StateChange/PlaceOrder_Decision.res.mjs";
-import * as PlaceOrder_Versions$OrderingPlugin from "./Order/StateChange/PlaceOrder_Versions.res.mjs";
+import * as PluginEventVersions$OrderingPlugin from "./PluginEventVersions.res.mjs";
 import * as CancelOrder_Decision$OrderingPlugin from "./Order/StateChange/CancelOrder_Decision.res.mjs";
 import * as ChangeEmail_Decision$OrderingPlugin from "./Customer/StateChange/ChangeEmail_Decision.res.mjs";
 import * as Customers_Projection$OrderingPlugin from "./Customer/StateView/Customers_Projection.res.mjs";
@@ -97,10 +96,6 @@ let dcbSliceSchemas = [
     moduleUrl: SyncCatalogProduct$OrderingPlugin.moduleUrl
   }
 ];
-
-let eventVersions = [PlaceOrder_Versions$OrderingPlugin.versions].flat();
-
-EventVersions$Reventless.register("OrderingDcbEventLog", [], eventVersions);
 
 function Make(Platform) {
   let CancelOrderSlice = Platform.StateChangeSlice.Make({
@@ -495,9 +490,11 @@ function Make(Platform) {
   };
 }
 
+let eventVersions = PluginEventVersions$OrderingPlugin.eventVersions;
+
 export {
   dcbSliceSchemas,
   eventVersions,
   Make,
 }
-/* eventVersions Not a pure module */
+/* Id-Reventless Not a pure module */

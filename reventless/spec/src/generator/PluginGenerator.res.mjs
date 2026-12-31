@@ -82,6 +82,12 @@ function formatted(source, cwd) {
   });
 }
 
+function versionsModuleUrl(srcDir) {
+  let pluginDir = Nodepath.dirname(srcDir);
+  let packageName = Stdlib_Option.getOr(Stdlib_Option.flatMap(Config$Reventless.readJson(Nodepath.join(pluginDir, "package.json")), __x => Config$Reventless.getStrField(__x, "name")), Nodepath.basename(pluginDir));
+  return Codegen$Reventless.versionsModuleUrl(packageName, Nodepath.basename(srcDir));
+}
+
 function compose(srcDir, variant) {
   let newrecord = {...Config$Reventless.read(srcDir)};
   newrecord.variant = variant;
@@ -126,7 +132,8 @@ function compose(srcDir, variant) {
     source: source,
     flowSteps: Codegen$Reventless.renderFlowSteps(resolved, discovered),
     boundaryTest: Codegen$Reventless.renderBoundaryTest(newrecord, resolved),
-    eventShapesTest: Codegen$Reventless.renderEventShapesTest(newrecord, resolved, versionsFiles.length !== 0)
+    eventShapesTest: Codegen$Reventless.renderEventShapesTest(newrecord, resolved, versionsFiles.length !== 0),
+    versionsModule: Codegen$Reventless.renderVersionsModule(newrecord, resolved, versionsFiles.map(param => param[0]), versionsModuleUrl(srcDir))
   };
 }
 
@@ -152,6 +159,7 @@ function main() {
     let variant = param.variant;
     let srcDir = Nodepath.resolve(param.srcDir);
     let match = compose(srcDir, variant);
+    let versionsModule = match.versionsModule;
     let outputDir;
     outputDir = typeof variant !== "object" ? srcDir : Nodepath.join(process.cwd(), "src");
     let pluginPath = Nodepath.join(outputDir, "Plugin.res");
@@ -172,7 +180,24 @@ function main() {
       };
       writeTest(match.flowSteps, "Flow.res");
       writeTest(match.boundaryTest, "DcbBoundary_GWT.res");
-      return writeTest(match.eventShapesTest, "EventShapes_GWT.res");
+      writeTest(match.eventShapesTest, "EventShapes_GWT.res");
+      let versionsPath = Nodepath.join(srcDir, Codegen$Reventless.versionsModuleName + ".res");
+      if (versionsModule !== undefined) {
+        Nodefs.writeFileSync(versionsPath, formatted(versionsModule, srcDir), "utf8");
+        console.log("Generated: " + versionsPath);
+      } else {
+        [
+          versionsPath,
+          Nodepath.join(srcDir, Codegen$Reventless.versionsModuleName + ".res.mjs")
+        ].forEach(path => {
+          if (Nodefs.existsSync(path)) {
+            Nodefs.unlinkSync(path);
+            console.log("Removed: " + path);
+            return;
+          }
+        });
+      }
+      return;
     }
     let mainSource = Codegen$Reventless.renderMain(match.config);
     let mainPath = Nodepath.join(outputDir, "Main.res");
@@ -186,6 +211,7 @@ export {
   parseArgs,
   cli,
   formatted,
+  versionsModuleUrl,
   compose,
   render,
   flowStepsDir,

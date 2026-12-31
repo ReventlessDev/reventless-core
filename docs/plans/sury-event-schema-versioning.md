@@ -1170,6 +1170,43 @@ further than this.
 
 ### EH15 Deployed functions read old versions
 
+**Built 2026-12-31.** `generate-plugin` writes `src/PluginEventVersions.res` where a plugin has
+versions files, and takes it away where it has none any more: the versions lists, the aggregates'
+names, the slices' log and the module's own URL, registered as it loads. `Plugin.res` takes its
+`eventVersions` from it. `EventVersions.register` keeps the URLs (`EventVersions.modules`).
+
+Decided alone 2026-12-31, as the smaller change that no builder can leave out:
+
+- **The URLs travel in the code archive**, not in `HANDLER_CONFIG`. `Util_Bundle.buildCodeArchive`,
+  which every runtime builder calls, writes them as `eventVersions.json` beside `sliceModules.json`
+  and adds the packages that hold them. So the archive and its list cannot disagree, a function that
+  serves several plugins gets each plugin's module, and the 4 KB environment does not grow. A support
+  function that does not fire the cold-start seam (`~bundleRuntimeExtensions=false`) gets neither.
+- **They are loaded in the cold-start seam** (`RuntimeExtensionsReady.mjs`, `EventVersionsLoader`),
+  which every entry shell awaits before it builds the handlers that read events, rather than in
+  each of the shells.
+- **A function fails at its start** when its archive holds a package with a
+  `src/PluginEventVersions.res.mjs` that its list does not name. The check reads the archive, so it
+  holds whichever builder made it.
+
+The entry points, checked against the code: the aggregate and DCB command functions read and store
+events; the view (`StateViewSliceEntryPoint`), read model, automation (which also serves outbound
+translations), event mapper and side-effect functions read them; the event collector reads its own
+plugin's events through the extension mappings (another plugin's published events are read without
+versions). `ProjectionEntryPoint_Ops` and `StreamRoutedEntryPoint_Ops` are helpers of those, with no
+function of their own. The extension point, plugin extension point, task bucket, query resolver,
+heartbeat, change feed relay and migration functions read no app event. The Postgres DCB log keeps
+the whole meta, so the stamp survives it. The AWS deploy refusal is gone in the same commit.
+
+**Tests** (`EventVersionsLoaderTest`): a code archive laid out as a function finds it loads its listed
+module and then reads a slice's and an aggregate's old event as current and stamps new ones; an
+archive whose list leaves the module out fails at the start; an archive without one loads nothing;
+`buildCodeArchive` changes only for archives that load them; and every event-reading shell awaits the
+seam. Not done as the step asks: starting each entry point's handler from its configuration with an
+old event. Each of them reads through the process's versions, which the core tests of
+[EH7](#eh7-old-events-are-upcast-on-read) cover reader by reader; what this step adds is that the
+versions are registered before the first event, which the tests above check once for all. Follow-up.
+
 Added 2026-12-31, after the other steps were built for the local platform. [EH7](#eh7-old-events-are-upcast-on-read) and [EH6](#eh6-events-are-stamped-on-write) work where
 the generated `Plugin.res` is loaded, since loading it registers the plugin's versions. A deployed
 function never loads it: each entry point loads the modules it needs by URL. So on AWS no versions are

@@ -32,7 +32,7 @@ EventVersions$Reventless.register("OrderingDcbEventLog", [
   CatalogProduct$OrderingPlugin.name,
   Customer$OrderingPlugin.name,
   Order$OrderingPlugin.name
-], eventVersions);
+], undefined, eventVersions);
 
 let aggregateEventSchemas = [
   [

@@ -802,6 +802,41 @@ let renderEventShapesTest = (
     )
   }
 
+// ── The versions module (src/PluginEventVersions.res) ──────────────────────────
+// The plugin's old versions and nothing else, so a deployed function that never loads
+// the plugin registers them before its first event without loading its components.
+
+let versionsModuleName = "PluginEventVersions"
+
+/** Where the versions module of a plugin package is, as a deployed function imports it. */
+let versionsModuleUrl = (~packageName: string, ~srcPath: string) =>
+  `${packageName}/${srcPath}/${versionsModuleName}.res.mjs`
+
+let renderVersionsModule = (
+  ~config: Config.config,
+  ~resolved: Pairing.resolved,
+  ~versions: array<string>,
+  ~moduleUrl: string,
+): option<string> =>
+  versions->Array.length == 0
+    ? None
+    : Some(
+        [
+          "// AUTO-GENERATED — do not edit. Run `npm run generate` to update.",
+          `// The old versions of the ${config.name} plugin's events, registered as this module`,
+          "// loads. `Plugin.res` uses it, and a deployed function loads it on its own.",
+          "",
+          "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" ++
+          versions->Array.map(m => `${m}.versions`)->Array.join(", ") ++ "])",
+          `let () = Reventless.EventVersions.register(~slicesLog="${config.name}DcbEventLog", ~aggregates=[` ++
+          resolved.aggregates
+          ->Array.map(({spec}) => `${spec}.name`)
+          ->Array.join(", ") ++
+          `], ~moduleUrl="${moduleUrl}", eventVersions)`,
+          "",
+        ]->Array.join("\n"),
+      )
+
 // ── Composition-variant render ───────────────────────────────────────────────
 
 let renderComposition = (
@@ -858,10 +893,15 @@ let renderComposition = (
   }
 
   // The old versions of the plugin's events, and its aggregates' names, registered for
-  // every reader in this process as the module loads: before any component is made, and
-  // in a function that loads only what it reads. A reader whose source names an
-  // aggregate reads that aggregate's log.
-  if versions->Array.length > 0 || resolved.aggregates->Array.length > 0 {
+  // every reader in this process as the module loads: before any component is made. A
+  // reader whose source names an aggregate reads that aggregate's log. Where there are
+  // versions, their own module registers them, which a deployed function loads alone.
+  if versions->Array.length > 0 {
+    lines->Array.push("")
+    lines->Array.push(
+      `let eventVersions: array<Reventless.EventVersions.t> = ${versionsModuleName}.eventVersions`,
+    )
+  } else if resolved.aggregates->Array.length > 0 {
     lines->Array.push("")
     lines->Array.push(
       "let eventVersions: array<Reventless.EventVersions.t> = Array.flat([" ++

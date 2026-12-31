@@ -242,14 +242,25 @@ let registered: ref<table> = ref(Dict.make())
 // aggregate's log; any other source is the slices' shared log.
 let aggregates: ref<array<string>> = ref([])
 
+// The modules that registered versions, by URL: what a deploy tells each function to
+// load before its first event.
+let moduleUrls: ref<array<string>> = ref([])
+
 /** Registers a plugin's versions, and its aggregates' names, for this process. `slicesLog`
     names the log its slices share (`<Plugin>DcbEventLog`), which its `Slices` lists are
-    scoped to. A list registered again is not a second one. */
+    scoped to; `moduleUrl` the generated module that registers them. A list registered
+    again is not a second one. */
 let register = (
   ~slicesLog: option<string>=?,
   ~aggregates as names: array<string>=[],
+  ~moduleUrl: option<string>=?,
   lists: array<t>,
 ) => {
+  moduleUrl->Option.forEach(url =>
+    if !(moduleUrls.contents->Array.includes(url)) {
+      moduleUrls := moduleUrls.contents->Array.concat([url])
+    }
+  )
   let scoped = lists->Array.map(l =>
     switch (l.source, slicesLog) {
     | (Slices, Some(log)) => {...l, source: SlicesOf(log)}
@@ -267,6 +278,9 @@ let register = (
 
 /** The process's versions, as every decoder of a recorded event is given them. */
 let current = (): table => registered.contents
+
+/** The URLs of the modules that registered versions in this process. */
+let modules = (): array<string> => moduleUrls.contents
 
 /** No versions: for a reader of another plugin's published events, which are a
     contract of their own and are not upcast. */
@@ -293,6 +307,7 @@ let ofPlugin = (table: table, ~slicesLog: string, ~aggregates as names: array<st
 let reset = () => {
   registered := Dict.make()
   aggregates := []
+  moduleUrls := []
 }
 
 /** The current version of an event type: what an event written now is stamped with.

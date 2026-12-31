@@ -9,8 +9,10 @@ import * as Nodemodule from "node:module";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Pulumi from "@pulumi/pulumi";
 import * as Stdlib_JsError from "@rescript/runtime/lib/es6/Stdlib_JsError.js";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
 import * as RuntimeExtension$ReventlessCore from "@reventlessdev/reventless-core/src/adapter/RuntimeExtension/RuntimeExtension.res.mjs";
+import * as EventVersionsLoader$ReventlessAws from "../adapter/Runtime/EventVersionsLoader.res.mjs";
 
 let packageRootCache = {};
 
@@ -400,16 +402,36 @@ function buildCodeArchive(entryPointModule, packageDirs, extraStringAssetsOpt, b
   let archiveContents = {};
   archiveContents["index.mjs"] = new (Pulumi.asset.StringAsset)(reExportCode);
   let loaderHash = addEsmLoaderAssets(archiveContents);
-  Stdlib_Dict.forEachWithKey(extraStringAssets, (content, fileName) => {
+  let match = EventVersionsLoader$ReventlessAws.content();
+  let extraStringAssets$1;
+  if (bundleRuntimeExtensions && match !== undefined) {
+    let assets = Object.assign({}, extraStringAssets);
+    assets[EventVersionsLoader$ReventlessAws.fileName] = match;
+    extraStringAssets$1 = assets;
+  } else {
+    extraStringAssets$1 = extraStringAssets;
+  }
+  let packageDirs$1;
+  if (bundleRuntimeExtensions && Primitive_object.notequal(EventVersionsLoader$ReventlessAws.modules(), [])) {
+    let dirs = Object.assign({}, packageDirs);
+    EventVersionsLoader$ReventlessAws.modules().forEach(specifier => {
+      let pkgName = extractPackageName(specifier);
+      dirs[pkgName] = resolvePackageRoot(undefined, pkgName);
+    });
+    packageDirs$1 = dirs;
+  } else {
+    packageDirs$1 = packageDirs;
+  }
+  Stdlib_Dict.forEachWithKey(extraStringAssets$1, (content, fileName) => {
     archiveContents[fileName] = new (Pulumi.asset.StringAsset)(content);
   });
   let allPackageDirs;
-  if ("@reventlessdev/reventless-aws" in packageDirs && !("effect" in packageDirs)) {
-    let dirs = Object.assign({}, packageDirs);
-    dirs["effect"] = resolvePackageRoot(undefined, "effect");
-    allPackageDirs = dirs;
+  if ("@reventlessdev/reventless-aws" in packageDirs$1 && !("effect" in packageDirs$1)) {
+    let dirs$1 = Object.assign({}, packageDirs$1);
+    dirs$1["effect"] = resolvePackageRoot(undefined, "effect");
+    allPackageDirs = dirs$1;
   } else {
-    allPackageDirs = packageDirs;
+    allPackageDirs = packageDirs$1;
   }
   if (bundleRuntimeExtensions) {
     let extensionPackages = addRuntimeExtensionPackages(allPackageDirs);
@@ -427,10 +449,10 @@ function buildCodeArchive(entryPointModule, packageDirs, extraStringAssetsOpt, b
     packageContentHashes.contents.push(pkgName + `:` + match[1]);
   });
   let extraHashEntries = [];
-  let extraKeys = Object.keys(extraStringAssets);
+  let extraKeys = Object.keys(extraStringAssets$1);
   extraKeys.sort(Primitive_string.compare);
   extraKeys.forEach(k => {
-    let v = Stdlib_Option.getOr(extraStringAssets[k], "");
+    let v = Stdlib_Option.getOr(extraStringAssets$1[k], "");
     extraHashEntries.push(k + `:` + v);
   });
   let code = new (Pulumi.asset.AssetArchive)(archiveContents);

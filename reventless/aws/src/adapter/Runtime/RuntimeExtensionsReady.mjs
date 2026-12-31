@@ -17,6 +17,7 @@ import {
   fire as fireRuntimeExtensions,
   reportLoadFailure as reportRuntimeExtensionLoadFailure,
 } from "./RuntimeExtensionEntryPoint_Ops.res.mjs";
+import { atStart as eventVersionsReady } from "./EventVersionsLoader.res.mjs";
 
 // Extension packages ride in the code archive rather than beside this module, so
 // they resolve under /var/task and not relative to here.
@@ -39,7 +40,14 @@ const dynamicImport = (specifier) => import("/var/task/node_modules/" + specifie
 // its own cold-start init — that is what makes "before the first request" a fact
 // rather than a hope, and it holds for the shells that build handlers lazily.
 // Absent env var ⇒ resolves immediately, having done nothing.
+//
+// The old versions of the plugins' events are loaded here first, for the same reason:
+// every shell awaits this before its first event, and a deployed function never loads
+// the `Plugin.res` that registers them elsewhere (EventVersionsLoader). A versions
+// module the archive holds but does not list rejects this promise, so the function
+// fails at its start.
 export const runtimeExtensionsReady = (async () => {
+  await eventVersionsReady(dynamicImport);
   const config = parseRuntimeExtensionConfig(process.env["RUNTIME_EXTENSIONS"]);
   if (config === undefined) return;
   const hooks = [];

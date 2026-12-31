@@ -175,33 +175,6 @@ module MakeWithConfig = (
 ): (
   ReventlessInfra.Platform.T with type api = Types.AppSync.api and type role = Types.AppSync.role
 ) => {
-  // A deployed function does not read old versions yet: an old event would be read as
-  // current, and a new one written unstamped. A plugin whose events have old versions is
-  // refused at deploy (and at preview: the hook runs outside any `Output.apply`).
-  ReventlessCore.Plugin_BuiltHook.setOnEventShapesHook((~plugin, record) => {
-    let versioned =
-      record.logs
-      ->Dict.valuesToArray
-      ->Array.flatMap(types =>
-        types
-        ->Dict.toArray
-        ->Array.filterMap(((eventType, shape)) => shape.version > 1 ? Some(eventType) : None)
-      )
-    if versioned != [] {
-      let refusal: Reventless.StartRefusal.t = {
-        component: plugin,
-        refusals: [
-          StoredEventsUnreadable({
-            plugin,
-            findings: versioned->Array.map(e => `${e} has old versions`),
-            remedy: "A deployed function does not read old versions yet. Deploy this plugin without its versions files, and pin stored names where you renamed.",
-          }),
-        ],
-      }
-      refusal->Reventless.StartRefusal.throw
-    }
-  })
-
   // The administrator group reads across every owner, unless the deployment says
   // otherwise.
   //

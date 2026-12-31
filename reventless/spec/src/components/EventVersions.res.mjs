@@ -198,8 +198,18 @@ let aggregates = {
   contents: []
 };
 
-function register(slicesLog, namesOpt, lists) {
+let moduleUrls = {
+  contents: []
+};
+
+function register(slicesLog, namesOpt, moduleUrl, lists) {
   let names = namesOpt !== undefined ? namesOpt : [];
+  Stdlib_Option.forEach(moduleUrl, url => {
+    if (!moduleUrls.contents.includes(url)) {
+      moduleUrls.contents = moduleUrls.contents.concat([url]);
+      return;
+    }
+  });
   let scoped = lists.map(l => {
     let match = l.source;
     if (typeof match !== "object" && slicesLog !== undefined) {
@@ -225,6 +235,10 @@ function register(slicesLog, namesOpt, lists) {
 
 function current() {
   return registered.contents;
+}
+
+function modules() {
+  return moduleUrls.contents;
 }
 
 function none() {
@@ -261,6 +275,7 @@ function ofPlugin(table, slicesLog, names) {
 function reset() {
   registered.contents = {};
   aggregates.contents = [];
+  moduleUrls.contents = [];
 }
 
 function stampOf(table, source, eventType) {
@@ -416,8 +431,10 @@ export {
   table,
   registered,
   aggregates,
+  moduleUrls,
   register,
   current,
+  modules,
   none,
   sourceOf,
   ofPlugin,

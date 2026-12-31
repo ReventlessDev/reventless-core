@@ -631,6 +631,26 @@ let buildCodeArchive = (
   )
   // ESM self-containment loader — shipped in every archive (see addEsmLoaderAssets).
   let loaderHash = addEsmLoaderAssets(archiveContents)
+  // The modules that register the old versions of the plugins' events, listed beside the
+  // packages that hold them, for every archive that fires the cold-start seam, which
+  // loads them (EventVersionsLoader). Nothing changes where no plugin has versions.
+  let extraStringAssets = switch (bundleRuntimeExtensions, EventVersionsLoader.content()) {
+  | (true, Some(list)) =>
+    let assets = extraStringAssets->Dict.copy
+    assets->Dict.set(EventVersionsLoader.fileName, list)
+    assets
+  | _ => extraStringAssets
+  }
+  let packageDirs = if bundleRuntimeExtensions && EventVersionsLoader.modules() != [] {
+    let dirs = packageDirs->Dict.copy
+    EventVersionsLoader.modules()->Array.forEach(specifier => {
+      let pkgName = extractPackageName(specifier)
+      dirs->Dict.set(pkgName, resolvePackageRoot(pkgName))
+    })
+    dirs
+  } else {
+    packageDirs
+  }
   extraStringAssets->Dict.forEachWithKey((content, fileName) => {
     archiveContents->Dict.set(
       fileName,

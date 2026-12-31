@@ -122,7 +122,7 @@ let dcbSliceSchemas = [
 
 let eventVersions = [].flat();
 
-EventVersions$Reventless.register("OrderingDcbEventLog", [Customer$OrderingPlugin.name], eventVersions);
+EventVersions$Reventless.register("OrderingDcbEventLog", [Customer$OrderingPlugin.name], undefined, eventVersions);
 
 let aggregateEventSchemas = [[
     Customer$OrderingPlugin.name,

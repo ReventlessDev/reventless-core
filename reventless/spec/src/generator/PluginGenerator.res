@@ -42,6 +42,18 @@ type composed = {
   flowSteps: option<string>,
   boundaryTest: option<string>,
   eventShapesTest: option<string>,
+  versionsModule: option<string>,
+}
+
+/** Where a deployed function imports the plugin's versions module from: its package
+    name and the sources' path inside it. */
+let versionsModuleUrl = (~srcDir: string): string => {
+  let pluginDir = NodePath.dirname(srcDir)
+  let packageName =
+    Config.readJson(NodePath.join([pluginDir, "package.json"]))
+    ->Option.flatMap(Config.getStrField(_, "name"))
+    ->Option.getOr(NodePath.basename(pluginDir))
+  Codegen.versionsModuleUrl(~packageName, ~srcPath=NodePath.basename(srcDir))
 }
 
 let compose = (~srcDir: string, ~variant: Config.variant): composed => {
@@ -120,6 +132,12 @@ let compose = (~srcDir: string, ~variant: Config.variant): composed => {
       ~resolved,
       ~hasVersions=versionsFiles->Array.length > 0,
     ),
+    versionsModule: Codegen.renderVersionsModule(
+      ~config,
+      ~resolved,
+      ~versions=versionsFiles->Array.map(((m, _)) => m),
+      ~moduleUrl=versionsModuleUrl(~srcDir),
+    ),
   }
 }
 
@@ -154,7 +172,10 @@ let main = () =>
   CliArgs.run(cli, async ({variant, srcDir: srcDirArg}) => {
     // Resolve to absolute path (handles relative paths and trailing slashes)
     let srcDir = NodePath.resolve([srcDirArg])
-    let {config, source, flowSteps, boundaryTest, eventShapesTest} = compose(~srcDir, ~variant)
+    let {config, source, flowSteps, boundaryTest, eventShapesTest, versionsModule} = compose(
+      ~srcDir,
+      ~variant,
+    )
 
     let outputDir = switch variant {
     | Config.Composition => srcDir
@@ -178,6 +199,23 @@ let main = () =>
       writeTest(flowSteps, ~file="Flow.res")
       writeTest(boundaryTest, ~file="DcbBoundary_GWT.res")
       writeTest(eventShapesTest, ~file="EventShapes_GWT.res")
+      // Written where there are versions, and taken away where there are none any more.
+      let versionsPath = NodePath.join([srcDir, Codegen.versionsModuleName ++ ".res"])
+      switch versionsModule {
+      | Some(source) =>
+        NodeFs.writeFileSync(versionsPath, source->formatted(~cwd=srcDir))
+        Console.log("Generated: " ++ versionsPath)
+      | None =>
+        [
+          versionsPath,
+          NodePath.join([srcDir, Codegen.versionsModuleName ++ ".res.mjs"]),
+        ]->Array.forEach(path =>
+          if path->NodeFs.existsSync {
+            NodeFs.unlinkSync(path)
+            Console.log("Removed: " ++ path)
+          }
+        )
+      }
     | Config.Aws(_) =>
       let mainSource = Codegen.renderMain(~config)
       let mainPath = NodePath.join([outputDir, "Main.res"])
