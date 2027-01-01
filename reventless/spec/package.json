@@ -11,6 +11,7 @@
     "trait-manifest": "./run-trait-manifest.mjs",
     "check-lifecycle": "./run-check-lifecycle.mjs",
     "check-event-shapes": "./run-check-event-shapes.mjs",
+    "check-dcb-scope": "./run-check-dcb-scope.mjs",
     "prepare-accounts": "./run-prepare-accounts.mjs",
     "reventless-rename-to-decision": "./run-rename-to-decision.mjs"
   },

@@ -552,6 +552,8 @@ To fence per carrier as well, for example "never twice for the same carrier", as
 
 In this repo, `pnpm run check:dcb-scope` guards all of this for the examples: it fails on an unresolvable slice, a redundant `@partitionTag` or a redundant `@noDcbTag` on a command, and goldens each plugin's partition key per event type (`partitionKeyByEventType`) in `examples/<example>/schema/dcb-scope.json`.
 
+In your own app, run the same check with `check-dcb-scope --root .` from the folder that holds your plugins, after a build. `check-dcb-scope --root . --update` writes `schema/dcb-scope.json` there; commit it, and a change to what a plugin resolves to shows as a diff.
+
 ### Composite partition keys (`@compositePartitionTag`)
 
 When the optimal partition key is formed from **multiple fields concatenated together in declaration order** (e.g. `environment/platform/plugin`), use `@compositePartitionTag` instead of `@partitionTag`. A composite key is never inferred: you declare it, and it applies to the whole plugin's event log rather than per slice.

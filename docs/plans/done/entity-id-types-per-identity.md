@@ -235,7 +235,7 @@ helpers. Beyond the plan:
   their key field). Exactly one → emit the reference. Several → no reference, and a report
   asking for `@ref`. None → a report that nothing lists the identity. With `@ref`, check the
   named view is keyed by the field's identity.
-- Beside `check:dcb-scope` ([`scripts/check-dcb-scope.mjs`](../../../scripts/check-dcb-scope.mjs)):
+- Beside `check:dcb-scope` ([`scripts/check-dcb-scope.mjs`](https://github.com/ReventlessDev/reventless-core/blob/9024887ad7bdd1c29a73be2300482fef0142e309/scripts/check-dcb-scope.mjs)):
   a field named after *another* declared identity's key (`orderId: CustomerId.t`); an untyped
   `*Id: string` whose key has a declared identity in scope (analysis open question 3); a slice
   whose partition identity is declared outside its own chapter.

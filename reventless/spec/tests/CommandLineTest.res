@@ -71,6 +71,12 @@ describe("every bin", () => {
     ~mistake=["--reuse-sidecar"],
     ~message=`unknown argument "--reuse-sidecar"`,
   )
+  // Once ignored: a misspelled --update compared instead of writing.
+  answersLikeEveryTool(
+    CheckDcbScope.cli,
+    ~mistake=["--updat"],
+    ~message=`unknown argument "--updat"`,
+  )
 })
 
 describe("a bare invocation", () => {
