@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.467 (2027-01-01)
+
+### Bug Fixes
+
+* **aws:** a deployed event collector finds an extension point delegate its mapping file aliases ([db6d1a0](https://github.com/ReventlessDev/reventless-core/commit/db6d1a0e92db32d45cd5d0617c896da649465ca8))
+* **aws:** a function that reads no app event no longer carries every plugin's versions packages, and the versions loader counts a linked package as one the archive carries ([9905bb2](https://github.com/ReventlessDev/reventless-core/commit/9905bb25d2af741c7f1a1f5be3c1ace91c769f9c))
+* **aws:** an AWS deploy refuses a plugin whose events have old versions until its functions read them, and the shape check refuses a first upcast while production's branch holds no record ([2ba1500](https://github.com/ReventlessDev/reventless-core/commit/2ba1500c04274e720494d5b513858e68118edaa0))
+* **aws:** each deployed function that reads or stores an app's event is tested with one of an old version, and the side effect, the event mapper and the shells' archive root are fixed on the way ([a4ae676](https://github.com/ReventlessDev/reventless-core/commit/a4ae676bf76db3e49ba6338f7f2fc474285076bf))
+* **core:** a plugin's event versions apply to its own slices' log only, an old event without details that gained one is read, and a deployed view throws on an event newer than its code ([8c82e26](https://github.com/ReventlessDev/reventless-core/commit/8c82e26c51eef9e245f63ea891050cc6dc6827b4))
+* **core:** the registry's commands and the plugin extension point's messages heal on read again, a command refused only by a value's rule is not retried, and the shape check accepts changes stored events read through ([bb57061](https://github.com/ReventlessDev/reventless-core/commit/bb57061224b6f6b2d972cfe36531d8857d7e7d9a))
+### Features
+
+* **aws:** an AWS deploy compares each plugin with the event shapes its logs hold and refuses code that cannot read them ([dc609dd](https://github.com/ReventlessDev/reventless-core/commit/dc609dd7e4c033eee8eb6e61502b2369ffa844ba))
+* **aws:** deployed functions read old event versions: the generator writes a plugin's versions module, every code archive lists it, and each function loads it at its start ([5df2c36](https://github.com/ReventlessDev/reventless-core/commit/5df2c36f48662cd4e0e8ef17553bd0db7a7256c6))
+* **local:** a local store keeps the event shapes its logs were last started with, and a start whose code cannot read them is refused and names the reset ([6229a0b](https://github.com/ReventlessDev/reventless-core/commit/6229a0b4ecd679ce6e9b4f990b15ea5cb93e6830))
+
+
 # 3.0.0-alpha.466 (2026-12-26)
 
 ### Bug Fixes

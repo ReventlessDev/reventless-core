@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.366 (2027-01-01)
+
+### Features
+
+* **examples:** two online-shop examples change a stored event through a versions file, and a documentation page tells an app developer how to change an event that is already stored ([a58d40a](https://github.com/ReventlessDev/reventless-core/commit/a58d40ae46b87458efcc1b02ab9bcbe85408f722))
+
+
 # 1.0.0-alpha.365 (2026-12-26)
 
 **Note:** Version bump only for package @reventlessdev/online-shop-dcb-platform-local

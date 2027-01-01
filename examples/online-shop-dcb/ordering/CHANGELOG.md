@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.364 (2027-01-01)
+
+### Bug Fixes
+
+* **aws:** a deployed event collector finds an extension point delegate its mapping file aliases ([db6d1a0](https://github.com/ReventlessDev/reventless-core/commit/db6d1a0e92db32d45cd5d0617c896da649465ca8))
+### Features
+
+* **aws:** deployed functions read old event versions: the generator writes a plugin's versions module, every code archive lists it, and each function loads it at its start ([5df2c36](https://github.com/ReventlessDev/reventless-core/commit/5df2c36f48662cd4e0e8ef17553bd0db7a7256c6))
+* **examples:** two online-shop examples change a stored event through a versions file, and a documentation page tells an app developer how to change an event that is already stored ([a58d40a](https://github.com/ReventlessDev/reventless-core/commit/a58d40ae46b87458efcc1b02ab9bcbe85408f722))
+
+
 # 1.0.0-alpha.363 (2026-12-26)
 
 ### Features

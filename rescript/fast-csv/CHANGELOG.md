@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 2.0.0-alpha.28 (2027-01-01)
+
+**Note:** Version bump only for package @reventlessdev/rescript-fast-csv
+
+
+
+
+
 # 2.0.0-alpha.27 (2026-12-02)
 
 ### Bug Fixes

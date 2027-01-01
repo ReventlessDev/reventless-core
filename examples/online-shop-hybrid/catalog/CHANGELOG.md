@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.362 (2027-01-01)
+
+### Bug Fixes
+
+* **aws:** a deployed event collector finds an extension point delegate its mapping file aliases ([db6d1a0](https://github.com/ReventlessDev/reventless-core/commit/db6d1a0e92db32d45cd5d0617c896da649465ca8))
+
+
 # 1.0.0-alpha.361 (2026-12-26)
 
 ### Features

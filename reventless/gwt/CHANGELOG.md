@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.325 (2027-01-01)
+
+### Bug Fixes
+
+* **core:** a plugin's event versions apply to its own slices' log only, an old event without details that gained one is read, and a deployed view throws on an event newer than its code ([8c82e26](https://github.com/ReventlessDev/reventless-core/commit/8c82e26c51eef9e245f63ea891050cc6dc6827b4))
+### Features
+
+* **examples:** two online-shop examples change a stored event through a versions file, and a documentation page tells an app developer how to change an event that is already stored ([a58d40a](https://github.com/ReventlessDev/reventless-core/commit/a58d40ae46b87458efcc1b02ab9bcbe85408f722))
+* **gwt:** a scenario gives a stored event of an old version as raw JSON, read through the plugin's versions as the runtime reads it ([662aedb](https://github.com/ReventlessDev/reventless-core/commit/662aedb27c0a84218c736ac88c560f3260bbb459))
+* **local:** a local store keeps the event shapes its logs were last started with, and a start whose code cannot read them is refused and names the reset ([6229a0b](https://github.com/ReventlessDev/reventless-core/commit/6229a0b4ecd679ce6e9b4f990b15ea5cb93e6830))
+* **ppx:** a <Spec>_Versions.res file holds an event's old versions, and the generated Plugin.res lists and registers every one of them ([908f2bd](https://github.com/ReventlessDev/reventless-core/commit/908f2bdfd1eaf46b28ff8a2bf4a424d5cf164278))
+
+
 # 1.0.0-alpha.324 (2026-12-26)
 
 ### Features

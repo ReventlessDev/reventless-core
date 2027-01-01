@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.363 (2027-01-01)
+
+### Bug Fixes
+
+* **aws:** a deployed event collector finds an extension point delegate its mapping file aliases ([db6d1a0](https://github.com/ReventlessDev/reventless-core/commit/db6d1a0e92db32d45cd5d0617c896da649465ca8))
+* **core:** a plugin's event versions apply to its own slices' log only, an old event without details that gained one is read, and a deployed view throws on an event newer than its code ([8c82e26](https://github.com/ReventlessDev/reventless-core/commit/8c82e26c51eef9e245f63ea891050cc6dc6827b4))
+* **core:** the registry's commands and the plugin extension point's messages heal on read again, a command refused only by a value's rule is not retried, and the shape check accepts changes stored events read through ([bb57061](https://github.com/ReventlessDev/reventless-core/commit/bb57061224b6f6b2d972cfe36531d8857d7e7d9a))
+### Features
+
+* **aws:** deployed functions read old event versions: the generator writes a plugin's versions module, every code archive lists it, and each function loads it at its start ([5df2c36](https://github.com/ReventlessDev/reventless-core/commit/5df2c36f48662cd4e0e8ef17553bd0db7a7256c6))
+
+
 # 1.0.0-alpha.362 (2026-12-26)
 
 ### Features

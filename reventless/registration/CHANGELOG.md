@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.0.0-alpha.68 (2027-01-01)
+
+### Bug Fixes
+
+* **core:** a plugin's event versions apply to its own slices' log only, an old event without details that gained one is read, and a deployed view throws on an event newer than its code ([8c82e26](https://github.com/ReventlessDev/reventless-core/commit/8c82e26c51eef9e245f63ea891050cc6dc6827b4))
+
+
 # 1.0.0-alpha.67 (2026-12-26)
 
 **Note:** Version bump only for package @reventlessdev/reventless-registration

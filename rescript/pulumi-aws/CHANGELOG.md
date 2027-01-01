@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.48 (2027-01-01)
+
+### Features
+
+* **aws:** an AWS deploy compares each plugin with the event shapes its logs hold and refuses code that cannot read them ([dc609dd](https://github.com/ReventlessDev/reventless-core/commit/dc609dd7e4c033eee8eb6e61502b2369ffa844ba))
+
+
 # 3.0.0-alpha.47 (2026-12-02)
 
 ### Features

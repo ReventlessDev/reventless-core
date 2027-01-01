@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.373 (2027-01-01)
+
+### Bug Fixes
+
+* **aws:** an AWS deploy refuses a plugin whose events have old versions until its functions read them, and the shape check refuses a first upcast while production's branch holds no record ([2ba1500](https://github.com/ReventlessDev/reventless-core/commit/2ba1500c04274e720494d5b513858e68118edaa0))
+* **aws:** each deployed function that reads or stores an app's event is tested with one of an old version, and the side effect, the event mapper and the shells' archive root are fixed on the way ([a4ae676](https://github.com/ReventlessDev/reventless-core/commit/a4ae676bf76db3e49ba6338f7f2fc474285076bf))
+* **core:** a plugin's event versions apply to its own slices' log only, an old event without details that gained one is read, and a deployed view throws on an event newer than its code ([8c82e26](https://github.com/ReventlessDev/reventless-core/commit/8c82e26c51eef9e245f63ea891050cc6dc6827b4))
+* **core:** the first command a process takes is logged without its personal values: the formatters learn which fields are personal before the command is printed, where they learned it only as it was decoded ([569aa9a](https://github.com/ReventlessDev/reventless-core/commit/569aa9a94411da4443ae644b1e322b49f63b48d3))
+* **core:** the registry's commands and the plugin extension point's messages heal on read again, a command refused only by a value's rule is not retried, and the shape check accepts changes stored events read through ([bb57061](https://github.com/ReventlessDev/reventless-core/commit/bb57061224b6f6b2d972cfe36531d8857d7e7d9a))
+### Features
+
+* **core:** a corrected upcast sets aside the snapshots built through the wrong one, and the shape check names the events whose views are to be rebuilt ([c327c30](https://github.com/ReventlessDev/reventless-core/commit/c327c30da1f3d4625cfb7793116e80ba13e4dc1a))
+* **core:** an event whose type has old versions is stamped with its current version as it reaches its log ([65adfd5](https://github.com/ReventlessDev/reventless-core/commit/65adfd5eea1536f227b717cc13953a01e9bb1a09))
+* **gwt:** a scenario gives a stored event of an old version as raw JSON, read through the plugin's versions as the runtime reads it ([662aedb](https://github.com/ReventlessDev/reventless-core/commit/662aedb27c0a84218c736ac88c560f3260bbb459))
+* **local:** a local store keeps the event shapes its logs were last started with, and a start whose code cannot read them is refused and names the reset ([6229a0b](https://github.com/ReventlessDev/reventless-core/commit/6229a0b4ecd679ce6e9b4f990b15ea5cb93e6830))
+* **ppx:** a <Spec>_Versions.res file holds an event's old versions, and the generated Plugin.res lists and registers every one of them ([908f2bd](https://github.com/ReventlessDev/reventless-core/commit/908f2bdfd1eaf46b28ff8a2bf4a424d5cf164278))
+* **ppx:** a pinned stored name ([@as](https://github.com/as)) is the name the PPX's passes judge a field by: a field pinned to an id name is tagged, a pinned list takes its key and a [@pii](https://github.com/pii) subject its name from the stored name ([12c04b8](https://github.com/ReventlessDev/reventless-core/commit/12c04b8ef213e7abaf65796686505ca70e9e1ad3))
+
+
 # 3.0.0-alpha.372 (2026-12-26)
 
 ### Bug Fixes
