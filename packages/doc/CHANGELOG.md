@@ -718,6 +718,8 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2027-01-01
+- fix(spec): a shape record with a case that has fields matches itself, so a second deploy is not refused, and a first upcast passes where production's branch does not have the plugin ([26647e4](https://github.com/ReventlessDev/reventless-core/commit/26647e469169c693eedfc056633e71a115d7b89c))
 ### 2026-12-31
 - fix(aws): a function that reads no app event no longer carries every plugin's versions packages, and the versions loader counts a linked package as one the archive carries ([9905bb2](https://github.com/ReventlessDev/reventless-core/commit/9905bb25d2af741c7f1a1f5be3c1ace91c769f9c))
 - docs: the stored-event versioning page says what an app on AWS does, the aggregates example names its one deployment, and a function's start is measured with a versions module ([103a917](https://github.com/ReventlessDev/reventless-core/commit/103a9178e33288c98b6078e4efeda549f811db0e))
