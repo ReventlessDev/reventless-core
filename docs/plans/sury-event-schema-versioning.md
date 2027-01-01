@@ -1372,6 +1372,23 @@ Follow-ups, dated 2026-12-31:
   the events before it again. A partial batch response would keep them done.
 - **The Postgres logs are not tested** in `DeployedHandlersTest`, which delivers through DynamoDB
   streams and the API only.
+- **The first record is not checked against the stored events** (added 2027-01-01,
+  [EH16](#eh16-an-aws-deploy-compares-what-its-logs-hold)). Where a deployment has no record yet,
+  `Platform_EventShapes.compare` records what the code stores today, and the local store's first
+  start does the same. Events stored earlier in another shape go unnoticed, and later deploys
+  compare with a record that is wrong about them. Seen on the hybrid example's alpha stack: 264
+  `NotificationRequested` and 263 `NotificationDelivered` events were stored before `deliveryRef`
+  became required, the first deploy recorded version 1 with the field, and the
+  `NotificationDeliveries` view cannot read them. Every decision there still reads its events. Only
+  an app that had events before this release can meet it, and at runtime it is named: a decision
+  refuses, a view warns. To build when an app whose events cannot be reset moves to this release:
+  - the first deploy warns when it finds no record but a log that is not empty (one item read), and
+    names the command below; it blocks nothing;
+  - a read-only command decodes a stack's stored events once with the current code, and lists the
+    event types that do not fit, the field and the dates, without values;
+  - the way out is an optional field, or an upcast whose old version has the field as optional, so
+    that it reads events with and without it. To settle then: how that upcast passes the comparison
+    with the wrong record.
 - Kept as it is: `PluginEventVersions` imports the aggregates' spec modules for their names. A name
   written as text by the generator could differ from the one the spec computes and register the
   versions under a name nothing reads. `EventVersionsLoader.conventionPath` assumes a plugin's
