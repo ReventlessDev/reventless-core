@@ -164,6 +164,7 @@ describe("the generated adapter sends what DemoCommands sends:", () => {
     let id = "cust-01"
     let customer: array<OrderingPlugin.Customer.command> = [
       Register({email: "a@example.com", address: "1 Road"}),
+      Register({email: "c@example.com", address: "3 Road", customerType: Business}),
       UpdateEmail({email: "b@example.com"}),
       UpdateAddress({address: "2 Road"}),
       SetAddressLocation({address: "2 Road", location: {lat: 52.5, lng: 13.4}}),

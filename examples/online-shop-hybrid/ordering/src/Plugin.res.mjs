@@ -8,7 +8,6 @@ import * as Notices$OrderingPlugin from "./Notification/StateViewStream/Notices.
 import * as OrderId$OrderingPlugin from "./Order/OrderId.res.mjs";
 import * as Customer$OrderingPlugin from "./Customer/Aggregate/Customer.res.mjs";
 import * as Customers$OrderingPlugin from "./Customer/ReadModelStream/Customers.res.mjs";
-import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as ShipOrder$OrderingPlugin from "./Order/StateChange/ShipOrder.res.mjs";
 import * as CustomerId$OrderingPlugin from "./Customer/CustomerId.res.mjs";
 import * as PlaceOrder$OrderingPlugin from "./Order/StateChange/PlaceOrder.res.mjs";
@@ -29,6 +28,7 @@ import * as ShipOrder_Decision$OrderingPlugin from "./Order/StateChange/ShipOrde
 import * as SyncCatalogProduct$OrderingPlugin from "./CatalogProduct/StateChange/SyncCatalogProduct.res.mjs";
 import * as Orders_ExtensionPoint$OrderingSpec from "@reventlessdev/online-shop-hybrid-ordering-spec/src/Orders_ExtensionPoint.res.mjs";
 import * as PlaceOrder_Decision$OrderingPlugin from "./Order/StateChange/PlaceOrder_Decision.res.mjs";
+import * as PluginEventVersions$OrderingPlugin from "./PluginEventVersions.res.mjs";
 import * as VerifyCustomerEmail$OrderingPlugin from "./Customer/OutboundTranslation/VerifyCustomerEmail.res.mjs";
 import * as CancelOrder_Decision$OrderingPlugin from "./Order/StateChange/CancelOrder_Decision.res.mjs";
 import * as CancelUnshippedOrder$OrderingPlugin from "./Order/Automation/CancelUnshippedOrder.res.mjs";
@@ -119,10 +119,6 @@ let dcbSliceSchemas = [
     moduleUrl: SyncCatalogProduct$OrderingPlugin.moduleUrl
   }
 ];
-
-let eventVersions = [].flat();
-
-EventVersions$Reventless.register("OrderingDcbEventLog", [Customer$OrderingPlugin.name], undefined, eventVersions);
 
 let aggregateEventSchemas = [[
     Customer$OrderingPlugin.name,
@@ -827,10 +823,12 @@ function Make(Platform) {
   };
 }
 
+let eventVersions = PluginEventVersions$OrderingPlugin.eventVersions;
+
 export {
   dcbSliceSchemas,
   eventVersions,
   aggregateEventSchemas,
   Make,
 }
-/* eventVersions Not a pure module */
+/* Id-Reventless Not a pure module */

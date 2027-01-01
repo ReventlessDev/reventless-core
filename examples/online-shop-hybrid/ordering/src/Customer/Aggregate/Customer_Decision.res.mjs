@@ -206,7 +206,8 @@ function decide(state, command) {
             address: {
               TAG: "Value",
               _0: command.address
-            }
+            },
+            customerType: Stdlib_Option.getOr(command.customerType, "Private")
           }]
       };
     }

@@ -141,8 +141,14 @@ let verified = (verdict, event) =>
 
 let decide = (state, command) =>
   switch (state, command) {
-  | (NotCreated, Register({email, address})) =>
-    Ok([Registered({email: Value(email), address: Value(address)})])
+  | (NotCreated, Register({email, address, ?customerType})) =>
+    Ok([
+      Registered({
+        email: Value(email),
+        address: Value(address),
+        customerType: customerType->Option.getOr(Private),
+      }),
+    ])
   | (NotCreated, UpdateEmail(_)) => Error(CustomerNotFound)
   | (NotCreated, UpdateAddress(_)) => Error(CustomerNotFound)
   | (NotCreated, SetAddressLocation(_)) => Error(CustomerNotFound)

@@ -29,7 +29,8 @@ module Id = Reventless.Id.Owned(CustomerId)
 // wins. That is the whole reason `resolvedFrom` exists.
 @schema
 type command =
-  | Register({@pii email: string, @pii address: string})
+  // Without a `customerType` the customer is `Private`.
+  | Register({@pii email: string, @pii address: string, customerType?: Customers.customerType})
   | UpdateEmail({@pii email: string})
   // The two public address commands, spliced from the trait: `UpdateAddress` and
   // `SetAddressLocation`. They stayed hand-written here for as long as their
@@ -66,7 +67,7 @@ type command =
 
 @schema
 type event =
-  | Registered({@pii email: string, @pii address: string})
+  | Registered({@pii email: string, @pii address: string, customerType: Customers.customerType})
   | EmailUpdated({@pii email: string})
   // The geocoding graft's four facts, spliced from the trait rather than copied:
   // `AddressUpdated`, `LocationSet`, `AddressLocated`, `AddressUnresolvable`.

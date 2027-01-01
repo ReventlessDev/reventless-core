@@ -17,6 +17,11 @@ type accountStatus =
   | Active
   | @retired Deactivated
 
+@schema
+type customerType =
+  | Private
+  | Business
+
 // `customerId` is declared so the row is filterable and joinable against
 // `Orders.customerId`; the Relay global `id` alone is not comparable. No `@id`
 // needed — the name matches the component.
@@ -25,6 +30,9 @@ type state = {
   customerId: CustomerId.t,
   @displayName email: string,
   address: string,
+  // Absent on a row written before customers had a type, until it is rebuilt, and on one
+  // whose order arrived before its registration.
+  customerType?: customerType,
   // The map pin is drawn from the `Located` arm's declared point. Not the
   // record's `@lifecycle` — no command branches on it; `accountStatus` is that.
   geolocation: Reventless.Geolocation.t,

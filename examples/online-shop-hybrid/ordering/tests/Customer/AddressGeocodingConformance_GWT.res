@@ -13,7 +13,11 @@ module Binding = {
   module Decision = Customer_Decision
 
   let created = address => [
-    Customer.Registered({email: Value("alice@x.y"), address: Value(address)}),
+    Customer.Registered({
+      email: Value("alice@x.y"),
+      address: Value(address),
+      customerType: Private,
+    }),
   ]
   let subjectChanged = address => Customer.AddressUpdated({address: Value(address)})
   let located = (~point, ~resolvedFrom) => Customer.LocationSet({

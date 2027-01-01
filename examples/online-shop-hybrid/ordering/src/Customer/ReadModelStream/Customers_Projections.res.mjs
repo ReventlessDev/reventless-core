@@ -59,6 +59,7 @@ function project(param) {
   }
   switch (event.TAG) {
     case "Registered" :
+      let customerType = event.customerType;
       let email = Pii$Reventless.getOr(event.email, "");
       let address = Pii$Reventless.getOr(event.address, "");
       return {
@@ -68,6 +69,7 @@ function project(param) {
           customerId: id,
           email: email,
           address: address,
+          customerType: customerType,
           geolocation: {
             TAG: "Pending",
             requestedFor: address
@@ -79,6 +81,7 @@ function project(param) {
         _2: state => {
           let newrecord = {...state};
           newrecord.accountStatus = "Active";
+          newrecord.customerType = customerType;
           newrecord.address = address;
           newrecord.email = email;
           return newrecord;

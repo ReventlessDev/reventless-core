@@ -4,6 +4,7 @@ import * as Sury from "sury";
 import * as Id$Reventless from "@reventlessdev/reventless-spec/src/types/Id.res.mjs";
 import * as Pii$Reventless from "@reventlessdev/reventless-spec/src/components/Pii.res.mjs";
 import * as Api$ReventlessInfra from "@reventlessdev/reventless-infra/src/components/Api.res.mjs";
+import * as Customers$OrderingPlugin from "../ReadModelStream/Customers.res.mjs";
 import * as CustomerId$OrderingPlugin from "../CustomerId.res.mjs";
 import * as AddressGeocoding$TraitAddressGeocoding from "@reventlessdev/trait-address-geocoding/src/AddressGeocoding.res.mjs";
 
@@ -13,7 +14,8 @@ let commandSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "Register",
     email: s.m(Pii$Reventless.mark("$stream", undefined, Sury.string)),
-    address: s.m(Pii$Reventless.mark("$stream", undefined, Sury.string))
+    address: s.m(Pii$Reventless.mark("$stream", undefined, Sury.string)),
+    customerType: s.m(Sury.$option(Customers$OrderingPlugin.customerTypeSchema))
   })),
   Sury.$schema(s => ({
     TAG: "UpdateEmail",
@@ -31,7 +33,8 @@ let eventSchema = Sury.union([
   Sury.$schema(s => ({
     TAG: "Registered",
     email: s.m(Pii$Reventless.marked("$stream", undefined, Sury.string)),
-    address: s.m(Pii$Reventless.marked("$stream", undefined, Sury.string))
+    address: s.m(Pii$Reventless.marked("$stream", undefined, Sury.string)),
+    customerType: s.m(Customers$OrderingPlugin.customerTypeSchema)
   })),
   Sury.$schema(s => ({
     TAG: "EmailUpdated",

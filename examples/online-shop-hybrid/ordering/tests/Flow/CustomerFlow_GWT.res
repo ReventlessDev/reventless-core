@@ -20,7 +20,11 @@ describe("Customer flow — register → geocode → located", () => {
         Customer.Register({email: aliceEmail, address: viennaAddress}),
       )
       ->Flow.Customer.thenEvent(
-        Customer.Registered({email: Value(aliceEmail), address: Value(viennaAddress)}),
+        Customer.Registered({
+          email: Value(aliceEmail),
+          address: Value(viennaAddress),
+          customerType: Private,
+        }),
       )
       // Queued under the customer's id, which the event does not name.
       ->Flow.GeocodeCustomerAddress.thenOutbound([

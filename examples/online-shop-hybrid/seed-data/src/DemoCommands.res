@@ -257,10 +257,18 @@ let cancelOrder = (command: OrderingPlugin.CancelOrder.command): Seed.mutation =
     the aggregate id alongside the payload. */
 let customer = (~id: string, command: OrderingPlugin.Customer.command): Seed.mutation =>
   switch command {
-  | Register({email, address}) =>
+  | Register({email, address, ?customerType}) =>
     Seed.mutation(
       ordering("Customer_Register"),
-      [("id", Id(id)), ("email", String(email)), ("address", String(address))],
+      [
+        ("id", Seed.Id(id)),
+        ("email", String(email)),
+        ("address", String(address)),
+        ...switch customerType {
+        | Some(t) => [("customerType", Seed.Enum((t :> string)))]
+        | None => []
+        },
+      ],
     )
   | UpdateEmail({email}) =>
     Seed.mutation(ordering("Customer_UpdateEmail"), [("id", Id(id)), ("email", String(email))])

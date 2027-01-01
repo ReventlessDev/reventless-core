@@ -200,7 +200,7 @@
         "tagKeys": []
       },
       "Registered": {
-        "version": 1,
+        "version": 2,
         "shape": {
           "object": {
             "address": {
@@ -223,6 +223,16 @@
                   "string"
                 ]
               }
+            },
+            "customerType": {
+              "anyOf": [
+                {
+                  "const": "Private"
+                },
+                {
+                  "const": "Business"
+                }
+              ]
             },
             "email": {
               "pii": {
@@ -247,7 +257,55 @@
             }
           }
         },
-        "tagKeys": []
+        "tagKeys": [],
+        "old": {
+          "1": {
+            "object": {
+              "address": {
+                "pii": {
+                  "anyOf": [
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "erased:v1"
+                        }
+                      }
+                    },
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "forgotten:v1"
+                        }
+                      }
+                    },
+                    "string"
+                  ]
+                }
+              },
+              "email": {
+                "pii": {
+                  "anyOf": [
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "erased:v1"
+                        }
+                      }
+                    },
+                    {
+                      "object": {
+                        "$pii": {
+                          "const": "forgotten:v1"
+                        }
+                      }
+                    },
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "slices": {

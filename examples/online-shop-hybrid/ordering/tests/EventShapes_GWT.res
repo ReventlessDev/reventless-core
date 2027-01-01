@@ -6,4 +6,5 @@ ReventlessGwt.EventShapes_GWT.test(
   ~testUrl=ReventlessGwt.EventShapes_GWT.here,
   ~slices=Plugin.dcbSliceSchemas,
   ~aggregates=Plugin.aggregateEventSchemas,
+  ~versions=Plugin.eventVersions,
 )

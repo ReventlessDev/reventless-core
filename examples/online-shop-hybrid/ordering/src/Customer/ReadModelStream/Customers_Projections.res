@@ -29,7 +29,7 @@ module CustomerMapping = Mapping.Make(
       switch event {
       // The read model holds plaintext; an erased customer's row is cleared by
       // the app's erasure, and a rebuild after it writes nothing in its place.
-      | Registered({email, address}) =>
+      | Registered({email, address, customerType}) =>
         let email = email->Reventless.Pii.getOr("")
         let address = address->Reventless.Pii.getOr("")
         UpdateWithDefault(
@@ -38,12 +38,13 @@ module CustomerMapping = Mapping.Make(
             Customers.customerId: id,
             email,
             address,
+            customerType,
             geolocation: Pending({requestedFor: address}),
             accountStatus: Active,
             emailVerified: false,
             orderCount: 0,
           },
-          state => {...state, email, address, accountStatus: Active},
+          state => {...state, email, address, customerType, accountStatus: Active},
         )
       // The new address is unproven whatever the old one was, mirroring the drop
       // the aggregate makes — a row that kept the badge across a change would

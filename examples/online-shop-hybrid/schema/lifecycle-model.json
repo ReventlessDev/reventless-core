@@ -188,7 +188,7 @@
     "targets": [
       "Active"
     ],
-    "scenarios": 3
+    "scenarios": 4
   },
   {
     "component": "Customer",

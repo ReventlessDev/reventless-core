@@ -12,10 +12,16 @@ let accountStatusSchema = Sury.union([
   Sury.literal("Deactivated")
 ]);
 
+let customerTypeSchema = Sury.union([
+  Sury.literal("Private"),
+  Sury.literal("Business")
+]);
+
 let stateSchema = Sury.$schema(s => ({
   customerId: s.m(CustomerId$OrderingPlugin.schema),
   email: s.m(Sury.string),
   address: s.m(Sury.string),
+  customerType: s.m(Sury.$option(customerTypeSchema)),
   geolocation: s.m(Geolocation$Reventless.schema),
   accountStatus: s.m(accountStatusSchema),
   emailVerified: s.m(Sury.boolean),
@@ -81,6 +87,7 @@ export {
   name,
   Id,
   accountStatusSchema,
+  customerTypeSchema,
   config,
   subIdConfig,
   stateSchema$2 as stateSchema,

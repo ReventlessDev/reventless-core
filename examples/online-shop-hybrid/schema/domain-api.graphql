@@ -642,7 +642,7 @@ type Mutation {
   Ordering_ChooseDigestTime(hour: Int!, minute: Int!, recipientId: ID!, zone: String!): CommandResult!
   Ordering_Customer_Deactivate(id: ID!): CommandResult!
   Ordering_Customer_Reactivate(id: ID!): CommandResult!
-  Ordering_Customer_Register(address: String!, email: String!, id: ID!): CommandResult!
+  Ordering_Customer_Register(address: String!, customerType: Ordering_Customer_RegisterCustomerType, email: String!, id: ID!): CommandResult!
   Ordering_Customer_SetAddressLocation(address: String!, id: ID!, location: GeoPointInput!): CommandResult!
   Ordering_Customer_UpdateAddress(address: String!, id: ID!): CommandResult!
   Ordering_Customer_UpdateEmail(email: String!, id: ID!): CommandResult!
@@ -975,6 +975,7 @@ type Ordering_Customer implements Node {
   accountStatus: Ordering_CustomerAccountStatus!
   address: String!
   customerId: ID!
+  customerType: Ordering_CustomerCustomerType
   displayName: String
   email: String!
   emailVerified: Boolean!
@@ -991,6 +992,11 @@ enum Ordering_CustomerAccountStatus {
 type Ordering_CustomerConnection {
   edges: [Ordering_CustomerEdge!]!
   pageInfo: PageInfo!
+}
+
+enum Ordering_CustomerCustomerType {
+  Business
+  Private
 }
 
 type Ordering_CustomerEdge {
@@ -1043,6 +1049,7 @@ enum Ordering_CustomerOrderField {
   accountStatus
   address
   customerId
+  customerType
   displayName
   email
   emailVerified
@@ -1055,6 +1062,11 @@ type Ordering_CustomerRef {
   label: String!
   retired: Boolean!
   retiredState: String
+}
+
+enum Ordering_Customer_RegisterCustomerType {
+  Business
+  Private
 }
 
 type Ordering_GeocodeCustomerAddressTodo implements Node {
