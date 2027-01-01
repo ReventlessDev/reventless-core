@@ -10,8 +10,8 @@ version, tag keys and partition of each event type (`EventShapes`). The check
   `environments.yaml` beside the plugins says (without it, the `main` or `prod`
   branch is production). An app whose production branch holds no file is not in
   production, and nothing is kept;
-- refuses a first upcast while production's branch holds no record of a framework that
-  reads versions: the framework is deployed first, the upcast later.
+- refuses a first upcast while production's branch has the plugin but no record of a
+  framework that reads versions: the framework is deployed first, the upcast later.
 
 Usage, in this repository:
 
@@ -226,6 +226,14 @@ let recordAt = (~pluginDir: string, ref: string): result<option<EventShapes.file
   }
 }
 
+/** Whether a ref has the plugin at all. */
+let hasPlugin = (~pluginDir: string, ref: string): bool =>
+  git(~cwd=pluginDir, ["rev-parse", "--show-prefix"])
+  ->Option.flatMap(prefix =>
+    git(~cwd=pluginDir, ["rev-parse", "--verify", "--quiet", `${ref}:${prefix}package.json`])
+  )
+  ->Option.isSome
+
 /** Why the kept deployments' events cannot be read by code recorded as `current`. */
 let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file): result<
   array<string>,
@@ -248,13 +256,14 @@ let keptFindings = (~pluginDir, ~refs: array<keptRef>, current: EventShapes.file
       ->Array.some(types => types->Dict.valuesToArray->Array.some(s => s.version > 1))
     // The first upcast comes in a later deploy than the framework that reads versions: not
     // while production's branch holds no record yet (this change brings the framework) or a
-    // record of a framework that reads none.
+    // record of a framework that reads none. Where the branch does not have the plugin,
+    // production runs none of its functions.
     let unreading =
       refs
       ->Array.filter(r => r.production)
       ->Array.find(r =>
         switch records->Array.find(((held, _)) => held.ref == r.ref) {
-        | None => true
+        | None => hasPlugin(~pluginDir, r.ref)
         | Some((_, kept)) => !kept.readsVersions
         }
       )

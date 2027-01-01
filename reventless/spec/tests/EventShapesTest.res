@@ -254,21 +254,30 @@ describe("check-event-shapes against a repository", () => {
     expect(found->Result.map(fs => fs->mentions("first upcast")))->toEqual(Ok(true))
   })
 
+  let firstUpcast = () =>
+    recordOf(NewRequired.eventSchema, ~versionsOf=(~log as _, ~eventType as _) => Some({
+      current: 2,
+      old: dict{},
+    }))
+
   testSync("refuses a first upcast in the change that brings the first record", () => {
+    let dir = app()
+    NodeFs.writeFileSync(NodePath.join([dir, "catalog", "package.json"]), "{}")
+    gitIn(dir, ["add", "-A"])
+    gitIn(dir, ["commit", "-q", "-m", "start"])
+    let found = findingsIn(dir, firstUpcast())
+    NodeFs.rmSync(dir, {recursive: true, force: true})
+    expect(found->Result.map(fs => fs->mentions("first upcast")))->toEqual(Ok(true))
+  })
+
+  testSync("accepts a first upcast while production's branch does not have the plugin", () => {
     let dir = app()
     NodeFs.writeFileSync(NodePath.join([dir, "README"]), "app")
     gitIn(dir, ["add", "-A"])
     gitIn(dir, ["commit", "-q", "-m", "start"])
-    let upcast = recordOf(
-      NewRequired.eventSchema,
-      ~versionsOf=(~log as _, ~eventType as _) => Some({
-        current: 2,
-        old: dict{},
-      }),
-    )
-    let found = findingsIn(dir, upcast)
+    let found = findingsIn(dir, firstUpcast())
     NodeFs.rmSync(dir, {recursive: true, force: true})
-    expect(found->Result.map(fs => fs->mentions("first upcast")))->toEqual(Ok(true))
+    expect(found)->toEqual(Ok([]))
   })
 
   testSync("refuses to guess about a branch it cannot read", () => {
@@ -354,6 +363,36 @@ module FewerColors = {
         lines: array<line>,
       })
 }
+
+// A field that is one of several cases, some with fields of their own.
+module WithOrigin = {
+  @schema
+  type origin = Default | Configured({ruleId: string})
+  @schema
+  type event = ProductAdded({productId: @s.matches(DcbTag.partition) string, origin: origin})
+}
+
+module WithOriginRenamed = {
+  @schema
+  type origin = Default | Configured({rule: string})
+  @schema
+  type event = ProductAdded({productId: @s.matches(DcbTag.partition) string, origin: origin})
+}
+
+describe("a field whose cases have fields", () => {
+  let start = (kept, current) =>
+    EventShapes.start(~logged=recordOf(kept), ~current=recordOf(current), ~where="the logs hold")
+
+  testSync("starts again on the record it wrote", () =>
+    expect(
+      start(WithOrigin.eventSchema, WithOrigin.eventSchema)->Result.map(EventShapes.print),
+    )->toEqual(Ok(recordOf(WithOrigin.eventSchema)->EventShapes.print))
+  )
+
+  testSync("is refused when a field of a case changed", () =>
+    expect(start(WithOrigin.eventSchema, WithOriginRenamed.eventSchema)->Result.isError)->toBe(true)
+  )
+})
 
 describe("a change inside a field", () => {
   testSync(

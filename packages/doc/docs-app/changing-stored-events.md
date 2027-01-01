@@ -102,8 +102,9 @@ required field, beside Product's unchanged `Added`).
 ## The build check
 
 The first upcast comes in a later deploy than the framework release that reads versions: until the
-branch that feeds production holds an `event-shapes.json`, the check refuses an upcast. An app that
-deploys nowhere says so with an `environments.yaml` that lists no environment.
+branch that feeds production holds an `event-shapes.json`, the check refuses an upcast. A plugin that
+branch does not have yet is not in production, and its first upcast passes. An app that deploys
+nowhere says so with an `environments.yaml` that lists no environment.
 
 Each plugin keeps `event-shapes.json` beside its `package.json`: every event type's stored shape,
 version, tag keys and partition. `check-event-shapes` (in this repository `pnpm run

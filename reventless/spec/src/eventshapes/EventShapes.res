@@ -269,6 +269,21 @@ let parse = (text: string): result<file, string> =>
 let field = (json: JSON.t, key: string): option<JSON.t> =>
   json->JSON.Decode.object->Option.flatMap(d => d->Dict.get(key))
 
+/** Whether two shapes are the same. Not `==`, which takes an object's `TAG` for a
+    variant's tag and finds two equal shapes of a case with fields different. */
+let rec sameShape = (a: JSON.t, b: JSON.t): bool =>
+  switch (a, b) {
+  | (Object(a), Object(b)) =>
+    a->Dict.keysToArray->Array.length == b->Dict.keysToArray->Array.length &&
+      a
+      ->Dict.toArray
+      ->Array.every(((key, x)) => b->Dict.get(key)->Option.mapOr(false, y => sameShape(x, y)))
+  | (Array(a), Array(b)) =>
+    a->Array.length == b->Array.length &&
+      a->Array.everyWithIndex((x, i) => b->Array.get(i)->Option.mapOr(false, y => sameShape(x, y)))
+  | _ => a == b
+  }
+
 /** How a stored shape fits a newer one, as the reasons it does not: a field removed,
     retyped, newly required or newly personal. A field may be added if it is optional,
     a required one may become optional, and a union may gain members: events stored
@@ -276,7 +291,7 @@ let field = (json: JSON.t, key: string): option<JSON.t> =>
 let rec misfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> => {
   let at = name => path == "" ? name : `${path}.${name}`
   let here = path == "" ? "the details" : path
-  if kept == current {
+  if sameShape(kept, current) {
     []
   } else {
     switch (kept->field("pii"), current->field("pii")) {
@@ -317,9 +332,9 @@ let rec misfits = (~path: string, kept: JSON.t, current: JSON.t): array<string> 
         | (_, _, _, (None, Some(c)), _) => misfits(~path, kept, c)
         | (_, _, _, _, (Some(Array(k)), Some(Array(c)))) =>
           // Every stored member must still be one; new members are fine.
-          k->Array.every(m => c->Array.some(n => n == m)) ? [] : [`${here} lost a case`]
-        | (_, _, _, _, (None, Some(Array(c)))) if c->Array.some(n => n == kept) => []
-        | (_, _, _, _, (Some(Array(k)), None)) if k->Array.some(m => m == current) => [
+          k->Array.every(m => c->Array.some(n => sameShape(n, m))) ? [] : [`${here} lost a case`]
+        | (_, _, _, _, (None, Some(Array(c)))) if c->Array.some(n => sameShape(n, kept)) => []
+        | (_, _, _, _, (Some(Array(k)), None)) if k->Array.some(m => sameShape(m, current)) => [
             `${here} lost a case`,
           ]
         | _ => [`${here} changed type`]

@@ -381,6 +381,40 @@ function field(json, key) {
   return Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), d => d[key]);
 }
 
+function sameShape(a, b) {
+  if (Array.isArray(a)) {
+    if (Array.isArray(b)) {
+      if (a.length === b.length) {
+        return a.every((x, i) => Stdlib_Option.mapOr(b[i], false, y => sameShape(x, y)));
+      } else {
+        return false;
+      }
+    } else {
+      return Primitive_object.equal(a, b);
+    }
+  }
+  if (a === null) {
+    return Primitive_object.equal(a, b);
+  }
+  switch (typeof a) {
+    case "object" :
+      if (typeof b === "object" && b !== null && !Array.isArray(b)) {
+        if (Object.keys(a).length === Object.keys(b).length) {
+          return Object.entries(a).every(param => {
+            let x = param[1];
+            return Stdlib_Option.mapOr(b[param[0]], false, y => sameShape(x, y));
+          });
+        } else {
+          return false;
+        }
+      } else {
+        return Primitive_object.equal(a, b);
+      }
+    default:
+      return Primitive_object.equal(a, b);
+  }
+}
+
 function misfits(_path, _kept, _current) {
   while (true) {
     let current = _current;
@@ -394,7 +428,7 @@ function misfits(_path, _kept, _current) {
       }
     };
     let here = path === "" ? "the details" : path;
-    if (Primitive_object.equal(kept, current)) {
+    if (sameShape(kept, current)) {
       return [];
     }
     let match = field(kept, "pii");
@@ -524,7 +558,7 @@ function misfits(_path, _kept, _current) {
                 let match$12 = match$8[1];
                 if (match$12 !== undefined) {
                   if (Array.isArray(match$12)) {
-                    if (match$11.every(m => match$12.some(n => Primitive_object.equal(n, m)))) {
+                    if (match$11.every(m => match$12.some(n => sameShape(n, m)))) {
                       return [];
                     } else {
                       return [here + ` lost a case`];
@@ -532,7 +566,7 @@ function misfits(_path, _kept, _current) {
                   }
                   exit = 2;
                 } else {
-                  if (match$11.some(m => Primitive_object.equal(m, current))) {
+                  if (match$11.some(m => sameShape(m, current))) {
                     return [here + ` lost a case`];
                   }
                   exit = 2;
@@ -543,7 +577,7 @@ function misfits(_path, _kept, _current) {
             } else {
               let match$13 = match$8[1];
               if (Array.isArray(match$13)) {
-                if (match$13.some(n => Primitive_object.equal(n, kept))) {
+                if (match$13.some(n => sameShape(n, kept))) {
                   return [];
                 }
                 exit = 2;
@@ -685,6 +719,7 @@ export {
   print,
   parse,
   field,
+  sameShape,
   misfits,
   describeShape,
   unreadable,

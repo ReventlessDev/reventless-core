@@ -285,6 +285,18 @@ function recordAt(pluginDir, ref) {
   }
 }
 
+function hasPlugin(pluginDir, ref) {
+  return Stdlib_Option.isSome(Stdlib_Option.flatMap(DeploymentProvenance$Reventless.run(pluginDir, [
+    "rev-parse",
+    "--show-prefix"
+  ]), prefix => DeploymentProvenance$Reventless.run(pluginDir, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    ref + `:` + prefix + `package.json`
+  ])));
+}
+
 function keptFindings(pluginDir, refs, current) {
   let held = refs.map(r => [
     r,
@@ -320,7 +332,7 @@ function keptFindings(pluginDir, refs, current) {
     if (match !== undefined) {
       return !match[1].readsVersions;
     } else {
-      return true;
+      return hasPlugin(pluginDir, r.ref);
     }
   });
   let firstUpcast = upcasts ? (
@@ -597,6 +609,7 @@ export {
   findTag,
   keptRefs,
   recordAt,
+  hasPlugin,
   keptFindings,
   giveUpLine,
   main,
