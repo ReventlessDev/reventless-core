@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.234 (2027-01-01)
+
+### Bug Fixes
+
+* **spec:** a shape record with a case that has fields matches itself, so a second deploy is not refused, and a first upcast passes where production's branch does not have the plugin ([26647e4](https://github.com/ReventlessDev/reventless-core/commit/26647e469169c693eedfc056633e71a115d7b89c))
+
+
 # 3.0.0-alpha.233 (2027-01-01)
 
 ### Bug Fixes
