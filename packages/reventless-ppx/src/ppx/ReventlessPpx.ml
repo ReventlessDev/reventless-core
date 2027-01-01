@@ -1185,5 +1185,5 @@ let transform (str : structure) : structure =
 
 let () =
   Driver.register_transformation
-    ~impl:transform
+    ~impl:(fun str -> GhostLocations.mark ~original:str (transform str))
     "reventless"
