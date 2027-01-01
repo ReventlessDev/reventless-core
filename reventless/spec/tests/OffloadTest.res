@@ -48,7 +48,7 @@ describe("Offload codec:", () => {
 // and an offloaded one each broke on 11.0.0-rc.0 while the inline case — the one a
 // test reaches for first — kept working. Both failures came from hand-written
 // `S.transform` arms and went away when the arms became declared (`S.object` /
-// `S.shape`); see docs/analysis/done/sury-rc0-optional-union-encode.md.
+// `S.shape`); see docs/upstream-reports/sury/sury-rc0-optional-union-encode.md.
 describe("Offload optional field:", () => {
   let optional = Offload.optionSchema(~store="pluginStructures", demoSchema)
 

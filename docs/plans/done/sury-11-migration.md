@@ -1,7 +1,7 @@
 # Plan: Migrate Reventless to Sury 11 (landed on 11.0.0-rc.1)
 
 **Status:** ✅ **Migration complete** — phases 0, 1, 2 and 4 landed; squash-merged to `alpha` on 2026-08-18. Executed on branch `sury-11-migration` (was `sury-alpha8-wip`). Phase 3 (parser hoisting) was **not** executed and moves to the deferred follow-ups below; the Layer rebuild happens on the push.
-**Analysis:** [`docs/analysis/done/sury-11-migration.md`](../analysis/done/sury-11-migration.md)
+**Analysis:** [`docs/analysis/done/sury-11-migration.md`](../../analysis/done/sury-11-migration.md)
 
 > **Completion (2026-08-18) — landed on `11.0.0-rc.1`, merged to `alpha`.**
 > The branch was first brought up to date with `alpha`, then squash-merged, so the
@@ -68,7 +68,7 @@
 > - **`Offload` held the only `S.union` and the only `S.transform` in the whole
 >   source tree**, so there is no second site carrying this hazard.
 >
-> Writeup: [`docs/analysis/done/sury-rc0-optional-union-encode.md`](../analysis/done/sury-rc0-optional-union-encode.md).
+> Writeup: [`docs/upstream-reports/sury/sury-rc0-optional-union-encode.md`](../../upstream-reports/sury/sury-rc0-optional-union-encode.md).
 > #347 stays open upstream, but nothing here depends on it — there is no workaround
 > left to revisit if it lands. **Still pending before merge, unchanged:** the Layer
 > republish + Phase 4 post-deploy verification.
@@ -124,7 +124,7 @@
 >   (`S.literal(JSON.Null)` arm first, every arm taking `option<payload<'a>>`), so
 >   the absent case is a matchable `None` rather than a raw `undefined`. Repro and
 >   writeup in
->   [`docs/analysis/done/sury-rc0-optional-union-encode.md`](../analysis/done/sury-rc0-optional-union-encode.md);
+>   [`docs/upstream-reports/sury/sury-rc0-optional-union-encode.md`](../../upstream-reports/sury/sury-rc0-optional-union-encode.md);
 >   **filed upstream as [DZakh/sury#347](https://github.com/DZakh/sury/issues/347)**.
 >   Revisit `Offload.optionSchema` if it is fixed — the wrapped form is simpler, and
 >   the built-in union exists only to dodge this bug. Two details keep the workaround
@@ -209,7 +209,7 @@
 > Worked around by declaring the `"*"` arm last in `PolicyDocument.actions` /
 > `resources`; for an `@unboxed` variant that changes neither the encoded JSON nor
 > the decoded runtime value. Repro table + ready-to-post issue in
-> [`docs/analysis/done/sury-alpha11-optional-leading-literal-union.md`](../analysis/done/sury-alpha11-optional-leading-literal-union.md)
+> [`docs/upstream-reports/sury/sury-alpha11-optional-leading-literal-union.md`](../../upstream-reports/sury/sury-alpha11-optional-leading-literal-union.md)
 > — never filed; **fixed upstream in rc.0 and the arm order is reverted** (see the
 > 2026-08-04 note above).
 >
@@ -236,7 +236,7 @@
 > regression guard. **FACET 2 remains** (plain-`None` optional → `undefined`
 > rejected as non-jsonable inside a `JSON`-typed field on encode); 3 tests stay
 > `test.skip`-ped, tracked in
-> [`docs/analysis/done/sury-alpha10-undefined-optional-in-json.issue.md`](../analysis/done/sury-alpha10-undefined-optional-in-json.issue.md).
+> [`docs/upstream-reports/sury/sury-alpha10-undefined-optional-in-json.issue.md`](../../upstream-reports/sury/sury-alpha10-undefined-optional-in-json.issue.md).
 > **Still pending before merge:** catch up to `alpha` (branch is ~193 commits
 > behind — ~18 real `.res` conflicts), then Layer republish.
 
@@ -253,7 +253,7 @@
 > reordering. **Whole monorepo builds green; all tests pass** — spec 80, core 491,
 > local 475, aws 139, gwt 195, protocol 90, interop 47 pass / **3 skip + 1 todo**.
 > The 4 non-passing are xfail'd against a confirmed sury alpha.8 upstream bug
-> ([`docs/analysis/done/sury-alpha8-nullasoption-reverse-bug.md`](../analysis/done/sury-alpha8-nullasoption-reverse-bug.md)):
+> ([`docs/upstream-reports/sury/sury-alpha8-nullasoption-reverse-bug.md`](../../upstream-reports/sury/sury-alpha8-nullasoption-reverse-bug.md)):
 > `@s.matches(nullAsOption)` reverse transform is dropped when reached through a
 > multi-variant union inside `array<record>` in an object (interop resolvedOutputs),
 > plus nested plain-`None` optionals serialising to `undefined` inside `JSON`-typed

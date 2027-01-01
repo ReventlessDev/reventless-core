@@ -4,9 +4,8 @@ The Body below is what was posted; keep the two in sync if either changes.
 Companion analysis: this file also serves as the internal writeup.
 
 STATUS: RESOLVED on our side 2026-08-05 by the maintainer's answer on #347 — the
-in-union-optionality workaround below is GONE from the tree. The issue itself is
-still open upstream ("I'll improve the case"), but nothing here blocks us and
-there is no workaround left to revisit. See "Resolution" at the end of this file
+in-union-optionality workaround below is GONE from the tree. The issue is
+closed upstream (checked 2027-01-01), and there is no workaround left to revisit. See "Resolution" at the end of this file
 for what replaced it and for the second, unrelated defect the same change fixed.
 
 The reply at the end of this file was POSTED to #347 on 2026-08-05. Its second

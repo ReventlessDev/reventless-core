@@ -60,6 +60,6 @@ Whatever is chosen, the success line should name how many parsers were actually 
 ## Related
 
 - [plugin-command-union-decode-failure.md](../../analysis/done/plugin-command-union-decode-failure.md)
-- [sury-union-regression-issue.md](../../analysis/done/sury-union-regression-issue.md)
+- [sury-union-regression-issue.md](../../upstream-reports/sury/sury-union-regression-issue.md)
 - Constructor orderings the guard enforces: `PluginSpec.res`,
   `PluginExtensionPointSpec.res`, `Products.res` — wire-compatible, no reason to unwind.

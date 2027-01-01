@@ -5,7 +5,7 @@
 [trial build](#trial-build-of-1231) ran in a separate worktree before adoption. The rest is
 based on the upstream release notes and changelog, plus a search of this repo's sources,
 `rescript.json` files and `package.json` pins.<br/>
-**Related:** [rescript-rewatch-utf8-stdout-panic.md](../../fixes/rescript-rewatch-utf8-stdout-panic.md)<br/>
+**Related:** [rescript-rewatch-utf8-stdout-panic.md](../../upstream-reports/rescript/rescript-rewatch-utf8-stdout-panic.md)<br/>
 **Open steps (3–5) planned in:** [rescript-13-upgrade.md](../../plans/Backlog/rescript-13-upgrade.md)
 
 ---

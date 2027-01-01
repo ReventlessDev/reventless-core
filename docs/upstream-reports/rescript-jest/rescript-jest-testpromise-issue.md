@@ -5,7 +5,8 @@
 > (`JestGlobals`). Retained as the historical upstream-issue write-up.
 
 **Project**: `@glennsl/rescript-jest`
-**Repo**: https://github.com/glennsl/rescript-jest
+**Repo**: https://github.com/glennsl/rescript-jest<br/>
+**Filed** 2026-02-23 as [glennsl/rescript-jest#134](https://github.com/glennsl/rescript-jest/issues/134)
 
 ---
 

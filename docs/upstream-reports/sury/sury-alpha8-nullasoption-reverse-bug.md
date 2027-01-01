@@ -8,10 +8,10 @@ back symmetrically (47→48 passing). A **separate** facet also surfaced here �
 plain-`None` optional field serialising to `undefined` and rejected as non-jsonable
 inside a `JSON`-typed enclosing field on encode — which alpha.10 does **not** fix;
 it is split out to
-[`sury-alpha10-undefined-optional-in-json.issue.md`](./sury-alpha10-undefined-optional-in-json.issue.md)
+[`sury-alpha10-undefined-optional-in-json.issue.md`](sury-alpha10-undefined-optional-in-json.issue.md)
 (3 `ResolvedOutputsTest` cases stay `test.skip`-ped) — which appears to be the
 same as the already-open upstream **#311**. Migration:
-[`sury-11-migration.md`](../plans/sury-11-migration.md). Original upstream report:
+[`sury-11-migration.md`](../../plans/done/sury-11-migration.md). Original upstream report:
 **[#284](https://github.com/DZakh/sury/issues/284)** (closed, fixed in alpha.10).
 
 ## Summary

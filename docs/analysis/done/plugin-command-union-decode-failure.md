@@ -4,13 +4,13 @@
 **Status:** Resolved 2026-08-21 — the upstream cause is fixed in sury `11.0.0-rc.2`
 ([DZakh/sury#392](https://github.com/DZakh/sury/issues/392)), and the repo is pinned
 there. Found while verifying step 0 of
-[admin-structure-derived-from-specs.md](../plans/done/admin-structure-derived-from-specs.md);
+[admin-structure-derived-from-specs.md](../../plans/done/admin-structure-derived-from-specs.md);
 neither caused nor fixed by it.
 
 Option 1 below (reorder so a union-bearing payload leads) is what shipped, and it is
 still in place — it is wire-compatible and costs nothing to keep. The reachability
 sweep that enforces it now only recognizes the older codegen shape; see
-[union-reachability-guard-rc2-shape.md](../plans/Backlog/union-reachability-guard-rc2-shape.md).
+[union-reachability-guard-rc2-shape.md](../../plans/done/union-reachability-guard-rc2-shape.md).
 **Where it bites:** every local platform, and AWS equally — the affected schemas live in
 `reventless-core` and `reventless-infra` and are shared by both, though only local was
 driven. Three unions are broken today, not one; see *Where else it already bites*.
@@ -148,7 +148,7 @@ known regressions.
 
 Reported upstream as [DZakh/sury#392](https://github.com/DZakh/sury/issues/392)
 (filed 2026-08-18, closed 2026-08-20); the source text is in
-[sury-union-regression-issue.md](sury-union-regression-issue.md). sury's tracker shows a
+[sury-union-regression-issue.md](../../upstream-reports/sury/sury-union-regression-issue.md). sury's tracker shows a
 cluster of other regressions from the same rc line
 ([#347](https://github.com/DZakh/sury/issues/347) open, #351/#369 closed) — #347 is the
 closest neighbour and may share a cause, but it is on the encode path.

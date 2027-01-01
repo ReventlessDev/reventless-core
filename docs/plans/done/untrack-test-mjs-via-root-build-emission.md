@@ -130,7 +130,7 @@ Building a package **as its own build root** (`rescript build reventless/core`) 
 ## Companion note — `rescript-legacy` is a *targeted* fallback, not a blanket switch
 
 The **rescript@12.3.0 rewatch UTF-8 panic** (`compile.rs:791`, see
-`docs/fixes/rescript-rewatch-utf8-stdout-panic.md`) fires only on a build that emits a
+`docs/upstream-reports/rescript/rescript-rewatch-utf8-stdout-panic.md`) fires only on a build that emits a
 warning/error whose quoted source context has a non-ASCII char at a read-buffer boundary. Core
 builds clean at 12.3.0 today, and Option C's appended per-package builds newly compile the
 `type: dev` **test** sources — where non-ASCII lives (em-dashes / box-drawing in GWT

@@ -7,7 +7,7 @@ open JestGlobals
 // rejected the `null` it had just encoded; alpha.10 applies it symmetrically.
 // The fixture below therefore uses `sortKey: None` (the previously-failing case)
 // so every nested round-trip exercises it. Original repro + writeup:
-// docs/analysis/done/sury-alpha8-nullasoption-reverse-bug.md.
+// docs/upstream-reports/sury/sury-alpha8-nullasoption-reverse-bug.md.
 //
 // FACET 2 — FIXED in sury 11.0.0-alpha.11. A plain-`None` optional record field
 // (`eventMapper?`, `counter?`) serialises to `undefined`, which alpha.8-alpha.10
@@ -15,7 +15,7 @@ open JestGlobals
 // ("Expected undefined | JSON, received {… undefined …}"). alpha.11 omits those
 // fields on encode, as alpha.4's `reverseConvertToJsonOrThrow` did. The three
 // tests below that build such a nested `None` optional run again. Writeup:
-// docs/analysis/done/sury-alpha10-undefined-optional-in-json.issue.md.
+// docs/upstream-reports/sury/sury-alpha10-undefined-optional-in-json.issue.md.
 let resource: Resource.t = {
   name: "my-table",
   id: "abc123",
@@ -264,7 +264,7 @@ describe("Plugin.resolvedOutputs — round-trip with DCB fields", () => {
   // `null` via `S.nullAsOption`) nested as `array<Resource.t>` inside a
   // resolvedOutputs object must PARSE back to `None`. This threw on alpha.8/alpha.9
   // (reverse `nullAsOption` transform dropped at depth) and is fixed in alpha.10.
-  // Repro + writeup: docs/analysis/done/sury-alpha8-nullasoption-reverse-bug.md.
+  // Repro + writeup: docs/upstream-reports/sury/sury-alpha8-nullasoption-reverse-bug.md.
   testSync("StorageKeys(None) sortKey round-trips through nested resolvedOutputs", () => {
     let noSortKey: Resource.t = {
       ...resource,

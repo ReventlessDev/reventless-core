@@ -157,7 +157,7 @@ healing, and the required-scalar tripwire all see through it, and see nothing th
 a transform.
 
 See `Offload` in reventless-spec for the worked example, and
-`docs/analysis/done/sury-rc0-optional-union-encode.md` for the measurements.
+`docs/upstream-reports/sury/sury-rc0-optional-union-encode.md` for the measurements.
 
 ## Required Module URL
 

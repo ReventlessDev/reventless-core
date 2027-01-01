@@ -4,7 +4,7 @@
 > list "Fix build crash when the compiler emits output that is not valid UTF-8" (rescript-lang
 > PR 8482) and a companion fix that keeps multibyte characters intact when code frames wrap
 > (PR 8520). No issue needs filing. See
-> [rescript-version-upgrade.md](../analysis/done/rescript-version-upgrade.md).
+> [rescript-version-upgrade.md](../../analysis/done/rescript-version-upgrade.md).
 
 ## Symptom
 
