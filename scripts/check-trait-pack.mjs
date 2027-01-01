@@ -54,7 +54,8 @@ const specimens = {
     graft: {
       args: [
         "--entity", "Customer", "--entityId", "customerId", "--created", "Registered",
-        "--createdFields", "@pii email: string", "--createdValues", 'email: Value("alice@x.y")',
+        "--createdFields", "@pii email: string, customerType: Customers.customerType",
+        "--createdValues", 'email: Value("alice@x.y"), customerType: Private',
         "--externalSystem", "AwsLocation",
       ],
       into: "src/Customer",
