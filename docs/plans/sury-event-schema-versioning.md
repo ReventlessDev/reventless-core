@@ -1395,36 +1395,29 @@ Follow-ups, dated 2026-12-31:
   sources are in `src/`, as `generate-plugin` writes them. The reset the refusal names refuses a
   stack whose name is not `alpha`, `dev` or `pr-…`.
 
-**For the author to walk through on the `pr-verify` stacks** (the run deploys nothing):
+**For the author to walk through on alpha, with the hybrid example** (moved there 2027-01-01 from the
+`pr-verify` stacks: alpha already holds events stored before this plan, so nothing has to be made up
+for the test, and its data is not reset). A deployed function loads `reventless-spec` from the Lambda
+layer, not from its code archive, so each step waits for the release, for `build-lambda-layer.yml`
+and then for the hybrid example's deploy, which a push to alpha starts in that order.
 
-**Before step 1, the release** (corrected 2027-01-01): push alpha, and wait until its packages are
-published and `build-lambda-layer.yml` has built the Lambda layer from them. A deployed function
-loads `reventless-spec` from that layer, not from its code archive, and a `pr-verify` deploy takes
-alpha's layer (`deploy-reventless-aws.yml`, *Resolve Lambda Layer ARN*). The layer of the last
-release before this plan has no `EventVersions` module, which the new functions import as they
-start: the deploy could succeed and its functions would then fail. The same push deploys the hybrid
-example, which therefore gets the new framework before this walk-through.
+1. **The framework first, no upcast.** Done 2027-01-01: the deploy found no shape record, started, and
+   wrote one per plugin. A second deploy without a changed event passed as well, after a fix: a
+   record with a case that has fields did not match itself.
+2. **A changed event without an upcast is refused.** Done 2027-01-01, locally against the ordering
+   plugin's record as alpha's branch holds it: `Customer`'s `Registered` gained a required
+   `customerType`, and the comparison refused it, naming the event, the field and the two ways out.
+3. **The upcast in a later deploy:** push the change with its `Customer_Versions.res`, which reads an
+   old `Registered` as `Private`. The deploy compares the record (version 1) with the code (version 2,
+   an upcast from 1) and goes on.
+4. Run a command (`UpdateEmail`) on a customer registered before: the decision replays the old
+   `Registered` and accepts. `Register` a new customer with `customerType: Business`: the stored
+   `Registered` carries `schemaVersion: 2` (look at the items in the Customer log's table), and the
+   Customers view shows `Business`. The rows of older customers have no type until the view is rebuilt.
+5. **The older code again**, as a preview only: preview the ordering plugin from the commit before the
+   upcast. It refuses, as the log holds `Registered` at version 2, newer than that code.
 
-1. **The framework first, no upcast:** on `pr-verify`, take the released alpha's tip and put
-   `examples/online-shop-aggregates/catalog` back as it was before its upcast
-   (`git show a58d40ae4 -- examples/online-shop-aggregates/catalog | git apply -R --exclude='*Plugin.res*'`,
-   then `pnpm run generate` and a build in the catalog, which drop its versions module), commit,
-   push, and run
-   `gh workflow run deploy-online-shop-aggregates.yml --ref pr-verify`. The deploy finds no shape
-   record, starts, and writes one with `Category.Added` at version 1. Note the commit, for step 5.
-   CI is red on it: `DeployedHandlersTest` needs the versions module the commit removes. The deploy
-   does not wait for CI.
-2. Store a category (`Add` on `Category`) through the API, and note its id.
-3. **The upcast in a later deploy:** move `pr-verify` to alpha's tip and deploy again. The
-   deploy compares the record (version 1) with the code (version 2, an upcast from 1) and goes on.
-4. Read the category in the Categories view: it shows `featured: false`, the upcast's value.
-   `Rename` it: the decision replays the old `Added` and accepts, and the `Renamed` it stores is
-   unstamped (it has no old versions). `Add` a second category: its `Added` carries
-   `schemaVersion: 2` (look at the items in the Category log's table).
-5. **The older code again:** move `pr-verify` back to the commit of step 1 and deploy. The preview, before anything
-   changes, refuses with the reset wording: the log holds `Category.Added` at version 2, newer than
-   that code.
-6. Destroy the stacks, or run `pnpm run seed:reset` in `examples/online-shop-aggregates/platform-aws`.
+The `pr-verify` stacks of the aggregates example stay declared, for trying a deploy from scratch.
 
 - **The example.** `online-shop-aggregates` has an event with an old version since [EH8](#eh8-tests-example-and-guide), and it is
   deployed to AWS by hand (`deploy-online-shop-aggregates.yml`, stack `pr-verify`). Its
@@ -1437,8 +1430,8 @@ example, which therefore gets the new framework before this walk-through.
 - **The documentation** says what an app on AWS has to do: deploy the framework release that reads
   versions first, and its first upcast in a later deploy ([EH6](#eh6-events-are-stamped-on-write)). The process guide, the documentation
   page and the status of this plan no longer say that AWS does not read old versions.
-- **What only a deploy can show is written down as a list to walk through**, for the author, on the
-  `pr-verify` stack: deploy the example from before the change, store a category, deploy the version
+- **What only a deploy can show is written down as a list to walk through**, for the author (above; on
+  alpha since 2027-01-01, first meant for the `pr-verify` stack): deploy the example from before the change, store a category, deploy the version
   with the upcast, read the category in the view and change it with a command, then deploy the older
   code again and see it refused. The run does not deploy.
 - **[EHQ13](#6-open-questions) becomes real with this group:** a message that a function refuses during a deploy may
