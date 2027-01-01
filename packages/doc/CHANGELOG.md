@@ -718,6 +718,17 @@ This file tracks changes to the documentation. Since the doc package is not vers
 
 ## Changes
 
+### 2026-12-31
+- fix(aws): a function that reads no app event no longer carries every plugin's versions packages, and the versions loader counts a linked package as one the archive carries ([9905bb2](https://github.com/ReventlessDev/reventless-core/commit/9905bb25d2af741c7f1a1f5be3c1ace91c769f9c))
+- docs: the stored-event versioning page says what an app on AWS does, the aggregates example names its one deployment, and a function's start is measured with a versions module ([103a917](https://github.com/ReventlessDev/reventless-core/commit/103a9178e33288c98b6078e4efeda549f811db0e))
+- fix(aws): an AWS deploy refuses a plugin whose events have old versions until its functions read them, and the shape check refuses a first upcast while production's branch holds no record ([2ba1500](https://github.com/ReventlessDev/reventless-core/commit/2ba1500c04274e720494d5b513858e68118edaa0))
+- feat(spec): versions production never held can be given up on purpose, recorded in the shape file and accepted only where a deployment other than production stored them ([e15aad3](https://github.com/ReventlessDev/reventless-core/commit/e15aad32e7707043af46fb1f464cf22047ec6d01))
+- feat(examples): two online-shop examples change a stored event through a versions file, and a documentation page tells an app developer how to change an event that is already stored ([a58d40a](https://github.com/ReventlessDev/reventless-core/commit/a58d40ae46b87458efcc1b02ab9bcbe85408f722))
+- feat(ppx): a <Spec>_Versions.res file holds an event's old versions, and the generated Plugin.res lists and registers every one of them ([908f2bd](https://github.com/ReventlessDev/reventless-core/commit/908f2bdfd1eaf46b28ff8a2bf4a424d5cf164278))
+- feat(ppx): a pinned stored name (@as) is the name the PPX's passes judge a field by: a field pinned to an id name is tagged, a pinned list takes its key and a @pii subject its name from the stored name ([12c04b8](https://github.com/ReventlessDev/reventless-core/commit/12c04b8ef213e7abaf65796686505ca70e9e1ad3))
+- feat(core)!: a command that does not fit the code that receives it is refused, not run with invented values: a missing field or one the code does not know answers UnfitCommand with the new cause VERSION, and a queued one is tried again ([f5f915b](https://github.com/ReventlessDev/reventless-core/commit/f5f915b3991078347914260abf691f4250df3385))
+- feat(core)!: a stored event that does not fit is no longer read with invented values: a slice's decision and an aggregate's replay stop at it, naming the event type and the field, and a view skips it with a warning ([e2b4a76](https://github.com/ReventlessDev/reventless-core/commit/e2b4a76311b0ad18d4f4dccbe0c21aede6927329))
+- feat(core)!: an event's schemaVersion is a whole number that belongs to that event alone: a derived message no longer inherits it ([d315cb0](https://github.com/ReventlessDev/reventless-core/commit/d315cb0386a176fa4241d0097e2feffdd16b41d0))
 ### 2026-12-26
 - feat(gwt): a flow's automation is handed the rows of the view it works through ([8fb411a](https://github.com/ReventlessDev/reventless-core/commit/8fb411a6ad8ce5f0857c34b4027039b82bf00a6d))
 
