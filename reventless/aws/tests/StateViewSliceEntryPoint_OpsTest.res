@@ -19,13 +19,15 @@ type trailedLifecycle =
   | Placed
   | Shipped
 
-// A view declaring a trail, for the pipeline cases below. The states this path
-// writes are JSON, so only the schema says where the trail and the lifecycle are.
+// A view declaring a trail, for the pipeline cases below.
 @schema
 type trailedState = {
   lifecycle: trailedLifecycle,
   trail: Reventless.Lifecycle.Trail.t<trailedLifecycle>,
 }
+
+@schema
+type pricedState = {total: Reventless.Money.t, note: string}
 
 describe("StateViewSliceEntryPoint_Ops.parseHandlerConfig", () => {
   testSync("empty raw config yields no handlers", () => {
@@ -191,20 +193,73 @@ describe("StateViewSliceEntryPoint_Ops.makeJsonEventsHandler", () => {
     expect(saved)->toEqual([("row-after", str(""))])
   })
 
-  // The deployed slice assembles JSON-level operations instead of going through
-  // the typed rewrite, so the trail has to be appended on this path too — the
-  // same gap `withDisplayName` was written to close.
+  // Money is minor units inside and an amount where it is written. A row stored
+  // in the inner form has no `amount`, and the list that reads it fails whole.
+  describe("of a state holding money", () => {
+    let eur = minorUnits => Reventless.Money.ofMinorUnits(~minorUnits, ~currency=EUR)
+    let stored = (~amount, ~note) =>
+      obj([
+        ("total", obj([("amount", JSON.Encode.float(amount)), ("currency", str("EUR"))])),
+        ("note", str(note)),
+      ])
+    let run = async (ops, project) => {
+      let handler = StateViewSliceEntryPoint_Ops.makeJsonEventsHandler(
+        ~sliceName="PricedSlice",
+        ~eventSchema=S.string,
+        ~project,
+        ~queryDbOps=ops,
+        ~subIdConfig=None,
+        ~stateSchema=Some(pricedStateSchema),
+      )
+      await Stream.fromIterable([str("row-1")])->handler->Effect.runPromise
+    }
+
+    test(
+      "a new row is stored with the amount",
+      async () => {
+        let saved = []
+        await run(
+          makeStub(saved),
+          ({event, _}) => [Set(event, {total: eur(2865400.0), note: "new"})],
+        )
+        expect(saved)->toEqual([("row-1", stored(~amount=28654.0, ~note="new"))])
+      },
+    )
+
+    test(
+      "an update reads the stored amount as money and stores it as one",
+      async () => {
+        let saved = []
+        let ops = {
+          ...makeStub(saved),
+          loadStream: _ => Stream.fromIterable([stored(~amount=10.5, ~note="old")]),
+        }
+        await run(
+          ops,
+          ({event, _}) => [
+            Update(
+              event,
+              state => {
+                total: eur(state.total.minorUnits *. 2.0),
+                note: state.note ++ "+",
+              },
+            ),
+          ],
+        )
+        expect(saved)->toEqual([("row-1", stored(~amount=21.0, ~note="old+"))])
+      },
+    )
+  })
+
   test("appends a trail entry from the envelope's producer time, and its dates", async () => {
     let saved = []
     let handler = StateViewSliceEntryPoint_Ops.makeJsonEventsHandler(
       ~sliceName="TrailSlice",
       ~eventSchema=S.string,
-      ~project=({event, _}) => [
-        Set(event, obj([("lifecycle", str("Placed")), ("trail", JSON.Encode.array([]))])),
-      ],
+      ~project=({event, _}) => [Set(event, {lifecycle: Placed, trail: []})],
       ~queryDbOps=makeStub(saved),
       ~subIdConfig=None,
-      ~stateSchema=Some(trailedStateSchema->S.castToUnknown),
+      ~stateSchema=Some(trailedStateSchema),
     )
     await Stream.fromIterable([
       obj([("event", str("row-1")), ("meta", obj([("time", str("2026-03-02T09:00:00Z"))]))]),
@@ -240,12 +295,10 @@ describe("StateViewSliceEntryPoint_Ops.makeJsonEventsHandler", () => {
     let handler = StateViewSliceEntryPoint_Ops.makeJsonEventsHandler(
       ~sliceName="TrailSlice",
       ~eventSchema=S.string,
-      ~project=({event, _}) => [
-        Set(event, obj([("lifecycle", str("Placed")), ("trail", JSON.Encode.array([]))])),
-      ],
+      ~project=({event, _}) => [Set(event, {lifecycle: Placed, trail: []})],
       ~queryDbOps=makeStub(saved),
       ~subIdConfig=None,
-      ~stateSchema=Some(trailedStateSchema->S.castToUnknown),
+      ~stateSchema=Some(trailedStateSchema),
     )
     await Stream.fromIterable([obj([("event", str("row-1"))])])->handler->Effect.runPromise
     expect(saved)->toEqual([

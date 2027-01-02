@@ -203,16 +203,6 @@ function rewriteTrail(action, at, stateSchema) {
   }
 }
 
-function rewriteJsonAction(action, at, stateSchema) {
-  Stdlib_Option.forEach(stateSchema, LogRedaction$Reventless.register);
-  let overlays = trailOverlays(stateSchema);
-  if (overlays !== undefined) {
-    return rewriteActionWith(action, overlays, Stdlib_JSON.Decode.object, prim => prim, at);
-  } else {
-    return action;
-  }
-}
-
 function sharedCorrelationId(sources) {
   let ids = sources.map(s => s.correlationId);
   if (ids.length === 0) {
@@ -969,7 +959,6 @@ export {
   rewriteAction,
   trailOverlays,
   rewriteTrail,
-  rewriteJsonAction,
   sharedCorrelationId,
   sourceIds,
   mergeSources,

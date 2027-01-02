@@ -145,21 +145,34 @@ let sourcesOf = (json: JSON.t): array<ReventlessCore.Projection.changeSource> =>
 // resulting action against the view table. A decode failure logs and yields no
 // actions (the batch continues — at-least-once delivery would otherwise wedge
 // the whole source on one malformed record).
+// A state of a spec module that exports no schema, which is written as it is.
+external asStored: 'state => JSON.t = "%identity"
+
 let makeJsonEventsHandler = (
   ~sliceName: string,
   ~eventSchema: S.t<'event>,
   ~project: Reventless.StateViewSlice.consumed<'event> => array<
-    Reventless.Projection.action<string, JSON.t>,
+    Reventless.Projection.action<string, 'state>,
   >,
   ~queryDbOps: ReventlessCore.QueryDb_Adapter.operations,
-  ~subIdConfig: option<Reventless.ReadModel.subIdConfig<JSON.t>>,
-  ~stateSchema: option<S.t<unknown>>,
+  ~subIdConfig: option<Reventless.ReadModel.subIdConfig<'state>>,
+  ~stateSchema: option<S.t<'state>>,
 ): ReventlessCore.EventCollector.jsonEventsHandler => {
-  // Each row the events change is logged; the states are already JSON.
+  let typedOps =
+    queryDbOps->ProjectionEntryPoint_Ops.withStateCodec(
+      ~comp=`StateViewSlice(${sliceName})`,
+      ~stateSchema,
+    )
+  // Each row the events change is logged.
   let onChange = ReventlessCore.ViewChange.reporter(
     ~comp=sliceName,
     ~view=sliceName,
-    ~stateToJson=state => state,
+    ~stateToJson=state =>
+      switch stateSchema {
+      | Some(schema) =>
+        Reventless.Semantic.readingRecorded(() => state->Reventless.Util_Sury.toJson(schema))
+      | None => state->asStored
+      },
   )
   let lookup = eventSchema->S.castToUnknown->Reventless.DcbDecode.buildVariantLookup
   let decoder =
@@ -206,16 +219,14 @@ let makeJsonEventsHandler = (
               ~version=json->Reventless.Message.envelopeVersion,
             )
             ->Option.mapOr([], event => project({event, meta, recordedAt}))
-          // The deployed slice assembles JSON-level operations rather than going
-          // through the typed rewrite, so the trail is appended here — with this
-          // envelope's own time, which the apply below no longer has.
+          // The trail is appended here, with this envelope's own time, which the
+          // apply below no longer has.
           let sources = sourcesOf(json)
-          let actions =
-            producerTime === ""
-              ? actions
-              : actions->Array.map(
-                  ReventlessCore.Projection.rewriteJsonAction(_, ~at=producerTime, ~stateSchema),
-                )
+          let actions = switch stateSchema {
+          | Some(schema) if producerTime !== "" =>
+            actions->Array.map(ReventlessCore.Projection.rewriteAction(_, ~at=producerTime, schema))
+          | _ => actions
+          }
           actions->Array.map(action => (action, sources))
         } catch {
         | Reventless.Message.NewerEvent(_) as newer => throw(newer)
@@ -253,7 +264,7 @@ let makeJsonEventsHandler = (
           ~sources,
           ~onChange,
           action,
-          queryDbOps,
+          typedOps,
           subIdConfig,
         )
       )->Effect.map(_ => ())
@@ -266,22 +277,23 @@ let makeJsonEventsHandler = (
 // `subIdConfig`; the `project` function lives in the sibling projection module
 // (`<Name>_Projection.res`).
 
-type sliceModules<'event> = {
+type sliceModules<'event, 'state> = {
   name: string,
   consumedEventSchema: S.t<'event>,
   project: Reventless.StateViewSlice.consumed<'event> => array<
-    Reventless.Projection.action<string, JSON.t>,
+    Reventless.Projection.action<string, 'state>,
   >,
   config?: ProjectionEntryPoint_Ops.specConfig,
-  subIdConfig?: Reventless.ReadModel.subIdConfig<JSON.t>,
-  // Same union stamp the read-model path needs; a slice's state can hold one too.
-  stateSchema?: S.t<unknown>,
+  subIdConfig?: Reventless.ReadModel.subIdConfig<'state>,
+  // Absent on a module that predates it.
+  stateSchema?: S.t<'state>,
 }
 
 let makeRegisteredHandler = (
   entry: handlerEntry,
-  modules: sliceModules<'event>,
+  modules: sliceModules<'event, 'state>,
 ): StreamRoutedEntryPoint_Ops.registeredHandler => {
+  let stateSchema = modules.stateSchema->Option.map(S.castToUnknown)
   let queryDbOps =
     ProjectionEntryPoint_Ops.makeQueryDbOps(
       ~queryDbTableName=entry.queryDbTableName,
@@ -289,10 +301,10 @@ let makeRegisteredHandler = (
       ~stateTopicName=entry.stateTopicName,
       ~indexes=ProjectionEntryPoint_Ops.indexesOf(modules.config),
       ~subIdField=ProjectionEntryPoint_Ops.subIdFieldOf(modules.subIdConfig),
-      ~stateSchema=modules.stateSchema,
+      ~stateSchema,
     )
-    ->ProjectionEntryPoint_Ops.withUnionMemberTypes(~stateSchema=modules.stateSchema)
-    ->ProjectionEntryPoint_Ops.withDisplayName(~stateSchema=modules.stateSchema)
+    ->ProjectionEntryPoint_Ops.withUnionMemberTypes(~stateSchema)
+    ->ProjectionEntryPoint_Ops.withDisplayName(~stateSchema)
   {
     handler: StreamRoutedEntryPoint_Ops.toStreamHandler(
       makeJsonEventsHandler(

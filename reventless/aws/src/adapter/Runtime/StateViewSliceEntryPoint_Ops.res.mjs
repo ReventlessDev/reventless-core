@@ -9,8 +9,10 @@ import * as Stream$1 from "effect/Stream";
 import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
+import * as Semantic$Reventless from "@reventlessdev/reventless-spec/src/semantic/Semantic.res.mjs";
 import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
+import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
 import * as ViewChange$ReventlessCore from "@reventlessdev/reventless-core/src/ViewChange.res.mjs";
@@ -88,7 +90,14 @@ function sourcesOf(json) {
 }
 
 function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subIdConfig, stateSchema) {
-  let onChange = ViewChange$ReventlessCore.reporter(sliceName, sliceName, state => state);
+  let typedOps = ProjectionEntryPoint_Ops$ReventlessAws.withStateCodec(queryDbOps, `StateViewSlice(` + sliceName + `)`, stateSchema);
+  let onChange = ViewChange$ReventlessCore.reporter(sliceName, sliceName, state => {
+    if (stateSchema !== undefined) {
+      return Semantic$Reventless.readingRecorded(() => Util_Sury$Reventless.toJson(state, stateSchema));
+    } else {
+      return state;
+    }
+  });
   let lookup = DcbDecode$Reventless.buildVariantLookup(eventSchema);
   let decoder = DcbDecode$Reventless.makeDecoder(eventSchema, EventVersions$Reventless.current);
   let decode = (event, source, version) => {
@@ -116,7 +125,7 @@ function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subI
         recordedAt: recordedAt
       }));
       let sources = sourcesOf(json);
-      let actions$1 = producerTime === "" ? actions : actions.map(__x => Projection$ReventlessCore.rewriteJsonAction(__x, producerTime, stateSchema));
+      let actions$1 = stateSchema !== undefined && producerTime !== "" ? actions.map(__x => Projection$ReventlessCore.rewriteAction(__x, producerTime, stateSchema)) : actions;
       return actions$1.map(action => [
         action,
         sources
@@ -143,12 +152,13 @@ function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subI
   })), actions => Stream$1.fromIterable(actions)), param => {
     let sources = param[1];
     let action = param[0];
-    return Effect.map(Effect.promise(() => Projection$ReventlessCore.handleAction(sliceName, sources, onChange, action, queryDbOps, subIdConfig)), param => {});
+    return Effect.map(Effect.promise(() => Projection$ReventlessCore.handleAction(sliceName, sources, onChange, action, typedOps, subIdConfig)), param => {});
   });
 }
 
 function makeRegisteredHandler(entry, modules) {
-  let queryDbOps = ProjectionEntryPoint_Ops$ReventlessAws.withDisplayName(ProjectionEntryPoint_Ops$ReventlessAws.withUnionMemberTypes(ProjectionEntryPoint_Ops$ReventlessAws.makeQueryDbOps(entry.queryDbTableName, entry.pgConnection, entry.stateTopicName, ProjectionEntryPoint_Ops$ReventlessAws.indexesOf(modules.config), ProjectionEntryPoint_Ops$ReventlessAws.subIdFieldOf(modules.subIdConfig), modules.stateSchema), modules.stateSchema), modules.stateSchema);
+  let stateSchema = Stdlib_Option.map(modules.stateSchema, prim => prim);
+  let queryDbOps = ProjectionEntryPoint_Ops$ReventlessAws.withDisplayName(ProjectionEntryPoint_Ops$ReventlessAws.withUnionMemberTypes(ProjectionEntryPoint_Ops$ReventlessAws.makeQueryDbOps(entry.queryDbTableName, entry.pgConnection, entry.stateTopicName, ProjectionEntryPoint_Ops$ReventlessAws.indexesOf(modules.config), ProjectionEntryPoint_Ops$ReventlessAws.subIdFieldOf(modules.subIdConfig), stateSchema), stateSchema), stateSchema);
   return {
     handler: StreamRoutedEntryPoint_Ops$ReventlessAws.toStreamHandler(makeJsonEventsHandler(modules.name, modules.consumedEventSchema, modules.project, queryDbOps, modules.subIdConfig, modules.stateSchema)),
     comp: `StateViewSlice(` + modules.name + `)`

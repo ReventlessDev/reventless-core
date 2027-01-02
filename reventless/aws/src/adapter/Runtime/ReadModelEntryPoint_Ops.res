@@ -89,27 +89,33 @@ let withInjectedId = (
     base.saveBatch(items->Array.map(((id, state, ttl)) => (id, injectId(id, state), ttl))),
 }
 
-type specInfo = {
+type specInfo<'state> = {
   config?: ProjectionEntryPoint_Ops.specConfig,
-  subIdConfig?: Reventless.ReadModel.subIdConfig<JSON.t>,
+  subIdConfig?: Reventless.ReadModel.subIdConfig<'state>,
   // Read off the runtime-loaded spec module; `None` on a module that predates it.
-  stateSchema?: S.t<unknown>,
+  stateSchema?: S.t<'state>,
 }
 
 let buildOperations = (
   entry: handlerEntry,
-  spec: specInfo,
-): ReventlessCore.QueryDb_Adapter.operations =>
+  spec: specInfo<'state>,
+): ReventlessCore.QueryDb.operations<string, 'state> => {
+  let stateSchema = spec.stateSchema->Option.map(S.castToUnknown)
   ProjectionEntryPoint_Ops.makeQueryDbOps(
     ~queryDbTableName=entry.queryDbTableName,
     ~pgConnection=entry.pgConnection,
     ~stateTopicName=entry.stateTopicName,
     ~indexes=ProjectionEntryPoint_Ops.indexesOf(spec.config),
     ~subIdField=ProjectionEntryPoint_Ops.subIdFieldOf(spec.subIdConfig),
+    ~stateSchema,
+  )
+  ->ProjectionEntryPoint_Ops.withUnionMemberTypes(~stateSchema)
+  ->withInjectedId
+  ->ProjectionEntryPoint_Ops.withStateCodec(
+    ~comp=entry.comp->Option.getOr("ReadModel"),
     ~stateSchema=spec.stateSchema,
   )
-  ->ProjectionEntryPoint_Ops.withUnionMemberTypes(~stateSchema=spec.stateSchema)
-  ->withInjectedId
+}
 
 let makeRegisteredHandler = (
   entry: handlerEntry,

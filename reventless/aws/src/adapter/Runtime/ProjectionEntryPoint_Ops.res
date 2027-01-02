@@ -27,7 +27,7 @@ type specConfig = {indexes?: array<Reventless.ReadModel.indexConfig>}
 let indexesOf = (config: option<specConfig>): array<Reventless.ReadModel.indexConfig> =>
   config->Option.flatMap(c => c.indexes)->Option.getOr([])
 
-let subIdFieldOf = (subIdConfig: option<Reventless.ReadModel.subIdConfig<JSON.t>>): option<
+let subIdFieldOf = (subIdConfig: option<Reventless.ReadModel.subIdConfig<'state>>): option<
   string,
 > => subIdConfig->Option.map(c => c.subIdField)
 
@@ -141,6 +141,96 @@ let withRowChange = (
       items->Array.map(((id, state, ttl)) => (id, ReventlessCore.RowChange.stamp(state), ttl)),
     ),
 }
+
+// A spec module without a `stateSchema` names no other form than the stored one.
+external storedAsState: ReventlessCore.QueryDb_Adapter.operations => ReventlessCore.QueryDb.operations<
+  string,
+  'state,
+> = "%identity"
+
+/**
+The typed operations a projection works with, over the JSON ones a store takes: a row is
+decoded when it is loaded and encoded when it is saved, by its shape, as
+`QueryDb_Operations.Make` does on the local platform. A value held in another form than it
+is written in (money: minor units inside, an amount outside) is stored wrong without it.
+
+Outermost, so every other wrapper sees the JSON that is stored. A trail's derived dates are
+written here, since a typed state cannot hold them.
+*/
+let withStateCodec = (
+  base: ReventlessCore.QueryDb_Adapter.operations,
+  ~comp: string,
+  ~stateSchema: option<S.t<'state>>,
+): ReventlessCore.QueryDb.operations<string, 'state> =>
+  switch stateSchema {
+  | None => base->storedAsState
+  | Some(schema) =>
+    let trailField = Reventless.Lifecycle.Trail.fieldName(schema->S.castToUnknown)
+    let failed = (message, ~id, exn) => {
+      let detail = `${id}: ${Reventless.Util_Sury.exnMessage(exn)}`
+      StreamRoutedEntryPoint_Ops.logError(message, {comp, detail})
+      `${message} ${detail}`
+    }
+    let decode = (id, json) =>
+      switch Reventless.Semantic.readingRecorded(() =>
+        json->Reventless.Util_Sury.fromJson(schema)
+      ) {
+      | state => Ok(state)
+      | exception exn =>
+        Error(
+          ReventlessInfra.QueryDb.NotLoadedFromStorage(
+            failed("couldn't decode a stored row", ~id, exn),
+          ),
+        )
+      }
+    let encode = (id, state) =>
+      switch Reventless.Semantic.readingRecorded(() => state->Reventless.Util_Sury.toJson(schema)) {
+      | json =>
+        switch (json, trailField) {
+        | (Object(dict), Some(field)) => dict->Reventless.Lifecycle.Trail.writeDerived(~field)
+        | _ => ()
+        }
+        Ok(json)
+      | exception exn =>
+        Error(ReventlessInfra.QueryDb.NotSavedToStorage(failed("couldn't encode a row", ~id, exn)))
+      }
+    let all = results =>
+      results->Array.reduce(Ok([]), (acc, result) =>
+        switch (acc, result) {
+        | (Ok(items), Ok(item)) =>
+          items->Array.push(item)
+          acc
+        | (Ok(_), Error(e)) => Error(e)
+        | (Error(_), _) => acc
+        }
+      )
+    {
+      load: async id =>
+        (await base.load(id))->Result.flatMap(rows => rows->Array.map(decode(id, _))->all),
+      loadStream: id =>
+        base.loadStream(id)->Stream.mapEffect(json =>
+          switch decode(id, json) {
+          | Ok(state) => Effect.succeed(state)
+          | Error(e) => Effect.fail(e)
+          }
+        ),
+      save: async (id, state, saveMode, ttl) =>
+        switch encode(id, state) {
+        | Ok(json) => await base.save(id, json, saveMode, ttl)
+        | Error(e) => Error(e)
+        },
+      saveBatch: async items =>
+        switch items
+        ->Array.map(((id, state, ttl)) => encode(id, state)->Result.map(json => (id, json, ttl)))
+        ->all {
+        | Ok(rows) => await base.saveBatch(rows)
+        | Error(e) => Error(e)
+        },
+      count: base.count,
+      delete: base.delete,
+      deleteBatch: base.deleteBatch,
+    }
+  }
 
 let makeQueryDbOps = (
   ~queryDbTableName: string,

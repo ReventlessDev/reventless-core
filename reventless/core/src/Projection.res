@@ -63,8 +63,7 @@ let applyOverlays = (
   })
 }
 
-// The action shapes, once, over a lens onto whatever a state is on this path:
-// a typed record encoded through sury, or JSON that already is one.
+// The action shapes, once, over a lens onto a typed state encoded through sury.
 //
 // Multi-state actions get the label but no trail entry: pairing a before-row
 // with an after-row needs the sub-id, which is not resolved until the action is
@@ -142,7 +141,7 @@ let rewriteAction = (action: action<'id, 'state>, ~at: string, stateSchema: S.t<
   }
 }
 
-// The trail alone, for the two callers that must not compose `displayName`.
+// The trail alone, for a caller that must not compose `displayName`.
 let trailOverlays = (stateSchema: option<S.t<unknown>>): option<overlays> =>
   switch stateSchema->Option.flatMap(overlaysFor) {
   | Some({trail: Some(_)} as overlays) => Some({...overlays, displayName: ?None})
@@ -174,29 +173,6 @@ let rewriteTrail = (action: action<'id, 'state>, ~at: string, stateSchema: S.t<'
         ),
     )
   }
-
-/**
-The same, for the JSON-level pipeline a deployed state-view slice assembles,
-whose states are already JSON. `@displayName` is composed at save there
-(`ProjectionEntryPoint_Ops.withDisplayName`).
-*/
-let rewriteJsonAction = (
-  action: action<'id, JSON.t>,
-  ~at: string,
-  ~stateSchema: option<S.t<unknown>>,
-): action<'id, JSON.t> => {
-  stateSchema->Option.forEach(schema => Reventless.LogRedaction.register(schema))
-  switch trailOverlays(stateSchema) {
-  | None => action
-  | Some(overlays) =>
-    action->rewriteActionWith(
-      ~overlays,
-      ~at,
-      ~toDict=JSON.Decode.object,
-      ~fromDict=JSON.Encode.object,
-    )
-  }
-}
 
 // ── What an applied action changed ─────────────────────────────────────────
 // A caller that wants to know which rows an action changed passes `~onChange`;
