@@ -580,7 +580,7 @@ function finishWithDcbEventLog(schedulerRoleArn, dcbEventLog) {
         Pulumi.all(handlerOutputs)
       ]).apply(param => {
         let json = `{` + param[0] + `,"handlers":[` + param[1].join(",") + `]}`;
-        Util_LambdaEnvBudget$ReventlessAws.check("AllAutomationSlices", json, undefined);
+        Util_LambdaEnvBudget$ReventlessAws.check("AllAutomationSlices", json, undefined, undefined);
         return json;
       });
       let envVars = {};

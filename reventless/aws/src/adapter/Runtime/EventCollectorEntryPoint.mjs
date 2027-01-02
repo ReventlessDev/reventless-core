@@ -47,7 +47,8 @@
 //   ]
 //   (publishToAggregates moved to the queueUrls.json asset — one entry per
 //    target, so it outgrew the 4KB environment. It maps a target name to the
-//    PTA_ env var holding its SQS URL.)
+//    PTA_ env var holding its SQS URL, without the start it shares with
+//    "queueUrl": see Util_QueueUrl.)
 // }
 //
 // Why this shape and not separate entry points per Lambda: at deploy time both the
@@ -174,7 +175,7 @@ async function buildHandler() {
     return { aggregateNames: ep.aggregateNames, outgoingHandler: ops.outgoingJsonEventsHandler };
   }));
 
-  const publishToAggregates = Ops.buildPublishToAggregates(queueUrlNames.publishToAggregates);
+  const publishToAggregates = Ops.buildPublishToAggregates(queueUrlNames.publishToAggregates, config.queueUrl);
   const publishToPluginExtensionPoint = Ops.makePublishJsons(config.pluginExtensionPointCmdTopicUrl);
 
   // Connect extension — exactly one entry per plugin Lambda; null for admin.
@@ -237,7 +238,7 @@ async function buildHandler() {
       mappings: [transformedMapping],
     };
 
-    const dicts = Ops.extensionPublishDicts(queueUrlNames, ext);
+    const dicts = Ops.extensionPublishDicts(queueUrlNames, ext, config.queueUrl);
     const ops = extensionOperationsMake(epSpec)(mappingsModule)({
       publishToAggregates: dicts.publishToAggregates,
       publishToPluginExtensionPoint,

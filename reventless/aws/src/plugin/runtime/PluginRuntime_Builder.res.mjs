@@ -3,6 +3,7 @@
 import * as Belt_Array from "@rescript/runtime/lib/es6/Belt_Array.js";
 import * as Aws from "@pulumi/aws";
 import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
+import * as Output$Pulumi from "@reventlessdev/rescript-pulumi-pulumi/src/Output.res.mjs";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Pulumi from "@pulumi/pulumi";
 import * as Primitive_string from "@rescript/runtime/lib/es6/Primitive_string.js";
@@ -18,6 +19,7 @@ import * as PolicyDocument$PulumiAws from "@reventlessdev/rescript-pulumi-aws/sr
 import * as PluginSpec$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/lifecycle/PluginSpec.res.mjs";
 import * as Util_Bundle$ReventlessAws from "../../util/Util_Bundle.res.mjs";
 import * as Util_Lambda$ReventlessAws from "../../util/Util_Lambda.res.mjs";
+import * as Util_QueueUrl$ReventlessAws from "../../util/Util_QueueUrl.res.mjs";
 import * as ComponentType$ReventlessCore from "@reventlessdev/reventless-core/src/ComponentType.res.mjs";
 import * as EventCollector$ReventlessCore from "@reventlessdev/reventless-core/src/components/EventCollector/EventCollector.res.mjs";
 import * as EventLogBackend$ReventlessAws from "../../adapter/EventLog/EventLogBackend.res.mjs";
@@ -373,8 +375,19 @@ function Make(EventCollectorChannel) {
     let context = ctx !== undefined ? ctx : synthesizeAdminContext();
     let envVars = {};
     Object.entries(context.publishToAggregates).forEach(param => {
+      let queueUrlOutput = param[1];
       let envVarName = `PTA_` + param[0] + `_QUEUE_URL`;
-      envVars[envVarName] = param[1];
+      let shorten = (url, own) => {
+        if (typeof url === "string") {
+          return Util_QueueUrl$ReventlessAws.shorten(url, own);
+        } else {
+          return url;
+        }
+      };
+      let stored = Pulumi.Output.isInstance(queueUrlOutput) ? Output$Pulumi.flatMap(queue.id, own => queueUrlOutput.apply(__x => shorten(__x, own))) : (
+          typeof queueUrlOutput === "string" ? queue.id.apply(own => shorten(queueUrlOutput, own)) : queueUrlOutput
+        );
+      envVars[envVarName] = stored;
     });
     let epEventTopicArnsOutput = Pulumi.all(context.extensionPoints.map(ep => ep.eventTopicArn));
     let handlerConfigJson = Pulumi.all([
@@ -445,7 +458,7 @@ function Make(EventCollectorChannel) {
       dict["extensions"] = extensionsArr;
       let json = JSON.stringify(dict);
       let queueUrlKeys = Object.keys(context.publishToAggregates).map(n => `PTA_` + n + `_QUEUE_URL`);
-      Util_LambdaEnvBudget$ReventlessAws.check(name, json, queueUrlKeys);
+      Util_LambdaEnvBudget$ReventlessAws.check(name, json, queueUrlKeys, Util_LambdaEnvBudget$ReventlessAws.queueNameAllowance);
       return json;
     });
     envVars["HANDLER_CONFIG"] = handlerConfigJson;

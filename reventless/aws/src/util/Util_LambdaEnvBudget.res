@@ -14,8 +14,13 @@
 // values are Outputs, and totalling them there would mean a bulk resolve of the
 // very dict `PluginRuntime_Builder` documents as unsafe to resolve in bulk.
 //
+// AWS measures the environment as JSON text: quotes, separators and the escapes inside
+// HANDLER_CONFIG count (a refused environment of 4147 bytes was 3872 of names and values).
+//
 // So the total is part exact, part estimated:
-//   * exact    — the fixed framework vars, HANDLER_CONFIG, and every env var NAME
+//   * exact    — HANDLER_CONFIG, every env var NAME, and the vars whose value is plain
+//                text when the function is made: the framework's and those an app adds
+//                (`additionalEnvVars`, a runtime extension), which `record` is told
 //   * estimated — one allowance per Output-valued env var, since the value (an SQS
 //                 URL) is not resolved yet
 //
@@ -25,14 +30,38 @@
 
 let limit = 4096
 
-// Environment, NODE_OPTIONS, ESM_FALLBACK_DIRS, LOG_LEVEL,
-// REVENTLESS_ELEVATED_GROUPS — set for every Lambda by RuntimeEnvironment_Lambda.
-let frameworkVarsBytes = 191
+/** One variable's share of the JSON text: `"KEY":"value",`. */
+let entryBytes = (key: string, value: string): int =>
+  (JSON.stringify(JSON.String(key)) ++ JSON.stringify(JSON.String(value)))->String.length + 2
+
+// Environment, NODE_OPTIONS, ESM_FALLBACK_DIRS, LOG_LEVEL, REVENTLESS_ELEVATED_GROUPS:
+// what a function has at least, for one `record` was not told about.
+let frameworkVarsBytes = 224
+
+let recorded: dict<int> = Dict.make()
+
+/** Called where a function is made: notes the size of its variables that are plain text.
+    The ones still unresolved are `check`'s to count. */
+let record = (~lambdaName: string, variables: dict<Pulumi.Input.t<string>>) =>
+  recorded->Dict.set(
+    lambdaName,
+    variables
+    ->Dict.toArray
+    ->Array.reduce(0, (acc, (key, value)) =>
+      switch Type.Classify.classify(value) {
+      | String(text) => acc + entryBytes(key, text)
+      | _ => acc
+      }
+    ),
+  )
 
 // An SQS queue URL: https://sqs.<region>.amazonaws.com/<account>/<name>[.fifo].
 // Rounded up from the longest in the example platforms, so the estimate errs
 // toward warning early rather than reporting a limit breach as headroom.
 let outputValueAllowance = 100
+
+// The same for a URL stored as its queue name (Util_QueueUrl).
+let queueNameAllowance = 50
 
 let log = ReventlessCore.Logger.fromEnv()
 
@@ -40,17 +69,20 @@ let log = ReventlessCore.Logger.fromEnv()
  * Check one Lambda's environment against the 4KB limit.
  *
  * `~outputValuedKeys` are env vars whose value is still an unresolved Output —
- * counted by name plus `outputValueAllowance`. Raises when the exact portion
+ * counted by name plus `~outputValueAllowance`. Raises when the exact portion
  * alone is over the limit; warns when only the estimate is.
  */
 let check = (
   ~lambdaName: string,
   ~handlerConfigJson: string,
   ~outputValuedKeys: array<string>=[],
+  ~outputValueAllowance: int=outputValueAllowance,
 ) => {
-  let handlerConfigBytes = String.length("HANDLER_CONFIG") + String.length(handlerConfigJson)
-  let keyBytes = outputValuedKeys->Array.reduce(0, (acc, k) => acc + String.length(k))
-  let exact = frameworkVarsBytes + handlerConfigBytes + keyBytes
+  let handlerConfigBytes = entryBytes("HANDLER_CONFIG", handlerConfigJson)
+  let keyBytes = outputValuedKeys->Array.reduce(0, (acc, k) => acc + entryBytes(k, ""))
+  let plainBytes = recorded->Dict.get(lambdaName)->Option.getOr(frameworkVarsBytes)
+  // +1: the braces, less the last entry's comma.
+  let exact = plainBytes + handlerConfigBytes + keyBytes + 1
   let estimated = exact + outputValuedKeys->Array.length * outputValueAllowance
 
   if exact > limit {

@@ -112,7 +112,7 @@ function finish() {
       });
       let handlerConfigOutput = Pulumi.all(handlerOutputs).apply(handlers => {
         let json = `{"handlers":[` + handlers.join(",") + `]}`;
-        Util_LambdaEnvBudget$ReventlessAws.check("AllSideEffectHandlers", json, undefined);
+        Util_LambdaEnvBudget$ReventlessAws.check("AllSideEffectHandlers", json, undefined, undefined);
         return json;
       });
       let envVars = {};

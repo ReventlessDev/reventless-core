@@ -43,8 +43,10 @@ describe("Util_LambdaEnvBudget.check", () => {
       Array.make(~length=40, "")->Array.mapWithIndex(
         (_, i) => `PTA_AVeryLongAggregateNameNumber${i->Int.toString}_QUEUE_URL`,
       )
-    let keyBytes = keys->Array.reduce(0, (acc, k) => acc + String.length(k))
-    let fixed = Util_LambdaEnvBudget.frameworkVarsBytes + String.length("HANDLER_CONFIG")
+    let keyBytes = keys->Array.reduce(0, (acc, k) => acc + Util_LambdaEnvBudget.entryBytes(k, ""))
+    let fixed =
+      Util_LambdaEnvBudget.frameworkVarsBytes +
+      Util_LambdaEnvBudget.entryBytes("HANDLER_CONFIG", "")
     // Just past the limit on the exact total alone — the names are enough.
     let json = String.repeat("a", budget - fixed - keyBytes + 1)
     let msg = throws(
@@ -65,8 +67,8 @@ describe("Util_LambdaEnvBudget.check", () => {
       Array.make(~length=20, "")->Array.mapWithIndex((_, i) => `PTA_A${i->Int.toString}_URL`)
     let exact =
       Util_LambdaEnvBudget.frameworkVarsBytes +
-      String.length("HANDLER_CONFIG") +
-      keys->Array.reduce(0, (acc, k) => acc + String.length(k))
+      Util_LambdaEnvBudget.entryBytes("HANDLER_CONFIG", "") +
+      keys->Array.reduce(0, (acc, k) => acc + Util_LambdaEnvBudget.entryBytes(k, ""))
     let room = budget - exact - 100
     let json = String.repeat("a", room)
     let msg = throws(
@@ -78,5 +80,36 @@ describe("Util_LambdaEnvBudget.check", () => {
         ),
     )
     expect(msg)->toEqual(None)
+  })
+
+  // What an app adds (`additionalEnvVars`, a runtime extension) is in every function it
+  // deploys, so a config that fits without it can still be refused.
+  testSync("counts the variables recorded when the function was made", () => {
+    let json = String.repeat("a", budget - 600)
+    let check = () => Util_LambdaEnvBudget.check(~lambdaName="WithAppVars", ~handlerConfigJson=json)
+    expect(throws(check))->toEqual(None)
+    Util_LambdaEnvBudget.record(
+      ~lambdaName="WithAppVars",
+      Dict.fromArray([("APP_SETTING", String.repeat("b", 600)->Pulumi.Input.make)]),
+    )
+    expect(throws(check)->Option.isSome)->toBe(true)
+  })
+
+  // AWS counts the JSON text, in which each quote of a config is two characters.
+  testSync("counts the escapes inside HANDLER_CONFIG", () => {
+    let json = String.repeat(`"`, budget / 2)
+    let msg = throws(
+      () => Util_LambdaEnvBudget.check(~lambdaName="Quotes", ~handlerConfigJson=json),
+    )
+    expect(msg->Option.isSome)->toBe(true)
+  })
+})
+
+describe("Util_LambdaEnvBudget.entryBytes", () => {
+  testSync("is the variable's share of the JSON text", () => {
+    let value = `{"queueUrl":"q"}`
+    let json = JSON.stringify(JSON.Object(Dict.fromArray([("A", JSON.String(value))])))
+    // Two braces, and no comma after the last entry.
+    expect(Util_LambdaEnvBudget.entryBytes("A", value) + 1)->toBe(json->String.length)
   })
 })

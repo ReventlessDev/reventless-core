@@ -12,6 +12,7 @@ import * as SNS_Helpers$AwsSdk from "@reventlessdev/rescript-aws-sdk/src/SNS_Hel
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as Util_Sury$Reventless from "@reventlessdev/reventless-spec/src/util/Util_Sury.res.mjs";
 import * as HandlerFactoryHelpersMjs from "./HandlerFactoryHelpers.mjs";
+import * as Util_QueueUrl$ReventlessAws from "../../util/Util_QueueUrl.res.mjs";
 import * as Plugin_Callback$ReventlessCore from "@reventlessdev/reventless-core/src/plugin/component/Plugin_Callback.res.mjs";
 import * as Util_PluginMessage_Runtime$ReventlessAws from "../../plugin/runtime/Util_PluginMessage_Runtime.res.mjs";
 import * as CommandTopicChannel_SQS_Runtime$ReventlessAws from "../CommandTopic/CommandTopicChannel_SQS_Runtime.res.mjs";
@@ -429,17 +430,17 @@ function makePublishJsons(queueUrl) {
   return CommandTopicChannel_SQS_Runtime$ReventlessAws.publishJsons(queue, "SQS_FIFO");
 }
 
-function buildPublishToAggregates(map) {
+function buildPublishToAggregates(map, own) {
   return Object.fromEntries(Object.entries(map).map(param => [
     param[0],
-    makePublishJsons(Stdlib_Option.getOr(process.env[param[1]], ""))
+    makePublishJsons(Util_QueueUrl$ReventlessAws.complete(Stdlib_Option.getOr(process.env[param[1]], ""), own))
   ]));
 }
 
-function extensionPublishDicts(names, ext) {
+function extensionPublishDicts(names, ext, own) {
   let resolve = (names, envVarNames) => Object.fromEntries(Stdlib_Array.filterMap(names, name => Stdlib_Option.map(Stdlib_Option.filter(Stdlib_Option.flatMap(envVarNames[name], envVarName => process.env[envVarName]), queueUrl => queueUrl !== ""), queueUrl => [
     name,
-    makePublishJsons(queueUrl)
+    makePublishJsons(Util_QueueUrl$ReventlessAws.complete(queueUrl, own))
   ])));
   return {
     publishToAggregates: resolve(ext.aggregateNames, names.publishToAggregates)

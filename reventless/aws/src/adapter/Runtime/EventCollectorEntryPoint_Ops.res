@@ -103,7 +103,8 @@ type handlerConfig = {
 // The target→env-var map that used to ride HANDLER_CONFIG, now read from
 // queueUrls.json (PluginRuntime_Builder). Values are env var NAMES, not URLs —
 // the URLs stay in the environment because the builder cannot resolve those
-// Outputs in bulk.
+// Outputs in bulk. They are stored shortened (Util_QueueUrl); `~own` is this
+// function's own queue URL, which completes them.
 type queueUrlNames = {publishToAggregates: dict<string>}
 
 let strOf = (obj: dict<JSON.t>, key: string): option<string> =>
@@ -534,14 +535,16 @@ let makePublishJsons = (queueUrl: string): ReventlessCore.CommandTopic.publishJs
 
 // aggregateName → publishJsons, resolving each queue URL via the env-var name
 // carried in HANDLER_CONFIG.publishToAggregates.
-let buildPublishToAggregates = (map: dict<string>): dict<
+let buildPublishToAggregates = (map: dict<string>, own: string): dict<
   ReventlessCore.CommandTopic.publishJsons,
 > =>
   map
   ->Dict.toArray
   ->Array.map(((aggName, envVarName)) => (
     aggName,
-    makePublishJsons(NodeProcess.env->Dict.get(envVarName)->Option.getOr("")),
+    makePublishJsons(
+      NodeProcess.env->Dict.get(envVarName)->Option.getOr("")->Util_QueueUrl.complete(~own),
+    ),
   ))
   ->Dict.fromArray
 
@@ -550,7 +553,11 @@ let buildPublishToAggregates = (map: dict<string>): dict<
 // the former JS `continue`s).
 type extensionDicts = {publishToAggregates: dict<ReventlessCore.CommandTopic.publishJsons>}
 
-let extensionPublishDicts = (names: queueUrlNames, ext: extensionConfig): extensionDicts => {
+let extensionPublishDicts = (
+  names: queueUrlNames,
+  ext: extensionConfig,
+  own: string,
+): extensionDicts => {
   let resolve = (names: array<string>, envVarNames: dict<string>) =>
     names
     ->Array.filterMap(name =>
@@ -558,7 +565,7 @@ let extensionPublishDicts = (names: queueUrlNames, ext: extensionConfig): extens
       ->Dict.get(name)
       ->Option.flatMap(envVarName => NodeProcess.env->Dict.get(envVarName))
       ->Option.filter(queueUrl => queueUrl != "")
-      ->Option.map(queueUrl => (name, makePublishJsons(queueUrl)))
+      ->Option.map(queueUrl => (name, makePublishJsons(queueUrl->Util_QueueUrl.complete(~own))))
     )
     ->Dict.fromArray
   {publishToAggregates: resolve(ext.aggregateNames, names.publishToAggregates)}

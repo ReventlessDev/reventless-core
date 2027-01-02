@@ -28,6 +28,7 @@ import * as Util_LambdaLogging$ReventlessAws from "../../util/Util_LambdaLogging
 import * as Util_LambdaRuntime$ReventlessAws from "../../util/Util_LambdaRuntime.res.mjs";
 import * as Util_OwnerScopeEnv$ReventlessAws from "../../util/Util_OwnerScopeEnv.res.mjs";
 import * as ResourceAttribution$ReventlessCore from "@reventlessdev/reventless-core/src/ResourceAttribution.res.mjs";
+import * as Util_LambdaEnvBudget$ReventlessAws from "../../util/Util_LambdaEnvBudget.res.mjs";
 
 let additionalEnvVars = {};
 
@@ -139,6 +140,7 @@ function makeFromCodeAsset(name, unitKind, componentKind, code, sourceCodeHash, 
     ]);
     variables["RUNTIME_EXTENSIONS"] = JSON.stringify(config);
   }
+  Util_LambdaEnvBudget$ReventlessAws.record(name, variables);
   let logGroup = Util_LambdaLogging$ReventlessAws.makeManagedLogGroup(name, logRetentionDays, tagsFor(name + `LogGroup`, "Logs"), opts$1, undefined);
   let tags = tagsFor(name, "Runtime");
   let lambda = new (Aws.lambda.Function)(name, {

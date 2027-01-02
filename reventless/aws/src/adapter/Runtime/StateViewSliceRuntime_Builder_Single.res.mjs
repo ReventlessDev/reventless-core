@@ -149,7 +149,7 @@ function buildLambda(parent, handlerOutputs, packageDirs, channelSpecs, feedQueu
     let baseJson = Stdlib_Option.getOr(JSON.stringify(base), `""`);
     let urnJson = Stdlib_Option.getOr(JSON.stringify(sharedUrn), `""`);
     let json = `{"v":2,"base":` + baseJson + `,"sourceUrn":` + urnJson + `,"handlers":[` + entries + `]` + param[1] + `}`;
-    Util_LambdaEnvBudget$ReventlessAws.check("AllStateViewSlices", json, undefined);
+    Util_LambdaEnvBudget$ReventlessAws.check("AllStateViewSlices", json, undefined, undefined);
     return json;
   });
   let envVars = {};

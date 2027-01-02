@@ -111,7 +111,7 @@ function forDcbCommandTopic(slicePaths, inboundSlicesOpt, dcbTableName, pluginNa
   ]).apply(param => {
     let pluginNameJson = Stdlib_Option.getOr(JSON.stringify(pluginName), `""`);
     let json = `{"dcbEventLogTableName":"` + param[0] + `","queueUrl":"` + param[1] + `","pluginName":` + pluginNameJson + param[2] + param[3] + `}`;
-    Util_LambdaEnvBudget$ReventlessAws.check(name, json, undefined);
+    Util_LambdaEnvBudget$ReventlessAws.check(name, json, undefined, undefined);
     return json;
   });
   envVars["HANDLER_CONFIG"] = handlerConfigJson;

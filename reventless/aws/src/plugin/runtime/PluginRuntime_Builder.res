@@ -479,7 +479,19 @@ module Make = (
     ->Array.forEach(((_aggName, queueUrlOutput)) => {
       // Env var name follows the existing convention: PTA_<aggregate>_QUEUE_URL.
       let envVarName = `PTA_${_aggName}_QUEUE_URL`
-      envVars->Dict.set(envVarName, queueUrlOutput->Pulumi.Output.asInput)
+      // Stored without the start it shares with this function's own queue. Each URL
+      // through its own `.apply`, never `Output.all`, and a value that is no URL is
+      // passed on as it is: see the note on the aggregate walk further down.
+      let shorten = (url: string, own) =>
+        typeof(url) === #string ? url->Util_QueueUrl.shorten(~own) : url
+      let stored = if Pulumi.Output.isOutput(queueUrlOutput) {
+        queue.id->Pulumi.Output.flatMap(own => queueUrlOutput->Pulumi.Output.apply(shorten(_, own)))
+      } else if typeof(queueUrlOutput) === #string {
+        queue.id->Pulumi.Output.apply(own => (queueUrlOutput->Obj.magic: string)->shorten(own))
+      } else {
+        queueUrlOutput
+      }
+      envVars->Dict.set(envVarName, stored->Pulumi.Output.asInput)
     })
 
     // Outgoing arrays first — resolve EP eventTopicArns, then bundle everything
@@ -606,6 +618,7 @@ module Make = (
         ~lambdaName=name,
         ~handlerConfigJson=json,
         ~outputValuedKeys=queueUrlKeys,
+        ~outputValueAllowance=Util_LambdaEnvBudget.queueNameAllowance,
       )
       json
     })

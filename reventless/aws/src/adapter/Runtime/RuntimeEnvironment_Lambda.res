@@ -296,6 +296,8 @@ let makeFromCodeAsset: (
     variables->Dict.set("RUNTIME_EXTENSIONS", config->JSON.stringify->Pulumi.Input.make)
   }
 
+  Util_LambdaEnvBudget.record(~lambdaName=name, variables)
+
   // Managed CloudWatch log group with explicit retention, created **before** the
   // function so the function can be told to write to it. That ordering is what
   // keeps the deploy the owner: a group created after its function races the
