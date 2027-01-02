@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.471 (2027-01-02)
+
+### Bug Fixes
+
+* **aws:** a deployed view stores its rows in their written form, so a price keeps its amount ([e07c32d](https://github.com/ReventlessDev/reventless-core/commit/e07c32d6fcb1ba79512f1936d7824f8154927874))
+
+
 # 3.0.0-alpha.470 (2027-01-02)
 
 ### Bug Fixes
