@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.236 (2027-01-02)
+
+### Features
+
+* **spec:** the DCB scope check is a typed tool any app can run ([168574e](https://github.com/ReventlessDev/reventless-core/commit/168574e08e98a07717f912aac9d9fed3c370342a))
+
+
 # 3.0.0-alpha.235 (2027-01-01)
 
 **Note:** Version bump only for package @reventlessdev/reventless-spec

@@ -3,6 +3,14 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 3.0.0-alpha.470 (2027-01-02)
+
+### Bug Fixes
+
+* **aws:** a deployed view passes over the event types it does not consume, without an error for each ([80f296b](https://github.com/ReventlessDev/reventless-core/commit/80f296bcf4d35c6bd681acfda15dd327c0d83c93))
+* **aws:** an event collector's environment stays under 4 KB when an app adds variables of its own ([2cbd6ef](https://github.com/ReventlessDev/reventless-core/commit/2cbd6ef11935f966dab0f07e38c26a162f90a18d))
+
+
 # 3.0.0-alpha.469 (2027-01-01)
 
 **Note:** Version bump only for package @reventlessdev/reventless-aws
