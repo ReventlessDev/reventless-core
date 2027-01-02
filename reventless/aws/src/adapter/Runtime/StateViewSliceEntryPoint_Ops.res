@@ -161,6 +161,28 @@ let makeJsonEventsHandler = (
     ~view=sliceName,
     ~stateToJson=state => state,
   )
+  let lookup = eventSchema->S.castToUnknown->Reventless.DcbDecode.buildVariantLookup
+  let decoder =
+    eventSchema->Reventless.DcbDecode.makeDecoder(~versions=Reventless.EventVersions.current)
+  // The log's stream carries every event type of the plugin: `None` for one this view
+  // does not consume. A schema that is no variant consumes whatever parses.
+  let decode = (event: JSON.t, ~source, ~version): option<'event> => {
+    let eventType = event->Reventless.Message.variantNameOfJson
+    switch lookup->Dict.get(eventType) {
+    | None if lookup->Dict.keysToArray != [] => None
+    // Consumed by its name alone, whatever details it was stored with.
+    | Some(PayloadLess) => decoder.read(~eventType, ~data=Dict.make(), ~version, ~source)
+    | None | Some(WithFields) =>
+      Some(
+        event->Reventless.Message.decodeEvent(
+          eventSchema,
+          ~versions=Reventless.EventVersions.current,
+          ~source,
+          ~version,
+        ),
+      )
+    }
+  }
   stream =>
     stream
     ->Stream.mapEffect(json =>
@@ -177,16 +199,13 @@ let makeJsonEventsHandler = (
             ->Option.flatMap(m => m->Dict.get("service"))
             ->Option.flatMap(JSON.Decode.string)
             ->Option.getOr("")
-          let actions = project({
-            event: event->Reventless.Message.decodeEvent(
-              eventSchema,
-              ~versions=Reventless.EventVersions.current,
+          let actions =
+            event
+            ->decode(
               ~source=Reventless.EventVersions.sourceOf(service),
               ~version=json->Reventless.Message.envelopeVersion,
-            ),
-            meta,
-            recordedAt,
-          })
+            )
+            ->Option.mapOr([], event => project({event, meta, recordedAt}))
           // The deployed slice assembles JSON-level operations rather than going
           // through the typed rewrite, so the trail is appended here — with this
           // envelope's own time, which the apply below no longer has.
@@ -200,6 +219,15 @@ let makeJsonEventsHandler = (
           actions->Array.map(action => (action, sources))
         } catch {
         | Reventless.Message.NewerEvent(_) as newer => throw(newer)
+        | Reventless.Message.UnreadableEvent({eventType, reason}) =>
+          StreamRoutedEntryPoint_Ops.logError(
+            "failed to decode event",
+            {
+              comp: `StateViewSlice(${sliceName})`,
+              detail: Reventless.Message.unreadableMessage(~eventType, ~reason),
+            },
+          )
+          []
         | exn =>
           StreamRoutedEntryPoint_Ops.logError(
             "failed to decode event",

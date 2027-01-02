@@ -6,7 +6,10 @@ import * as Stdlib_Array from "@rescript/runtime/lib/es6/Stdlib_Array.js";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Effect from "effect/Effect";
 import * as Stream$1 from "effect/Stream";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
+import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Message$Reventless from "@reventlessdev/reventless-spec/src/types/Message.res.mjs";
+import * as DcbDecode$Reventless from "@reventlessdev/reventless-spec/src/components/DcbDecode.res.mjs";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 import * as EventVersions$Reventless from "@reventlessdev/reventless-spec/src/components/EventVersions.res.mjs";
 import * as Projection$ReventlessCore from "@reventlessdev/reventless-core/src/Projection.res.mjs";
@@ -86,16 +89,32 @@ function sourcesOf(json) {
 
 function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subIdConfig, stateSchema) {
   let onChange = ViewChange$ReventlessCore.reporter(sliceName, sliceName, state => state);
+  let lookup = DcbDecode$Reventless.buildVariantLookup(eventSchema);
+  let decoder = DcbDecode$Reventless.makeDecoder(eventSchema, EventVersions$Reventless.current);
+  let decode = (event, source, version) => {
+    let eventType = Message$Reventless.variantNameOfJson(event);
+    let match = lookup[eventType];
+    if (match !== undefined) {
+      if (match === "PayloadLess") {
+        return decoder.read(eventType, {}, version, source);
+      }
+    } else if (Primitive_object.notequal(Object.keys(lookup), [])) {
+      return;
+    }
+    return Primitive_option.some(Message$Reventless.decodeEvent(event, eventSchema, EventVersions$Reventless.current, source, version));
+  };
   return stream => Stream$1.runForEach(Stream$1.flatMap(Stream.mapEffect(stream, json => Effect.sync(() => {
     try {
       let match = decodeEnvelope(json);
       let producerTime = match.producerTime;
+      let recordedAt = match.recordedAt;
+      let meta = match.meta;
       let service = Stdlib_Option.getOr(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_Option.flatMap(Stdlib_JSON.Decode.object(json), f => f["meta"]), Stdlib_JSON.Decode.object), m => m["service"]), Stdlib_JSON.Decode.string), "");
-      let actions = project({
-        event: Message$Reventless.decodeEvent(match.event, eventSchema, EventVersions$Reventless.current, EventVersions$Reventless.sourceOf(service), Message$Reventless.envelopeVersion(json)),
-        meta: match.meta,
-        recordedAt: match.recordedAt
-      });
+      let actions = Stdlib_Option.mapOr(decode(match.event, EventVersions$Reventless.sourceOf(service), Message$Reventless.envelopeVersion(json)), [], event => project({
+        event: event,
+        meta: meta,
+        recordedAt: recordedAt
+      }));
       let sources = sourcesOf(json);
       let actions$1 = producerTime === "" ? actions : actions.map(__x => Projection$ReventlessCore.rewriteJsonAction(__x, producerTime, stateSchema));
       return actions$1.map(action => [
@@ -107,11 +126,19 @@ function makeJsonEventsHandler(sliceName, eventSchema, project, queryDbOps, subI
       if (newer.RE_EXN_ID === Message$Reventless.NewerEvent) {
         throw newer;
       }
-      StreamRoutedEntryPoint_Ops$ReventlessAws.logError("failed to decode event", {
-        comp: "StateViewSliceRuntime",
-        detail: StreamRoutedEntryPoint_Ops$ReventlessAws.exnMessage(newer)
-      });
-      return [];
+      if (newer.RE_EXN_ID === Message$Reventless.UnreadableEvent) {
+        StreamRoutedEntryPoint_Ops$ReventlessAws.logError("failed to decode event", {
+          comp: `StateViewSlice(` + sliceName + `)`,
+          detail: Message$Reventless.unreadableMessage(newer.eventType, newer.reason)
+        });
+        return [];
+      } else {
+        StreamRoutedEntryPoint_Ops$ReventlessAws.logError("failed to decode event", {
+          comp: "StateViewSliceRuntime",
+          detail: StreamRoutedEntryPoint_Ops$ReventlessAws.exnMessage(newer)
+        });
+        return [];
+      }
     }
   })), actions => Stream$1.fromIterable(actions)), param => {
     let sources = param[1];

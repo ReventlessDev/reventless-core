@@ -128,6 +128,11 @@ describe("StateViewSliceEntryPoint_Ops.decodeEnvelope", () => {
   })
 })
 
+@val external console: {@set "log": string => unit} = "console"
+
+@schema
+type shelfEvent = ShelfAdded({shelfId: string}) | ShelvesCleared
+
 describe("StateViewSliceEntryPoint_Ops.makeJsonEventsHandler", () => {
   // Capturing stub operation set — Set actions land as saves.
   let makeStub = (saved: array<(string, JSON.t)>): ReventlessCore.QueryDb_Adapter.operations => {
@@ -246,5 +251,88 @@ describe("StateViewSliceEntryPoint_Ops.makeJsonEventsHandler", () => {
     expect(saved)->toEqual([
       ("row-1", obj([("lifecycle", str("Placed")), ("trail", JSON.Encode.array([]))])),
     ])
+  })
+
+  // A view reads a stream that carries every event of its plugin's log.
+  describe("of a view that consumes some of the log's event types", () => {
+    let errorsOf = async run => {
+      let logged = []
+      let original = console["log"]
+      console["log"] = line => logged->Array.push(line)
+      try {
+        await run()
+      } catch {
+      | exn =>
+        console["log"] = original
+        throw(exn)
+      }
+      console["log"] = original
+      logged->Array.filter(line => line->String.includes("failed to decode event"))
+    }
+    let variant = (tag, fields) =>
+      obj([("event", obj([("TAG", str(tag))]->Array.concat(fields))), ("recordedAt", str("t"))])
+    let run = async (saved, events) => {
+      let handler = StateViewSliceEntryPoint_Ops.makeJsonEventsHandler(
+        ~sliceName="Shelves",
+        ~eventSchema=shelfEventSchema,
+        ~project=({event, _}) =>
+          switch event {
+          | ShelfAdded({shelfId}) => [Set(shelfId, str("added"))]
+          | ShelvesCleared => [Set("all", str("cleared"))]
+          },
+        ~queryDbOps=makeStub(saved),
+        ~subIdConfig=None,
+        ~stateSchema=None,
+      )
+      await Stream.fromIterable(events)->handler->Effect.runPromise
+    }
+
+    test(
+      "an event type it does not consume is passed over without an error",
+      async () => {
+        let saved = []
+        let errors = await errorsOf(
+          () =>
+            run(
+              saved,
+              [
+                variant("ShelfPainted", [("color", str("red"))]),
+                obj([("event", str("ShopOpened"))]),
+                variant("ShelfAdded", [("shelfId", str("s1"))]),
+              ],
+            ),
+        )
+        expect(saved)->toEqual([("s1", str("added"))])
+        expect(errors)->toEqual([])
+      },
+    )
+
+    test(
+      "an event consumed by its name alone is read, whatever details it has",
+      async () => {
+        let saved = []
+        await run(saved, [variant("ShelvesCleared", [("reason", str("move"))])])
+        expect(saved)->toEqual([("all", str("cleared"))])
+      },
+    )
+
+    test(
+      "a consumed event that does not fit is an error naming the type and field",
+      async () => {
+        let saved = []
+        let errors = await errorsOf(
+          () =>
+            run(
+              saved,
+              [variant("ShelfAdded", []), variant("ShelfAdded", [("shelfId", str("s2"))])],
+            ),
+        )
+        expect(saved)->toEqual([("s2", str("added"))])
+        expect(errors->Array.length)->toBe(1)
+        let line = errors->Array.getUnsafe(0)
+        expect(line->String.includes("ShelfAdded"))->toBe(true)
+        expect(line->String.includes("shelfId"))->toBe(true)
+      },
+    )
   })
 })
